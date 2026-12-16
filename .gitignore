@@ -1,0 +1,23 @@
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+*.log
+
+# 本地构建出来的安装包（如需入库请显式 git add -f）
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# 截图与临时文件
+_check_*.png
+_t*.txt
+.tmp*/
