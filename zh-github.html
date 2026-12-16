@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>码仓 · 全中文代码托管平台</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --bg:#ffffff; --canvas:#f6f8fa; --border:#d0d7de; --border-soft:#e6eaef;
+  --fg:#1f2328; --fg-muted:#59636e; --accent:#0969da; --accent-soft:#ddf4ff;
+  --green:#1a7f37; --green-soft:#dafbe1; --red:#cf222e; --red-soft:#ffebe9;
+  --yellow-soft:#fff8c5; --purple:#8250df; --shadow:0 1px 3px rgba(31,35,40,.08);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans SC",monospace;
+}
+html[data-theme="dark"]{
+  --bg:#0d1117; --canvas:#010409; --border:#30363d; --border-soft:#21262d;
+  --fg:#e6edf3; --fg-muted:#8b949e; --accent:#4493f8; --accent-soft:#121d2f;
+  --green:#3fb950; --green-soft:#0f2417; --red:#f85149; --red-soft:#2d1214;
+  --yellow-soft:#221d05; --purple:#a371f7; --shadow:0 1px 3px rgba(1,4,9,.6);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg); font-size:14px; line-height:1.6;
+  font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,textarea,select{font-family:inherit; font-size:14px; color:inherit}
+.wrap{max-width:1120px; margin:0 auto; padding:0 20px}
+
+/* ===== 顶栏 ===== */
+.top{position:sticky; top:0; z-index:50; background:var(--canvas); border-bottom:1px solid var(--border); backdrop-filter:saturate(180%) blur(8px)}
+.top-in{display:flex; align-items:center; gap:14px; height:60px}
+.brand{display:flex; align-items:center; gap:9px; color:var(--fg); font-weight:700; font-size:17px; white-space:nowrap}
+.brand:hover{text-decoration:none}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#0969da,#8250df);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+.brand-sub{font-size:11px;font-weight:400;color:var(--fg-muted);border-left:1px solid var(--border);padding-left:9px;line-height:1.2}
+.search{flex:1;min-width:80px}
+.search input{width:100%;height:32px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);outline:none;transition:.15s}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.top-actions{display:flex;align-items:center;gap:8px}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--canvas);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--fg-muted);font-weight:500}
+
+/* ===== 通用按钮/标签 ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);cursor:pointer;font-size:13px;font-weight:500;white-space:nowrap;transition:.15s}
+.btn:hover{background:var(--canvas);text-decoration:none}
+.btn-primary{background:#1f883d;border-color:#1a7f37;color:#fff}
+.btn-primary:hover{background:#1a7f37}
+html[data-theme="dark"] .btn-primary{background:#238636;border-color:#2ea043}
+.btn-blue{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-blue:hover{filter:brightness(1.08);background:var(--accent)}
+.btn-danger{color:var(--red);border-color:var(--border)}
+.btn-danger:hover{background:var(--red);border-color:var(--red);color:#fff}
+.btn-sm{height:26px;padding:0 9px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--border);border-radius:999px;font-size:11px;color:var(--fg-muted);font-weight:500;vertical-align:middle}
+.badge-pub{color:var(--green);border-color:#8fd6a6;background:var(--green-soft)}
+.badge-priv{color:#9a6700;border-color:#e0c67a;background:var(--yellow-soft)}
+
+/* ===== 首页 ===== */
+.hero{padding:34px 0 22px;border-bottom:1px solid var(--border-soft);margin-bottom:22px}
+.hero h1{margin:0 0 6px;font-size:24px;letter-spacing:.2px}
+.hero p{margin:0;color:var(--fg-muted);font-size:13px}
+.stats{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.stat{flex:1;min-width:130px;border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--canvas)}
+.stat b{display:block;font-size:20px;line-height:1.2}
+.stat span{font-size:12px;color:var(--fg-muted)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px}
+.sec-head h2{margin:0;font-size:16px}
+.repo-list{display:flex;flex-direction:column;gap:12px;padding-bottom:40px}
+.repo-card{border:1px solid var(--border);border-radius:8px;padding:14px 16px;background:var(--bg);transition:.15s}
+.repo-card:hover{border-color:#afb8c1;box-shadow:var(--shadow)}
+html[data-theme="dark"] .repo-card:hover{border-color:#484f58}
+.repo-card-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.repo-name{font-size:16px;font-weight:600}
+.repo-desc{margin:6px 0 10px;color:var(--fg-muted);font-size:13px;min-height:20px}
+.repo-meta{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--fg-muted);flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--accent);margin-right:5px}
+.empty{border:1px dashed var(--border);border-radius:10px;padding:52px 20px;text-align:center;color:var(--fg-muted);background:var(--canvas)}
+.empty .big{font-size:34px;margin-bottom:10px}
+
+/* ===== 仓库页 ===== */
+.repo-head{padding:22px 0 0}
+.repo-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:20px;font-weight:600;margin:0}
+.repo-title .sep{color:var(--fg-muted);font-weight:400}
+.repo-sub{color:var(--fg-muted);font-size:13px;margin:6px 0 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:18px 0 16px;overflow-x:auto}
+.tab{padding:8px 12px;border-bottom:2px solid transparent;color:var(--fg-muted);font-size:13px;font-weight:500;white-space:nowrap}
+.tab:hover{text-decoration:none;color:var(--fg)}
+.tab.on{border-bottom-color:#fd8c73;color:var(--fg);font-weight:600}
+.panel{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:20px}
+.panel-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--canvas);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.branch{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);font-size:12px;font-weight:500}
+.commit-bar{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border);font-size:12px;color:var(--fg-muted);flex-wrap:wrap}
+.commit-bar b{color:var(--fg);font-weight:500}
+.toolbar-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+table.files{width:100%;border-collapse:collapse;font-size:13px}
+table.files th{text-align:left;font-weight:500;color:var(--fg-muted);font-size:11.5px;padding:7px 14px;background:var(--canvas);border-bottom:1px solid var(--border)}
+table.files td{padding:7px 14px;border-bottom:1px solid var(--border-soft)}
+table.files tr:last-child td{border-bottom:none}
+table.files tbody tr:hover{background:var(--canvas)}
+table.files td.name{display:flex;align-items:center;gap:8px}
+table.files td.size,table.files td.time{color:var(--fg-muted);font-size:12px;white-space:nowrap}
+.ico{font-size:15px;line-height:1;flex:none}
+
+/* 文件视图 */
+.file-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--canvas);flex-wrap:wrap}
+.file-body{background:var(--bg)}
+pre.code{margin:0;padding:8px 0;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65;max-height:640px}
+pre.code .ln{display:block;white-space:pre;padding:0 14px 0 0}
+pre.code .ln:hover{background:var(--canvas)}
+pre.code .no{display:inline-block;width:52px;text-align:right;padding-right:14px;color:var(--fg-muted);opacity:.65;user-select:none}
+.img-box{padding:24px;text-align:center;background:
+  linear-gradient(45deg,var(--canvas) 25%,transparent 25%,transparent 75%,var(--canvas) 75%),
+  linear-gradient(45deg,var(--canvas) 25%,transparent 25%,transparent 75%,var(--canvas) 75%);
+  background-size:18px 18px; background-position:0 0,9px 9px}
+.img-box img{max-width:100%;max-height:520px;border-radius:6px;box-shadow:var(--shadow);background:#fff}
+.apk-card{padding:22px}
+.apk-card .apk-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.apk-ico{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#3ddc84,#1a7f37);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:8px 14px;font-size:13px;margin:0 0 18px}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;word-break:break-all;font-family:var(--mono);font-size:12.5px}
+.hint{font-size:12px;color:var(--fg-muted);background:var(--canvas);border:1px solid var(--border-soft);border-radius:6px;padding:10px 12px;line-height:1.7}
+
+/* 提交记录 */
+.cm{display:flex;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border-soft)}
+.cm:last-child{border-bottom:none}
+.cm-ic{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;flex:none;margin-top:2px}
+.cm-main{flex:1;min-width:0}
+.cm-msg{font-weight:500;word-break:break-word}
+.cm-meta{font-size:12px;color:var(--fg-muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+.hash{font-family:var(--mono);font-size:11.5px;border:1px solid var(--border);border-radius:5px;padding:1px 6px;color:var(--fg-muted);background:var(--canvas)}
+.cm-actions{display:flex;gap:6px;align-items:flex-start}
+
+/* 上传 */
+.up-wrap{padding:18px}
+.drop{border:2px dashed var(--border);border-radius:10px;padding:38px 20px;text-align:center;background:var(--canvas);transition:.15s;cursor:pointer}
+.drop.hot{border-color:var(--accent);background:var(--accent-soft)}
+.drop .big{font-size:32px;margin-bottom:8px}
+.drop b{font-size:14px}
+.drop p{margin:6px 0 14px;color:var(--fg-muted);font-size:12.5px}
+.field{margin:16px 0}
+.field label{display:block;font-weight:500;margin-bottom:6px;font-size:13px}
+.field input[type=text],.field textarea{width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);outline:none;transition:.15s}
+.field input[type=text]:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field textarea{min-height:74px;resize:vertical}
+.field .tip{font-size:12px;color:var(--fg-muted);margin-top:5px}
+.queue{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:14px}
+.queue .qi{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border-soft);font-size:12.5px}
+.queue .qi:last-child{border-bottom:none}
+.queue .qi .p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.queue .qi .s{color:var(--fg-muted);white-space:nowrap}
+.x{cursor:pointer;color:var(--fg-muted);border:none;background:none;font-size:15px;line-height:1;padding:0 2px}
+.x:hover{color:var(--red)}
+.progress{height:6px;border-radius:999px;background:var(--border-soft);overflow:hidden;margin-top:14px}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+
+/* 设置 */
+.set-list{display:flex;flex-direction:column}
+.set-row{display:flex;gap:18px;padding:16px 18px;border-bottom:1px solid var(--border-soft);align-items:flex-start;flex-wrap:wrap}
+.set-row:last-child{border-bottom:none}
+.set-row .lbl{width:170px;font-weight:500;flex:none}
+.set-row .ctl{flex:1;min-width:240px}
+.danger{border:1px solid #ff818266;border-radius:8px;padding:14px 16px;background:var(--red-soft)}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(1,4,9,.5);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;z-index:100;overflow:auto}
+.modal{background:var(--bg);border:1px solid var(--border);border-radius:10px;width:100%;max-width:520px;box-shadow:0 8px 30px rgba(1,4,9,.3)}
+.modal-head{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.modal-body{padding:16px 18px}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:var(--canvas);border-radius:0 0 10px 10px}
+.radio-line{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border:1px solid var(--border);border-radius:6px;margin-bottom:8px;cursor:pointer}
+.radio-line:hover{background:var(--canvas)}
+.radio-line input{margin-top:4px}
+.radio-line b{font-size:13px}
+.radio-line span{display:block;font-size:12px;color:var(--fg-muted)}
+
+/* 提示条 */
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#1f2328;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;z-index:200;pointer-events:none;max-width:86vw}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+html[data-theme="dark"] .toast{background:#30363d;border:1px solid #484f58}
+.foot{color:var(--fg-muted);font-size:12px;padding:26px 20px 40px;text-align:center;border-top:1px solid var(--border-soft);margin-top:20px}
+.crumb{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:13px}
+.crumb .c{color:var(--accent)}
+.mono{font-family:var(--mono)}
+.nowrap{white-space:nowrap}
+@media (max-width:720px){
+  .brand-sub{display:none}
+  .repo-list{padding-bottom:24px}
+  .set-row .lbl{width:100%}
+  table.files td.time{display:none}
+  table.files th.h-time{display:none}
+  .hero h1{font-size:20px}
+  .top-actions .btn span.lbl{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#/">
+      <span class="logo">码</span>
+      <span>码仓</span>
+      <span class="brand-sub">全中文代码托管</span>
+    </a>
+    <div class="search"><input id="gSearch" type="text" placeholder="搜索仓库名称或简介…" autocomplete="off"></div>
+    <div class="top-actions">
+      <button class="btn btn-primary" id="btnNew"><span>＋</span><span class="lbl">新建仓库</span></button>
+      <button class="btn" id="btnTheme" title="切换深浅色">🌙</button>
+      <div class="avatar">本地</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app"></main>
+<footer class="wrap foot">码仓 · 全中文代码托管平台　|　所有文件保存在本机浏览器数据库（IndexedDB）中，不会上传到任何服务器</footer>
+<div id="modalRoot"></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+/* ============================================================
+   码仓 · 单文件全中文代码托管平台
+   数据层：IndexedDB（repos / blobs）
+   视图：哈希路由 #/ 、#/repo/<id>/<tab> 、#/repo/<id>/blob/<path>
+   ============================================================ */
+
+/* ---------- 基础工具 ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2 = n => String(n).padStart(2, '0');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' 字节';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(2) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function fmtAgo(t) {
+  const df = (Date.now() - t) / 1000;
+  if (df < 60) return '刚刚';
+  if (df < 3600) return Math.floor(df / 60) + ' 分钟前';
+  if (df < 86400) return Math.floor(df / 3600) + ' 小时前';
+  if (df < 86400 * 30) return Math.floor(df / 86400) + ' 天前';
+  const d = new Date(t);
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+function fmtFull(t) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+const extOf = p => { const i = p.lastIndexOf('.'); return i < 0 ? '' : p.slice(i + 1).toLowerCase(); };
+const IMG_EXT = ['png','jpg','jpeg','gif','webp','bmp','svg','ico','avif'];
+const TXT_EXT = ['txt','md','markdown','json','js','mjs','ts','jsx','tsx','css','scss','html','htm','xml','yml','yaml','java','kt','kts','gradle','py','sh','bat','c','h','cpp','cs','go','rs','php','rb','sql','ini','conf','properties','csv','log','toml','gitignore','env','vue','pro','mk'];
+const isImage = p => IMG_EXT.includes(extOf(p));
+const isTextFile = (p, mime) => {
+  if (isImage(p)) return false;
+  if (mime && (mime.startsWith('text/') || /json|xml|javascript|yaml|x-sh/.test(mime))) return true;
+  return TXT_EXT.includes(extOf(p));
+};
+function fileIcon(p) {
+  if (isImage(p)) return '🖼️';
+  const e = extOf(p);
+  if (e === 'apk') return '📦';
+  if (e === 'zip' || e === 'rar' || e === '7z' || e === 'gz' || e === 'tar') return '🗜️';
+  if (e === 'pdf') return '📕';
+  if (['mp4','mov','avi','mkv','webm'].includes(e)) return '🎬';
+  if (['mp3','wav','flac','m4a','ogg'].includes(e)) return '🎵';
+  if (['json','xml','yml','yaml','ini','conf','properties'].includes(e)) return '⚙️';
+  if (['js','ts','java','kt','py','sh','go','rs','c','cpp','cs','php','rb','html','css','vue'].includes(e)) return '📜';
+  return '📄';
+}
+function safeName(n) {
+  return String(n).trim().replace(/\s+/g, '-').replace(/[\\:：*?"<>|]/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+}
+function toast(msg, ms = 2000) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('on'), ms);
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+/* ---------- IndexedDB ---------- */
+const DB_NAME = 'ma-cang-db', DB_VER = 1;
+let db = null;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('repos')) d.createObjectStore('repos', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs', { keyPath: 'id' });
+    };
+    r.onsuccess = () => { db = r.result; res(db); };
+    r.onerror = () => rej(r.error);
+  });
+}
+function store(name, mode) { return db.transaction(name, mode).objectStore(name); }
+function req2p(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+const dbGet = (s, k) => req2p(store(s, 'readonly').get(k));
+const dbAll = s => req2p(store(s, 'readonly').getAll());
+const dbPut = (s, v) => req2p(store(s, 'readwrite').put(v));
+const dbDel = (s, k) => req2p(store(s, 'readwrite').delete(k));
+
+/* ---------- 仓库数据操作 ---------- */
+async function listRepos() {
+  const all = await dbAll('repos');
+  all.sort((a, b) => b.updatedAt - a.updatedAt);
+  return all;
+}
+async function getRepo(id) { return await dbGet('repos', id); }
+async function saveRepo(r) { r.updatedAt = Date.now(); await dbPut('repos', r); }
+
+function headTree(repo) {
+  const c = repo.commits[repo.commits.length - 1];
+  return c ? c.tree : {};
+}
+function headCommit(repo) { return repo.commits[repo.commits.length - 1] || null; }
+function treeStats(tree) {
+  const ks = Object.keys(tree);
+  let size = 0;
+  ks.forEach(k => size += tree[k].size || 0);
+  return { count: ks.length, size };
+}
+
+async function sha256(blob) {
+  try {
+    const buf = await blob.arrayBuffer();
+    const d = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return ''; }
+}
+
+/* 建立一次提交 */
+async function makeCommit(repo, changes, message) {
+  // changes: [{path, file}] 或 [{path, file:null}] 表示删除
+  const prev = headTree(repo);
+  const tree = {};
+  Object.keys(prev).forEach(k => tree[k] = prev[k]);
+  for (const ch of changes) {
+    if (ch.file === null) { delete tree[ch.path]; continue; }
+    const file = ch.file;
+    const blobId = uid();
+    await dbPut('blobs', { id: blobId, blob: file, name: file.name });
+    tree[ch.path] = {
+      blob: blobId,
+      size: file.size,
+      mime: file.type || '',
+      hash: ch.hash || ''
+    };
+  }
+  const commit = { id: uid(), msg: message, time: Date.now(), tree, n: changes.length };
+  repo.commits.push(commit);
+  await saveRepo(repo);
+  return commit;
+}
+
+/* ---------- 主题 ---------- */
+function initTheme() {
+  const t = localStorage.getItem('macang-theme') || 'light';
+  document.documentElement.dataset.theme = t;
+  $('#btnTheme').textContent = t === 'dark' ? '☀️' : '🌙';
+}
+$('#btnTheme').onclick = () => {
+  const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = cur;
+  $('#btnTheme').textContent = cur === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem('macang-theme', cur);
+};
+
+/* ---------- 弹窗 ---------- */
+function modal({ title, body, ok = '确定', cancel = '取消', onOk, okClass = 'btn-blue', width }) {
+  const root = $('#modalRoot');
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.innerHTML = `
+    <div class="modal" ${width ? `style="max-width:${width}px"` : ''}>
+      <div class="modal-head"><span>${esc(title)}</span><button class="x" data-close>✕</button></div>
+      <div class="modal-body">${body}</div>
+      <div class="modal-foot">
+        <button class="btn" data-close>${esc(cancel)}</button>
+        <button class="btn ${okClass}" data-ok>${esc(ok)}</button>
+      </div>
+    </div>`;
+  root.appendChild(mask);
+  const close = () => mask.remove();
+  mask.addEventListener('click', e => { if (e.target === mask || e.target.hasAttribute('data-close')) close(); });
+  const okBtn = mask.querySelector('[data-ok]');
+  okBtn.onclick = async () => {
+    const r = onOk ? await onOk(mask, close) : true;
+    if (r !== false) close();
+  };
+  setTimeout(() => { const i = mask.querySelector('input,textarea'); if (i) i.focus(); }, 40);
+  return { mask, close };
+}
+
+/* ============================================================
+   视图：首页
+   ============================================================ */
+let globalQuery = '';
+$('#gSearch').addEventListener('input', e => { globalQuery = e.target.value.trim(); if (location.hash === '' || location.hash === '#/') renderHome(); });
+
+async function renderHome() {
+  const repos = await listRepos();
+  const kw = globalQuery.toLowerCase();
+  const shown = kw ? repos.filter(r => (r.name + ' ' + (r.desc || '')).toLowerCase().includes(kw)) : repos;
+  let totalFiles = 0, totalSize = 0, totalCommits = 0;
+  repos.forEach(r => {
+    const s = treeStats(headTree(r));
+    totalFiles += s.count; totalSize += s.size; totalCommits += r.commits.length;
+  });
+
+  const cards = shown.map(r => {
+    const s = treeStats(headTree(r));
+    const hc = headCommit(r);
+    return `<div class="repo-card">
+      <div class="repo-card-top">
+        <a class="repo-name" href="#/repo/${r.id}/code">📁 ${esc(r.name)}</a>
+        <span class="badge ${r.visibility === 'private' ? 'badge-priv' : 'badge-pub'}">${r.visibility === 'private' ? '🔒 私有' : '🌐 公开'}</span>
+      </div>
+      <div class="repo-desc">${r.desc ? esc(r.desc) : '<span style="opacity:.6">暂无简介</span>'}</div>
+      <div class="repo-meta">
+        <span><span class="dot"></span>${s.count} 个文件 · ${fmtSize(s.size)}</span>
+        <span>🕘 ${hc ? esc(fmtAgo(hc.time)) : '暂无提交'}</span>
+        <span>🔀 ${r.commits.length} 次提交</span>
+        <span style="margin-left:auto"></span>
+        <a class="btn btn-sm" href="#/repo/${r.id}/upload">上传文件</a>
+      </div>
+    </div>`;
+  }).join('');
+
+  $('#app').innerHTML = `
+    <section class="hero">
+      <h1>我的代码仓库</h1>
+      <p>全中文界面 · 支持本地上传任意文件（含安卓 APK 安装包）· 提交历史可回溯 · 数据仅存本机</p>
+      <div class="stats">
+        <div class="stat"><b>${repos.length}</b><span>仓库总数</span></div>
+        <div class="stat"><b>${totalFiles}</b><span>文件总数</span></div>
+        <div class="stat"><b>${totalCommits}</b><span>提交次数</span></div>
+        <div class="stat"><b>${fmtSize(totalSize)}</b><span>占用空间</span></div>
+      </div>
+    </section>
+    <div class="sec-head">
+      <h2>${kw ? `搜索结果（${shown.length} 个）` : '全部仓库'}</h2>
+      <div><button class="btn btn-sm" id="btnNew2">＋ 新建仓库</button></div>
+    </div>
+    <div class="repo-list">
+      ${shown.length ? cards : `<div class="empty"><div class="big">📦</div>
+        <p>${kw ? '没有找到匹配的仓库，换个关键词试试' : '还没有任何仓库，先新建一个开始使用吧'}</p>
+        <button class="btn btn-blue" id="btnNew3">创建我的第一个仓库</button></div>`}
+    </div>`;
+
+  const open = () => newRepoDialog();
+  ['#btnNew2', '#btnNew3'].forEach(s => { const b = $(s); if (b) b.onclick = open; });
+}
+
+/* ---------- 新建仓库 ---------- */
+function newRepoDialog() {
+  modal({
+    title: '新建仓库',
+    ok: '立即创建',
+    body: `
+      <div class="field"><label>仓库名称 <span style="color:var(--red)">*</span></label>
+        <input type="text" id="nrName" placeholder="例如：我的安卓应用、影匠FILM-FORGE">
+        <div class="tip">支持中文、字母、数字、短横线；空格会自动转成短横线</div>
+      </div>
+      <div class="field"><label>简介（可选）</label>
+        <textarea id="nrDesc" placeholder="一句话说明这个仓库是做什么的"></textarea>
+      </div>
+      <div class="field"><label>可见性</label>
+        <label class="radio-line"><input type="radio" name="nrVis" value="public" checked>
+          <span><b>🌐 公开</b><span>所有人都能看到这个仓库</span></span></label>
+        <label class="radio-line" style="margin-bottom:0"><input type="radio" name="nrVis" value="private">
+          <span><b>🔒 私有</b><span>仅自己可见，列表里会标记为私有</span></span></label>
+      </div>`,
+    onOk: async (m) => {
+      const raw = m.querySelector('#nrName').value;
+      const name = safeName(raw);
+      if (!name) { toast('请填写仓库名称'); return false; }
+      const repos = await listRepos();
+      if (repos.some(r => r.name.toLowerCase() === name.toLowerCase())) { toast('已存在同名仓库'); return false; }
+      const vis = m.querySelector('input[name=nrVis]:checked').value;
+      const repo = {
+        id: uid(), name, desc: m.querySelector('#nrDesc').value.trim(), visibility: vis,
+        createdAt: Date.now(), updatedAt: Date.now(), commits: []
+      };
+      await saveRepo(repo);
+      toast('仓库创建成功');
+      location.hash = `#/repo/${repo.id}/upload`;
+    }
+  });
+}
+$('#btnNew').onclick = newRepoDialog;
+
+/* ============================================================
+   视图：仓库主页
+   ============================================================ */
+async function renderRepo(repoId, tab, sub) {
+  const repo = await getRepo(repoId);
+  if (!repo) { $('#app').innerHTML = `<div class="empty" style="margin-top:40px"><div class="big">🤔</div><p>仓库不存在或已被删除</p><a class="btn" href="#/">返回首页</a></div>`; return; }
+  if (tab === 'blob') return renderBlob(repo, decodeURIComponent(sub || ''));
+
+  const tree = headTree(repo);
+  const st = treeStats(tree);
+  const hc = headCommit(repo);
+
+  const body = tab === 'commits' ? commitsView(repo)
+    : tab === 'upload' ? uploadView(repo, '')
+    : tab === 'settings' ? settingsView(repo)
+    : codeView(repo, tree, st, hc, '');
+
+  $('#app').innerHTML = `
+    <div class="repo-head">
+      <h1 class="repo-title">
+        <span>📁</span><span>${esc(repo.name)}</span>
+        <span class="badge ${repo.visibility === 'private' ? 'badge-priv' : 'badge-pub'}">${repo.visibility === 'private' ? '🔒 私有' : '🌐 公开'}</span>
+      </h1>
+      <p class="repo-sub">${repo.desc ? esc(repo.desc) : '暂无简介'}　·　${st.count} 个文件　·　${fmtSize(st.size)}　·　更新于 ${fmtFull(repo.updatedAt)}</p>
+    </div>
+    <div class="tabs">
+      <a class="tab ${tab === 'code' || !tab ? 'on' : ''}" href="#/repo/${repo.id}/code">📂 代码</a>
+      <a class="tab ${tab === 'commits' ? 'on' : ''}" href="#/repo/${repo.id}/commits">🔀 提交记录</a>
+      <a class="tab ${tab === 'upload' ? 'on' : ''}" href="#/repo/${repo.id}/upload">⬆️ 上传文件</a>
+      <a class="tab ${tab === 'settings' ? 'on' : ''}" href="#/repo/${repo.id}/settings">⚙️ 设置</a>
+    </div>
+    ${body}`;
+
+  if (tab === 'code' || !tab) wireCode(repo, '');
+  if (tab === 'upload') wireUpload(repo, '');
+  if (tab === 'commits') wireCommits(repo);
+  if (tab === 'settings') wireSettings(repo);
+}
+
+/* ---------- 代码视图 ---------- */
+function codeView(repo, tree, st, hc, dir) {
+  const prefix = dir ? dir.replace(/\/+$/, '') + '/' : '';
+  const dirs = new Set(), files = [];
+  Object.keys(tree).forEach(p => {
+    if (!p.startsWith(prefix)) return;
+    const rest = p.slice(prefix.length);
+    if (!rest) return;
+    const i = rest.indexOf('/');
+    if (i >= 0) dirs.add(rest.slice(0, i));
+    else files.push(p);
+  });
+  const rows = [
+    ...Array.from(dirs).sort().map(d => {
+      const dp = prefix + d;
+      const cnt = Object.keys(tree).filter(p => p.startsWith(dp + '/')).length;
+      return `<tr>
+        <td class="name"><span class="ico">📁</span><a href="#/repo/${repo.id}/code?d=${encodeURIComponent(dp)}">${esc(d)}</a></td>
+        <td class="size"></td><td class="time"></td><td style="width:60px"></td></tr>`;
+    }),
+    ...files.sort().map(p => {
+      const f = tree[p];
+      return `<tr>
+        <td class="name"><span class="ico">${fileIcon(p)}</span><a href="#/repo/${repo.id}/blob/${encodeURIComponent(p)}">${esc(p.slice(prefix.length))}</a></td>
+        <td class="size">${fmtSize(f.size)}</td>
+        <td class="time">${esc(fmtAgo(repo.updatedAt))}</td>
+        <td style="text-align:right"><a class="btn btn-sm" href="#/repo/${repo.id}/blob/${encodeURIComponent(p)}">查看</a></td></tr>`;
+    })
+  ].join('');
+
+  const crumbs = [`<a class="c" href="#/repo/${repo.id}/code">${esc(repo.name)}</a>`];
+  if (prefix) {
+    const parts = prefix.replace(/\/$/, '').split('/');
+    parts.forEach((seg, i) => {
+      const sub2 = parts.slice(0, i + 1).join('/');
+      crumbs.push(`<span>/</span><a class="c" href="#/repo/${repo.id}/code?d=${encodeURIComponent(sub2)}">${esc(seg)}</a>`);
+    });
+  }
+
+  return `
+  <div class="panel">
+    <div class="panel-top">
+      <span class="branch">🌿 主分支</span>
+      <div class="crumb" style="margin-left:4px">${crumbs.join(' ')}</div>
+      <div class="toolbar-right">
+        <input id="fileFilter" type="text" placeholder="在本目录搜索文件名…" style="height:26px;border:1px solid var(--border);border-radius:6px;padding:0 9px;background:var(--bg);outline:none;max-width:190px">
+        <a class="btn btn-sm" href="#/repo/${repo.id}/upload">⬆️ 上传</a>
+        <button class="btn btn-sm" id="btnZip">⬇️ 打包下载</button>
+      </div>
+    </div>
+    ${hc ? `<div class="commit-bar">
+      <span>👤 我</span><b>${esc(hc.msg)}</b>
+      <span>·</span><span>${esc(fmtAgo(hc.time))}</span>
+      <span class="hash">${esc(hc.id.slice(0, 7))}</span>
+      <span style="margin-left:auto"><a href="#/repo/${repo.id}/commits">${repo.commits.length} 次提交</a></span>
+    </div>` : `<div class="commit-bar"><span>这个仓库还没有任何提交，点击右上角「上传」添加文件</span></div>`}
+    ${st.count ? `<table class="files">
+      <thead><tr><th>名称</th><th style="width:100px">大小</th><th class="h-time" style="width:110px">更新时间</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table>`
+      : `<div class="empty" style="margin:18px"><div class="big">📤</div><p>仓库还是空的，上传第一个文件吧</p><a class="btn btn-blue" href="#/repo/${repo.id}/upload">上传文件</a></div>`}
+  </div>
+  <div class="hint">💡 提示：点击文件名可在线预览文本与图片；APK、压缩包等二进制文件可在文件页直接下载。</div>`;
+}
+
+function wireCode(repo, dir) {
+  const z = $('#btnZip');
+  if (z) z.onclick = () => downloadZip(repo);
+  const f = $('#fileFilter');
+  if (f) f.oninput = () => {
+    const kw = f.value.trim().toLowerCase();
+    $$('table.files tbody tr').forEach(tr => {
+      const t = tr.textContent.toLowerCase();
+      tr.style.display = !kw || t.includes(kw) ? '' : 'none';
+    });
+  };
+}
+
+async function downloadZip(repo) {
+  const tree = headTree(repo);
+  const keys = Object.keys(tree);
+  if (!keys.length) return toast('仓库为空，无法打包');
+  if (typeof JSZip === 'undefined') return toast('打包组件加载失败，请检查网络后重试');
+  toast('正在打包，请稍候…', 4000);
+  try {
+    const zip = new JSZip();
+    for (const p of keys) {
+      const rec = await dbGet('blobs', tree[p].blob);
+      if (rec) zip.file(p, rec.blob);
+    }
+    const blob = await zip.generateAsync({ type: 'blob' });
+    download(blob, `${repo.name}.zip`);
+    toast('打包完成，已开始下载');
+  } catch (e) { console.error(e); toast('打包失败：' + e.message); }
+}
+
+/* ---------- 文件详情视图 ---------- */
+async function renderBlob(repo, path) {
+  const tree = headTree(repo);
+  const meta = tree[path];
+  if (!meta) { $('#app').innerHTML = `<div class="empty" style="margin-top:40px"><div class="big">🔍</div><p>文件不存在</p><a class="btn" href="#/repo/${repo.id}/code">返回仓库</a></div>`; return; }
+  const rec = await dbGet('blobs', meta.blob);
+  const blob = rec ? rec.blob : null;
+  const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  const fname = path.slice(path.lastIndexOf('/') + 1);
+
+  let preview = '';
+  if (!blob) preview = `<div class="hint" style="margin:20px">文件内容丢失，可能已被清理</div>`;
+  else if (isImage(path)) {
+    const url = URL.createObjectURL(blob);
+    preview = `<div class="img-box"><img src="${url}" alt="${esc(fname)}"></div>`;
+  } else if (isTextFile(path, meta.mime) && meta.size < 2 * 1024 * 1024) {
+    let text = '';
+    try { text = await blob.text(); } catch (e) { text = '（无法解码该文件）'; }
+    const lines = text.split('\n');
+    const maxLines = 2000;
+    const shownLines = lines.slice(0, maxLines);
+    preview = `<pre class="code">${shownLines.map((l, i) => `<span class="ln"><span class="no">${i + 1}</span>${esc(l)}</span>`).join('')}</pre>
+      ${lines.length > maxLines ? `<div class="hint" style="margin:12px">文件较长，仅预览前 ${maxLines} 行（共 ${lines.length} 行），完整内容请下载查看</div>` : ''}`;
+  } else if (extOf(path) === 'apk') {
+    let hash = meta.hash;
+    if (!hash && blob && blob.size < 300 * 1024 * 1024) { hash = await sha256(blob); meta.hash = hash; }
+    preview = `<div class="apk-card">
+      <div class="apk-head">
+        <div class="apk-ico">📦</div>
+        <div><div style="font-size:16px;font-weight:600">${esc(fname)}</div>
+        <div style="color:var(--fg-muted);font-size:12.5px">安卓应用程序安装包（APK）</div></div>
+      </div>
+      <dl class="kv">
+        <dt>文件大小</dt><dd>${fmtSize(meta.size)}</dd>
+        <dt>SHA-256</dt><dd>${hash ? esc(hash) : '（文件较大，未计算）'}</dd>
+        <dt>存放路径</dt><dd>${esc(path)}</dd>
+        <dt>更新时间</dt><dd>${esc(fmtFull(repo.updatedAt))}</dd>
+      </dl>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="btnApkDown">⬇️ 下载安装包</button>
+        <button class="btn" id="btnApkHash">🔐 重新校验 SHA-256</button>
+      </div>
+      <div class="hint" style="margin-top:16px">
+        安装方法：下载 APK 后在手机文件管理器中点击安装；若被系统拦截，请在「设置 → 应用 → 特殊权限 → 安装未知应用」中允许对应来源。<br>
+        安装前建议先卸载旧版本并清除数据，避免新旧数据冲突。
+      </div>
+    </div>`;
+  } else {
+    preview = `<div class="apk-card">
+      <div class="apk-head">
+        <div class="apk-ico" style="background:linear-gradient(135deg,#8b949e,#57606a)">${fileIcon(path)}</div>
+        <div><div style="font-size:16px;font-weight:600">${esc(fname)}</div>
+        <div style="color:var(--fg-muted);font-size:12.5px">二进制文件，不支持在线预览</div></div>
+      </div>
+      <dl class="kv">
+        <dt>文件大小</dt><dd>${fmtSize(meta.size)}</dd>
+        <dt>文件类型</dt><dd>${esc(meta.mime || ('应用/octet-stream（.' + extOf(path) + '）'))}</dd>
+        <dt>存放路径</dt><dd>${esc(path)}</dd>
+      </dl>
+      <button class="btn btn-primary" id="btnBinDown">⬇️ 下载文件</button>
+    </div>`;
+  }
+
+  $('#app').innerHTML = `
+    <div class="repo-head" style="padding-top:18px">
+      <h1 class="repo-title" style="font-size:17px">
+        <a href="#/repo/${repo.id}/code" style="font-weight:600">📁 ${esc(repo.name)}</a>
+        <span class="sep">/</span><span class="mono" style="font-size:15px">${esc(fname)}</span>
+      </h1>
+    </div>
+    <div class="tabs">
+      <a class="tab on" href="javascript:void(0)">${fileIcon(path)} 文件内容</a>
+      <a class="tab" href="#/repo/${repo.id}/code${dir ? '?d=' + encodeURIComponent(dir) : ''}">↩︎ 返回目录</a>
+    </div>
+    <div class="panel">
+      <div class="file-top">
+        <span class="branch">${fileIcon(path)} ${fmtSize(meta.size)}</span>
+        <div class="toolbar-right">
+          <button class="btn btn-sm" id="btnDlOne">⬇️ 下载</button>
+          <a class="btn btn-sm btn-danger" href="javascript:void(0)" id="btnDelOne">🗑 删除</a>
+        </div>
+      </div>
+      <div class="file-body">${preview}</div>
+    </div>`;
+
+  const dl = async () => {
+    const r = await dbGet('blobs', meta.blob);
+    if (!r) return toast('文件内容丢失');
+    download(r.blob, fname);
+    toast('已开始下载');
+  };
+  ['#btnApkDown', '#btnBinDown', '#btnDlOne'].forEach(s => { const b = $(s); if (b) b.onclick = dl; });
+  const bh = $('#btnApkHash');
+  if (bh) bh.onclick = async () => { const b = await dbGet('blobs', meta.blob); toast('正在计算…', 3000); const h = await sha256(b.blob); meta.hash = h; toast('SHA-256：' + h.slice(0, 32) + '…', 4000); renderBlob(repo, path); };
+
+  $('#btnDelOne').onclick = () => {
+    modal({
+      title: '删除文件',
+      body: `<p style="margin:0 0 8px">确定删除 <b class="mono">${esc(path)}</b> 吗？</p>
+             <div class="tip" style="color:var(--fg-muted);font-size:12.5px">会生成一次新的提交，历史记录中仍可找回。</div>`,
+      ok: '确认删除', okClass: 'btn-danger',
+      onOk: async () => {
+        await makeCommit(repo, [{ path, file: null }], `删除文件 ${path}`);
+        toast('已删除');
+        location.hash = `#/repo/${repo.id}/code`;
+        render();
+      }
+    });
+  };
+}
+
+/* ---------- 提交记录视图 ---------- */
+function commitsView(repo) {
+  if (!repo.commits.length) return `<div class="panel"><div class="empty" style="margin:18px"><div class="big">🔀</div><p>还没有提交记录</p></div></div>`;
+  const list = [...repo.commits].reverse().map((c, i) => {
+    const idx = repo.commits.length - 1 - i;
+    const isHead = idx === repo.commits.length - 1;
+    return `<div class="cm">
+      <div class="cm-ic">${isHead ? '★' : '•'}</div>
+      <div class="cm-main">
+        <div class="cm-msg">${esc(c.msg)} ${isHead ? '<span class="badge" style="color:var(--green);border-color:#8fd6a6">当前版本</span>' : ''}</div>
+        <div class="cm-meta">
+          <span>👤 我</span><span>🕘 ${esc(fmtFull(c.time))}</span>
+          <span class="hash">${esc(c.id.slice(0, 7))}</span>
+          <span>${Object.keys(c.tree).length} 个文件</span>
+        </div>
+      </div>
+      <div class="cm-actions">
+        ${isHead ? '' : `<button class="btn btn-sm" data-restore="${idx}">↩️ 回滚到此版本</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="panel"><div class="panel-top"><b>提交历史</b><span style="color:var(--fg-muted);font-size:12px">共 ${repo.commits.length} 次</span></div>${list}</div>
+    <div class="hint">💡 回滚不会删除历史，而是以该版本的完整文件快照生成一次新提交，随时可以再回滚回来。</div>`;
+}
+
+function wireCommits(repo) {
+  $$('[data-restore]').forEach(b => b.onclick = () => {
+    const idx = Number(b.dataset.restore);
+    const target = repo.commits[idx];
+    modal({
+      title: '回滚到历史版本',
+      body: `<p style="margin:0 0 6px">将仓库恢复到下面的版本：</p>
+        <div class="hint" style="margin-bottom:10px"><b>${esc(target.msg)}</b><br>${esc(fmtFull(target.time))} · ${Object.keys(target.tree).length} 个文件</div>
+        <div class="tip" style="font-size:12.5px;color:var(--fg-muted)">当前版本的文件不会被删除，仍保留在提交历史里。</div>`,
+      ok: '确认回滚',
+      onOk: async () => {
+        const changes = [];
+        const cur = headTree(repo);
+        Object.keys(cur).forEach(p => { if (!target.tree[p]) changes.push({ path: p, file: null }); });
+        // 直接以快照替换：新增一条完整快照提交
+        const commit = { id: uid(), msg: `回滚到版本「${target.msg}」`, time: Date.now(), tree: JSON.parse(JSON.stringify(target.tree)), n: changes.length };
+        repo.commits.push(commit);
+        await saveRepo(repo);
+        toast('已回滚');
+        render();
+      }
+    });
+  });
+}
+
+/* ---------- 上传视图 ---------- */
+function uploadView(repo, dir) {
+  return `<div class="panel">
+    <div class="panel-top"><b>⬆️ 上传文件到仓库</b><span style="color:var(--fg-muted);font-size:12px">支持任意类型，单个文件建议不超过 500 MB</span></div>
+    <div class="up-wrap">
+      <div class="drop" id="drop">
+        <div class="big">📤</div>
+        <b>把文件或文件夹拖到这里</b>
+        <p>或从本机选择文件，支持 APK 安装包、图片、压缩包、文档、代码等任意格式</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-blue" id="btnPick">选择文件</button>
+          <button class="btn" id="btnPickDir">选择文件夹</button>
+        </div>
+        <input type="file" id="inpFile" multiple hidden>
+        <input type="file" id="inpDir" webkitdirectory directory multiple hidden>
+      </div>
+
+      <div class="field">
+        <label>目标目录（可选）</label>
+        <input type="text" id="upDir" placeholder="例如：安装包 或 源码/安卓，留空表示放在仓库根目录" value="${esc(dir || '')}">
+        <div class="tip">文件会保存到该目录下，目录不存在会自动创建</div>
+      </div>
+
+      <div id="queueBox"></div>
+
+      <div class="field">
+        <label>提交说明</label>
+        <input type="text" id="upMsg" placeholder="例如：上传最新版安装包 v1.2.0">
+        <div class="tip">留空会自动生成，例如「上传 3 个文件」</div>
+      </div>
+
+      <div class="progress" style="display:none" id="upBar"><i></i></div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+        <button class="btn" id="btnClear">清空列表</button>
+        <button class="btn btn-primary" id="btnCommit" disabled>提交到仓库</button>
+      </div>
+    </div>
+  </div>
+  <div class="hint">🔐 文件保存在浏览器本地数据库里，不会上传到互联网；清理浏览器数据会一并清除，重要文件请自行备份。</div>`;
+}
+
+function wireUpload(repo, dirInit) {
+  let queue = []; // {path, file}
+
+  const drawQueue = () => {
+    const box = $('#queueBox');
+    const btn = $('#btnCommit');
+    if (!btn) return;
+    if (!queue.length) { box.innerHTML = ''; btn.disabled = true; btn.textContent = '提交到仓库'; return; }
+    const total = queue.reduce((a, b) => a + b.file.size, 0);
+    box.innerHTML = `<div style="margin-top:14px;display:flex;justify-content:space-between;font-size:12.5px;color:var(--fg-muted)">
+        <span>待上传 ${queue.length} 个文件</span><span>合计 ${fmtSize(total)}</span></div>
+      <div class="queue">${queue.map((q, i) => `<div class="qi">
+        <span class="ico">${fileIcon(q.path)}</span>
+        <span class="p">${esc(q.path)}</span>
+        <span class="s">${fmtSize(q.file.size)}</span>
+        <button class="x" data-rm="${i}" title="移除">✕</button></div>`).join('')}</div>`;
+    btn.disabled = false;
+    btn.textContent = `提交 ${queue.length} 个文件`;
+    $$('[data-rm]', box).forEach(b => b.onclick = e => { e.stopPropagation(); queue.splice(Number(b.dataset.rm), 1); drawQueue(); });
+  };
+
+  const addFiles = (items) => {
+    const prefix = safePath($('#upDir').value.trim());
+    items.forEach(it => {
+      const rel = it.rel || it.file.name;
+      const path = safePath((prefix ? prefix + '/' : '') + rel);
+      if (queue.some(q => q.path === path)) return;
+      queue.push({ path, file: it.file });
+    });
+    drawQueue();
+  };
+  const safePath = p => p.split('/').map(s => s.trim()).filter(s => s && s !== '.' && s !== '..').join('/');
+
+  $('#btnPick').onclick = () => $('#inpFile').click();
+  $('#btnPickDir').onclick = () => $('#inpDir').click();
+  $('#drop').onclick = e => { if (e.target.closest('button')) return; $('#inpFile').click(); };
+
+  $('#inpFile').onchange = e => { addFiles(Array.from(e.target.files).map(f => ({ file: f, rel: f.name }))); e.target.value = ''; };
+  $('#inpDir').onchange = e => { addFiles(Array.from(e.target.files).map(f => ({ file: f, rel: f.webkitRelativePath || f.name }))); e.target.value = ''; };
+
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hot'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); if (ev === 'dragleave' && drop.contains(e.relatedTarget)) return; drop.classList.remove('hot'); }));
+  drop.addEventListener('drop', async e => {
+    const items = await collectDrop(e.dataTransfer);
+    if (items.length) { addFiles(items); toast(`已加入 ${items.length} 个文件`); }
+  });
+
+  $('#btnClear').onclick = () => { queue = []; drawQueue(); };
+
+  $('#btnCommit').onclick = async () => {
+    if (!queue.length) return;
+    const bar = $('#upBar'); bar.style.display = 'block';
+    const fill = bar.querySelector('i');
+    const btn = $('#btnCommit'); btn.disabled = true;
+    const changes = [];
+    for (let i = 0; i < queue.length; i++) {
+      const q = queue[i];
+      let hash = '';
+      if (q.file.size < 100 * 1024 * 1024 && (extOf(q.path) === 'apk' || q.file.size < 3 * 1024 * 1024)) hash = await sha256(q.file);
+      changes.push({ path: q.path, file: q.file, hash });
+      fill.style.width = Math.round((i + 1) / queue.length * 100) + '%';
+    }
+    const msg = $('#upMsg').value.trim() || `上传 ${queue.length} 个文件`;
+    await makeCommit(repo, changes, msg);
+    toast('提交成功');
+    queue = [];
+    location.hash = `#/repo/${repo.id}/code`;
+    render();
+  };
+
+  async function collectDrop(dt) {
+    const out = [];
+    const items = dt.items ? Array.from(dt.items) : [];
+    const entries = items.map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length && entries.some(e => e.isDirectory)) {
+      for (const en of entries) await walkEntry(en, '', out);
+      return out;
+    }
+    Array.from(dt.files || []).forEach(f => out.push({ file: f, rel: f.name }));
+    return out;
+  }
+  async function walkEntry(entry, base, out) {
+    if (entry.isFile) {
+      const f = await new Promise((res, rej) => entry.file(res, rej));
+      out.push({ file: f, rel: base + entry.name });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const all = await new Promise(res => {
+        const acc = [];
+        const read = () => reader.readEntries(es => { if (!es.length) return res(acc); acc.push(...es); read(); });
+        read();
+      });
+      for (const en of all) await walkEntry(en, base + entry.name + '/', out);
+    }
+  }
+}
+
+/* ---------- 设置视图 ---------- */
+function settingsView(repo) {
+  return `<div class="panel">
+    <div class="panel-top"><b>⚙️ 仓库设置</b></div>
+    <div class="set-list">
+      <div class="set-row">
+        <div class="lbl">仓库名称</div>
+        <div class="ctl">
+          <input type="text" id="stName" value="${esc(repo.name)}" style="width:100%;max-width:360px;padding:7px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);outline:none">
+          <div style="font-size:12px;color:var(--fg-muted);margin-top:5px">修改后地址与打包文件名会同步变化</div>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="lbl">仓库简介</div>
+        <div class="ctl">
+          <textarea id="stDesc" style="width:100%;max-width:560px;min-height:70px;padding:8px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);outline:none">${esc(repo.desc || '')}</textarea>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="lbl">可见性</div>
+        <div class="ctl">
+          <select id="stVis" style="padding:7px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);min-width:180px">
+            <option value="public" ${repo.visibility === 'public' ? 'selected' : ''}>🌐 公开</option>
+            <option value="private" ${repo.visibility === 'private' ? 'selected' : ''}>🔒 私有</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="lbl">创建时间</div>
+        <div class="ctl" style="color:var(--fg-muted)">${esc(fmtFull(repo.createdAt))}　·　共 ${repo.commits.length} 次提交</div>
+      </div>
+      <div class="set-row" style="justify-content:flex-end">
+        <button class="btn btn-primary" id="btnSaveSet">保存设置</button>
+      </div>
+      <div class="set-row" style="display:block">
+        <div class="danger">
+          <div style="font-weight:600;margin-bottom:4px">删除这个仓库</div>
+          <div style="font-size:12.5px;color:var(--fg-muted);margin-bottom:12px">删除后该仓库的全部文件与提交历史都会从本机清除，操作不可撤销。</div>
+          <button class="btn btn-danger" id="btnDelRepo">删除仓库</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function wireSettings(repo) {
+  $('#btnSaveSet').onclick = async () => {
+    const name = safeName($('#stName').value);
+    if (!name) return toast('名称不能为空');
+    const all = await listRepos();
+    if (all.some(r => r.id !== repo.id && r.name.toLowerCase() === name.toLowerCase())) return toast('已存在同名仓库');
+    repo.name = name;
+    repo.desc = $('#stDesc').value.trim();
+    repo.visibility = $('#stVis').value;
+    await saveRepo(repo);
+    toast('设置已保存');
+    render();
+  };
+  $('#btnDelRepo').onclick = () => {
+    modal({
+      title: '删除仓库',
+      body: `<p style="margin:0 0 8px">请输入仓库名称 <b class="mono">${esc(repo.name)}</b> 以确认删除：</p>
+        <input type="text" id="delConfirm" style="width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);outline:none">
+        <div style="font-size:12.5px;color:var(--red);margin-top:8px">该操作不可撤销，所有文件与历史都会被删除。</div>`,
+      ok: '永久删除', okClass: 'btn-danger',
+      onOk: async (m) => {
+        if (m.querySelector('#delConfirm').value.trim() !== repo.name) { toast('名称不匹配，未删除'); return false; }
+        for (const c of repo.commits) {
+          for (const p of Object.keys(c.tree)) await dbDel('blobs', c.tree[p].blob);
+        }
+        await dbDel('repos', repo.id);
+        toast('仓库已删除');
+        location.hash = '#/';
+        render();
+      }
+    });
+  };
+}
+
+/* ============================================================
+   路由与启动
+   ============================================================ */
+function parseRoute() {
+  const h = location.hash.replace(/^#/, '') || '/';
+  const [pathPart, queryPart] = h.split('?');
+  const q = new URLSearchParams(queryPart || '');
+  const seg = pathPart.split('/').filter(Boolean);
+  if (seg[0] === 'repo' && seg[1]) {
+    return { name: 'repo', id: seg[1], tab: seg[2] || 'code', sub: seg.slice(3).join('/'), q };
+  }
+  return { name: 'home', q };
+}
+
+async function render() {
+  const r = parseRoute();
+  window.scrollTo({ top: 0 });
+  if (r.name === 'home') { await renderHome(); return; }
+  if (r.name === 'repo') {
+    if (r.tab === 'code' && r.q.get('d')) {
+      // 目录浏览仍走代码视图，但当前目录通过查询参数传入
+      const repo = await getRepo(r.id);
+      if (!repo) return renderRepo(r.id, 'code', '');
+      return renderRepoWithDir(repo, r.q.get('d'));
+    }
+    await renderRepo(r.id, r.tab, r.sub);
+  }
+}
+async function renderRepoWithDir(repo, dir) {
+  await renderRepo(repo.id, 'code', '');
+  const tree = headTree(repo), st = treeStats(tree), hc = headCommit(repo);
+  const panel = $('.panel');
+  if (panel) {
+    panel.outerHTML = codeView(repo, tree, st, hc, dir);
+    wireCode(repo, dir);
+  }
+}
+
+window.addEventListener('hashchange', render);
+(async function boot() {
+  initTheme();
+  try {
+    await openDB();
+  } catch (e) {
+    $('#app').innerHTML = `<div class="empty" style="margin-top:40px"><div class="big">⚠️</div><p>浏览器本地数据库不可用（可能处于隐私模式），无法保存文件。</p></div>`;
+    return;
+  }
+  await render();
+})();
+</script>
+</body>
+</html>
