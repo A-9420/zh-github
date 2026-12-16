@@ -21,4 +21,16 @@
       if (window.toast) window.toast('保存失败：' + ((e && e.message) || e), 4000);
     }
   };
+
+  /* 安卓 WebView 不支持 webkitdirectory（整目录选择），改走多选文件并给中文提示 */
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    var btn = el && el.closest ? el.closest('#btnPickDir') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (window.toast) window.toast('安卓端不支持整个文件夹选择，请用「选择文件」多选', 3200);
+    var f = document.getElementById('inpFile');
+    if (f) f.click();
+  }, true);
 })();

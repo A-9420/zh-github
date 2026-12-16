@@ -1,8 +1,10 @@
 package com.macang.app;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +13,8 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -38,6 +42,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private AssetServer server;
+    private ValueCallback<Uri[]> filePathCallback;
+    private static final int REQ_PICK = 1001;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,6 +82,35 @@ public class MainActivity extends Activity {
         }
         web.setBackgroundColor(0xFFFFFFFF);
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+
+        /*
+         * 关键：WebView 默认不实现 <input type="file"> 的文件选择器，
+         * 不接管 onShowFileChooser 的话，网页里的「选择文件」点了不会有任何反应。
+         */
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                try {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");                       // 放开类型，APK 也能选中
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    startActivityForResult(Intent.createChooser(i, "选择要上传的文件"), REQ_PICK);
+                    return true;
+                } catch (Throwable e) {
+                    filePathCallback = null;
+                    Toast.makeText(MainActivity.this, "打开文件选择器失败：" + e.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
+        });
+
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
@@ -99,6 +134,33 @@ public class MainActivity extends Activity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_PICK) {
+            if (filePathCallback == null) return;
+            Uri[] results = null;
+            if (resultCode == RESULT_OK && data != null) {
+                try {
+                    ClipData clip = data.getClipData();
+                    if (clip != null) {
+                        results = new Uri[clip.getItemCount()];
+                        for (int i = 0; i < clip.getItemCount(); i++) {
+                            results[i] = clip.getItemAt(i).getUri();
+                        }
+                    } else if (data.getData() != null) {
+                        results = new Uri[]{data.getData()};
+                    }
+                } catch (Throwable ignored) {
+                    results = null;
+                }
+            }
+            filePathCallback.onReceiveValue(results);   // 取消时也要回调，否则下次点不动
+            filePathCallback = null;
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override
