@@ -57,6 +57,9 @@ public class MainActivity extends Activity {
             finish();
             return;
         }
+        if (!server.stable) {
+            Toast.makeText(this, "本机端口被占用，本次使用临时端口，数据可能与上次不互通", Toast.LENGTH_LONG).show();
+        }
 
         if (Build.VERSION.SDK_INT < 29) {
             try {
@@ -268,15 +271,38 @@ public class MainActivity extends Activity {
 
     /* ============ 内置静态服务（只监听 127.0.0.1） ============ */
     static class AssetServer implements Runnable {
+        /* 端口必须固定：WebView 的 IndexedDB 按「协议://主机:端口」划分存储空间，
+           每次启动换端口就等于换了一个全新的空数据库，历史仓库会全部看不到。 */
+        private static final int[] PORTS = {38217, 38218, 38219, 38220};
+
         private final Context ctx;
         private final ServerSocket ss;
         final int port;
+        final boolean stable;
         private Thread thread;
 
         AssetServer(Context c) throws IOException {
             ctx = c.getApplicationContext();
-            ss = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
-            port = ss.getLocalPort();
+            ServerSocket s = null;
+            int p = -1;
+            boolean fixed = false;
+            for (int cand : PORTS) {
+                try {
+                    s = new ServerSocket(cand, 50, InetAddress.getByName("127.0.0.1"));
+                    p = cand;
+                    fixed = true;
+                    break;
+                } catch (IOException ignored) {
+                    // 端口被占用，换下一个固定端口
+                }
+            }
+            if (s == null) {
+                s = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+                p = s.getLocalPort();
+            }
+            ss = s;
+            port = p;
+            stable = fixed;
         }
 
         void start() {
