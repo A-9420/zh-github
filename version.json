@@ -1,11 +1,14 @@
 {
-  "version": "5.11.0",
-  "code": 54,
+  "version": "5.12.0",
+  "code": 55,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "仓库首页新增「全部/我建立的/私有/公开」筛选，空组不再整块消失；新增查重复工程体检。",
+  "note": "「我建立的」只认自己名下且非复刻；复刻/组织/协作三类单独标出。更新改走直链下载。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjylpdg",
-  "lanzou_password": "3gsp"
+  "apk": "https://aka.doubaocdn.com/s/P0MFLU51tF",
+  "size": 238593,
+  "sha256": "a050c0493baa4bfb5946d69b1e6f0b88adcc64544e2ce08564e1894ff88d7c79",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylpud",
+  "lanzou_password": "3k3x"
 }
