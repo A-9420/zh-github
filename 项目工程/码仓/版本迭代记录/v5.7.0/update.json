@@ -1,0 +1,23 @@
+{
+  "app": "码仓",
+  "package": "com.macang.app",
+  "version": "5.7.0",
+  "versionCode": 50,
+  "date": "2026-12-21",
+  "minApi": 24,
+  "targetApi": 34,
+  "size": 230401,
+  "sha256": "ed92789f72f086f4503b77ae1c0a8871a110285423475efd5e806f40f5aa6938",
+  "file": "码仓-v5.7.0.apk",
+  "download": { "lanzou": "https://wwbmq.lanzouv.com/b01bjyljxa", "password": "35ih" },
+  "notes": [
+    "版本清单支持 apk_b64 与 apk/apks 直链，应用内可直接解码下载安装包",
+    "清单新增 minVersion / force，版本过低与强制升级在弹窗内明示",
+    "代码页强制语言写入 URL（lang=），分享链接保持同一着色",
+    "只看合并提交可「再往前扫 3 页」，并显示已扫页数",
+    "通知筛选增加「重置筛选」一键归零",
+    "清缓存改名为「清空本仓库页面缓存」，明确不影响本机文件",
+    "回到顶部改为滚动触发；我的页入口未登录不再拼空 author:"
+  ],
+  "verify": "静态守卫 0 错误；全量回归 33 例通过；APK versionCode 50，签名与 assets 一致性已核"
+}
