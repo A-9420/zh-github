@@ -4,6 +4,8 @@
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "清单支持 apk_b64 / apk / apks 直链，可应用内直接下载安装包；新增最低支持版本与强制升级字段；代码页强制语言写进 lang= 可分享；只看合并提交可再往前扫；通知筛选可一键重置；清缓存措辞明确不影响本机文件；回到顶部改为滚动触发。",
-  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8"
+  "note": "本轮：清单直链与最低版本、lang 参数入链接、合并再扫、筛选重置、清缓存措辞、回顶改滚动；并完成蓝奏云经典版与 GitHub 同构目录同步。",
+  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjyljxa",
+  "lanzou_password": "35ih"
 }
