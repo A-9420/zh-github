@@ -1,0 +1,19 @@
+{
+  "app": "码仓",
+  "package": "com.macang.app",
+  "version": "5.10.0",
+  "versionCode": 53,
+  "date": "2026-12-21",
+  "size": 234497,
+  "sha256": "c5a38602469bb8690ae30044263554ba7d0266bb01da94f8c0c08fc89984a2f9",
+  "file": "码仓-v5.10.0.apk",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylomj",
+  "lanzou_password": "cm6t",
+  "notes": [
+    "页面滑不动修复：overflow-x 由 hidden 改 clip，不再把滚动容器换成 body",
+    "新增 pageScrollY()：html/body/#app 谁在滚都能取到真实位置",
+    "下拉刷新只在真顶部才触发，不再误判",
+    "新增 t48：可滚、可回顶、仍无横向溢出"
+  ],
+  "verify": "静态守卫 0 错误；全量回归 36 例通过；versionCode 53，assets 与源文件 cmp 一致"
+}
