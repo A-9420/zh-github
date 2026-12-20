@@ -1,0 +1,19 @@
+{
+  "app": "码仓",
+  "package": "com.macang.app",
+  "version": "5.11.0",
+  "versionCode": 54,
+  "date": "2026-12-21",
+  "size": 238593,
+  "sha256": "cdb5bcf205d6faddb82626ed1d4c8db8a6bb1eb88d3d022c5f8cad9940e67d75",
+  "file": "码仓-v5.11.0.apk",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylpdg",
+  "lanzou_password": "3gsp",
+  "notes": [
+    "仓库首页加四个筛选胶囊：全部 / 我建立的 / 私有 / 公开，带实时计数",
+    "协作者仓库标「协作」并显示 @owner，不再和自己的混在一起",
+    "空分组不再整块消失，折叠改为局部切换，不整页重绘、不丢滚动位置",
+    "新增「查重复工程」：归一化名称 + 简介 + 语言 + 文件数交叉比对，云端与本机一起扫，可一键复制体检报告"
+  ],
+  "verify": "静态守卫 0 错误；全量回归 37 例通过；versionCode 54，assets 与源文件 cmp 一致"
+}
