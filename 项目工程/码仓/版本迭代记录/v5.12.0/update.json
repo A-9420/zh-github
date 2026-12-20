@@ -1,0 +1,20 @@
+{
+  "app": "码仓",
+  "package": "com.macang.app",
+  "version": "5.12.0",
+  "versionCode": 55,
+  "date": "2026-12-21",
+  "size": 238593,
+  "sha256": "a050c0493baa4bfb5946d69b1e6f0b88adcc64544e2ce08564e1894ff88d7c79",
+  "file": "码仓-v5.12.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/P0MFLU51tF",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylpud",
+  "lanzou_password": "3k3x",
+  "notes": [
+    "「我建立的」= owner 是你本人且不是复刻；复刻、组织、协作三类都不算",
+    "复刻单独一枚筛选胶囊 + 紫色「复刻」徽章，组织/协作行上明确标注",
+    "更新弹窗主按钮改「直接下载」，走系统下载器直连 APK，不再跳网页版",
+    "直链失效可一键切网盘（带密码）"
+  ],
+  "verify": "静态守卫 0 错误；全量回归 38 例通过；versionCode 55，assets 与源文件 cmp 一致；直链回读 sha256 一致"
+}
