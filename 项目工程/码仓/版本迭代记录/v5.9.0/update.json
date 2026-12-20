@@ -1,0 +1,19 @@
+{
+  "app": "码仓",
+  "package": "com.macang.app",
+  "version": "5.9.0",
+  "versionCode": 52,
+  "date": "2026-12-21",
+  "size": 230401,
+  "sha256": "9d6768b51af0d8cf3612c3a2d18ab94d4741ce1d09d407e84d7f10b9ab359c7f",
+  "file": "码仓-v5.9.0.apk",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylnbc",
+  "lanzou_password": "9som",
+  "notes": [
+    "更新弹窗认网盘入口：没有直链时按钮变「网盘下载」，并单列打开网盘按钮",
+    "弹窗直接显示网盘密码，不再提示「没有附带安装包请到网页版下载」",
+    "有直链时网盘标注为备用，主按钮仍是应用内下载",
+    "新增 t47：网盘入口、密码显示、旧文案消失等 10 条断言"
+  ],
+  "verify": "静态守卫 0 错误；全量回归 35 例通过；versionCode 52，assets 与源文件 cmp 一致"
+}
