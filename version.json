@@ -1,11 +1,11 @@
 {
-  "version": "5.10.0",
-  "code": 53,
+  "version": "5.11.0",
+  "code": 54,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "页面滑不动修复：overflow-x 由 hidden 改为 clip，不再抢走滚动容器；新增 pageScrollY() 兼容 html/body/#app 三种滚动宿主，下拉刷新只在真顶部触发。",
+  "note": "仓库首页新增「全部/我建立的/私有/公开」筛选，空组不再整块消失；新增查重复工程体检。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjylomj",
-  "lanzou_password": "cm6t"
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylpdg",
+  "lanzou_password": "3gsp"
 }
