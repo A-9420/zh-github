@@ -1,11 +1,11 @@
 {
-  "version": "5.9.0",
-  "code": 52,
+  "version": "5.10.0",
+  "code": 53,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "更新弹窗认网盘入口：无直链时按钮变「网盘下载」并单列一个打开网盘按钮，直接显示密码，不再提示「没有附带安装包」。",
+  "note": "页面滑不动修复：overflow-x 由 hidden 改为 clip，不再抢走滚动容器；新增 pageScrollY() 兼容 html/body/#app 三种滚动宿主，下拉刷新只在真顶部触发。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjylnbc",
-  "lanzou_password": "9som"
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylomj",
+  "lanzou_password": "cm6t"
 }
