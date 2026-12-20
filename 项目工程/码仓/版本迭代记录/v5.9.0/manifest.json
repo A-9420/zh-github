@@ -1,0 +1,22 @@
+{
+  "project": "码仓",
+  "version": "v5.9.0",
+  "versionCode": 52,
+  "path": "根目录/码仓/v5.9.0/",
+  "uploadedAt": "2026-12-21T05:00:00+08:00",
+  "github": { "repo": "A-9420/zh-github", "dir": "项目工程/码仓/版本迭代记录/v5.9.0/" },
+  "github_release": null,
+  "lanzou": {
+    "url": "https://wwbmq.lanzouv.com/b01bjylnbc",
+    "password": "9som",
+    "folderId": "14413452",
+    "path": "根目录/码仓/v5.9.0/",
+    "note": "已开外链 + 输密码回读，三文件大小与本地一致（225.0K / 753.3K / 2.0K）"
+  },
+  "files": [
+    { "name": "码仓-v5.9.0.apk", "size": 230401, "sha256": "9d6768b51af0d8cf3612c3a2d18ab94d4741ce1d09d407e84d7f10b9ab359c7f" },
+    { "name": "码仓-v5.9.0-src.zip", "size": 771348, "sha256": "a7e8f18f0854eb570bf1d45cd5da5adcdfbcc80ff82c6182db4c5dcbf06eedf2" },
+    { "name": "码仓-v5.9.0-docs.zip", "size": 2045, "sha256": "e3c524e1ff2f8e3b74c86ac97692f977d796516a5a9c4c6df0d9fe801345080b" }
+  ],
+  "online": { "appId": "app_17m3b7tx2p8", "releaseId": "7721490653737946388" }
+}
