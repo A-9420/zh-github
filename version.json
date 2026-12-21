@@ -1,22 +1,22 @@
 {
-  "version": "5.24.0",
-  "code": 67,
+  "version": "5.25.0",
+  "code": 68,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "预览里就能查找和看归属：分栏右栏、手机抽屉都带 🔍 页内查找和 🧭 逐行归属；目录树进左栏并记住展开。",
+  "note": "编辑文件能看见改了哪几行：边打边算的 +n −m、绿色新增/红色删除、行号对齐、相同内容折叠；回归脚本改 4 路并发，50 例从 28 分钟压到 8.4 分钟。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/7Z4l7aL8Og",
-  "apk_name": "码仓-v5.24.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/gExXUsLYdL",
+  "apk_name": "码仓-v5.25.0.apk",
   "size": 254977,
-  "sha256": "a38a6e1388d878c330d642185b2d70d3c09c7d39b5620e99400e6d2c5ffb4601",
-  "pc": "https://aka.doubaocdn.com/s/Tnec20LmzQ",
-  "pc_name": "码仓-电脑版-v5.24.0.zip",
-  "pc_size": 192812,
-  "pc_sha256": "75cb5f67b1523f72826d4a92bab4e834985b2252632c500aeb487ec02bea8323",
+  "sha256": "e6bb8a1bbf6bd29357a4b7258148972da56fd57686ded72fa4bf64e5980437fa",
+  "pc": "https://aka.doubaocdn.com/s/8nSprtqHYq",
+  "pc_name": "码仓-电脑版-v5.25.0.zip",
+  "pc_size": 194509,
+  "pc_sha256": "087511d34a6e113ec575fe6358579382bbe364ea35be82ce3ed01888f699fa25",
   "notes": [
-    "分栏右栏和手机抽屉头部加了「🔍 页内查找」：输入即高亮、显示 n/总数、↑↓ 或回车切换、✕/Esc 收起",
-    "同一处加了「🧭 逐行归属」，直接进该文件的 blame 页；手机抽屉点它会先关抽屉",
-    "宽屏目录树改到左栏顶部，开关状态记在本机，重进仓库或进子目录都自动展开"
+    "编辑页在文本框和提交说明之间多了「改动预览」：绿 + 新加行、红 − 删掉的行，左边旧/新行号对齐",
+    "只显示改动行前后各 2 行，其余折叠成「⋯ 折叠 N 行相同内容」，长文件不会铺满屏",
+    "标题右侧实时显示 +n −m；没动过显示「未改动」，新建文件提示「全部新增」，提交成功后清空"
   ]
 }
