@@ -1,20 +1,20 @@
 {
-  "version": "5.17.0",
-  "code": 60,
+  "version": "5.18.0",
+  "code": 61,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "归档台账补元信息、查重页建议保留、通知轮询自调度。",
+  "note": "详情首页直接看最近 8 次提交；归档视图自带搜索与语言筛选，可一次批量取消归档。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/wyU6ckFuV9",
-  "apk_name": "码仓-v5.17.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/NYnKe7jVT9",
+  "apk_name": "码仓-v5.18.0.apk",
   "size": 246785,
-  "sha256": "1a6188eb248c2e961d8c007658df39adeea5a8810e54b611ee41b8e8f04e014f",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjym62h",
-  "lanzou_password": "dzch",
+  "sha256": "e9ce09edd5030437fece72ed16b587c39a9add0c3ddd25698dc7f7c4359da440",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjym9qj",
+  "lanzou_password": "7o47",
   "notes": [
-    "归档仓库卡片显示简介、语言、私有标识、更新时间、星标",
-    "查重页每组给出「建议保留」",
-    "通知轮询前台 60 秒、后台 5 分钟"
+    "仓库首页多一块「最近提交」：8 条，带提交信息、作者、时间、短提交号，直接点进改动详情",
+    "归档视图有自己的搜索框和语言胶囊，不再借全局搜索",
+    "归档视图支持批量取消归档，只处理当前列出的仓库"
   ]
 }

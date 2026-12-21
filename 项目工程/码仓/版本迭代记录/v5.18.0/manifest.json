@@ -1,0 +1,31 @@
+{
+  "project": "码仓",
+  "version": "v5.18.0",
+  "versionCode": 61,
+  "path": "根目录/码仓/v5.18.0/",
+  "direct": {
+    "url": "https://aka.doubaocdn.com/s/NYnKe7jVT9",
+    "size": 246785,
+    "sha256": "e9ce09edd5030437fece72ed16b587c39a9add0c3ddd25698dc7f7c4359da440"
+  },
+  "lanzou": {
+    "url": "https://wwbmq.lanzouv.com/b01bjym9qj",
+    "password": "7o47",
+    "folderId": "14414259"
+  },
+  "online": {
+    "app_id": "app_17m3b7tx2p8",
+    "releaseId": "7721610411066510297",
+    "status": "finished"
+  },
+  "files": [
+    {"name": "码仓-v5.18.0.apk", "size": 246785, "sha256": "e9ce09edd5030437fece72ed16b587c39a9add0c3ddd25698dc7f7c4359da440"},
+    {"name": "码仓-v5.18.0-src.zip", "size": 519133, "sha256": "e743894687f4f75870f1d9c030e1754365446a97b24986140fbb77f6d9a8018b"},
+    {"name": "码仓-v5.18.0-docs.zip", "size": 2625, "sha256": "9f6b37be5a0f1154fead35438051cd86c0b6747c4394e42b16c67e8a502ee0a5"}
+  ],
+  "changes": [
+    "详情首页最近提交（8 条 + 查看全部）",
+    "归档视图独立搜索 + 语言筛选",
+    "归档批量取消归档（按当前列出范围）"
+  ]
+}
