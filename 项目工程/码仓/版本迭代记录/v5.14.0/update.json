@@ -1,0 +1,23 @@
+{
+  "version": "5.14.0",
+  "code": 57,
+  "date": "2026-12-21",
+  "minVersion": "5.0.0",
+  "force": false,
+  "note": "归档能找回来（已归档筛选+取消归档）；新增最近打开排序；下载支持断点续传并直装；查重页批量归档。",
+  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+  "apk": "https://aka.doubaocdn.com/s/twZucsLwSq",
+  "size": 242689,
+  "sha256": "67c11eff1d4061cffd04417475ba6513bb473d9c0f6f8169e727557e82601d13",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylvcb",
+  "lanzou_password": "ff1z",
+  "notes": [
+    "归档后能找回来：新增归档台账，首页多出「已归档」筛选与独立分组，行内可一键取消归档",
+    "排序条新增「最近打开」排序，点进仓库就记一次时间",
+    "下载支持断点续传：断了最多续 4 次，收不齐自动整包重来，不落半包",
+    "下载完成直接调起系统安装器，失败回退保存到下载/码仓",
+    "下载结果弹窗可关闭，不再挡页面",
+    "查重页每行可勾选，批量归档一次处理",
+    "清掉 trWarm/b64ToBytes/loadBranches 三处死代码"
+  ]
+}

@@ -1,21 +1,23 @@
 {
-  "version": "5.13.0",
-  "code": 56,
+  "version": "5.14.0",
+  "code": 57,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "首页加排序（最近更新/名称/星标）；复刻可一键批量归档；更新支持应用内下载+进度+sha256 校验；查重页就地改名/归档。",
+  "note": "归档能找回来（已归档筛选+取消归档）；新增最近打开排序；下载支持断点续传并直装；查重页批量归档。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/Bu9QMfsUpl",
+  "apk": "https://aka.doubaocdn.com/s/twZucsLwSq",
   "size": 242689,
-  "sha256": "6874983acb3cb939d0c92886fd2de5a42d007ff2cd85a8c86d49ad5ef052741a",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjylslc",
-  "lanzou_password": "8qyg",
+  "sha256": "67c11eff1d4061cffd04417475ba6513bb473d9c0f6f8169e727557e82601d13",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylvcb",
+  "lanzou_password": "ff1z",
   "notes": [
-    "仓库首页新增排序条：最近更新 / 名称 / 星标，分组内生效、选了就记住、切排序不重拉接口",
-    "筛选到「复刻」时出现「归档全部复刻（n）」，一次确认批量归档；全站只有一份实现，首页与云端仓库页共用",
-    "更新改应用内下载：带进度（体积/百分比/速度）与 sha256 校验，不符直接丢弃不落盘，通过才写入「下载/码仓」",
-    "查重复工程里每行可直接改名或归档，不用再跳去仓库页",
-    "修掉 ghFetch 不支持请求方法的老毛病：PATCH 现在真的会带 body 发出去"
+    "归档后能找回来：新增归档台账，首页多出「已归档」筛选与独立分组，行内可一键取消归档",
+    "排序条新增「最近打开」排序，点进仓库就记一次时间",
+    "下载支持断点续传：断了最多续 4 次，收不齐自动整包重来，不落半包",
+    "下载完成直接调起系统安装器，失败回退保存到下载/码仓",
+    "下载结果弹窗可关闭，不再挡页面",
+    "查重页每行可勾选，批量归档一次处理",
+    "清掉 trWarm/b64ToBytes/loadBranches 三处死代码"
   ]
 }

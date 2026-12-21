@@ -1,0 +1,49 @@
+{
+  "project": "码仓",
+  "version": "v5.14.0",
+  "versionCode": 57,
+  "path": "根目录/码仓/v5.14.0/",
+  "uploadedAt": "2026-12-21T09:35:00+08:00",
+  "github": {
+    "repo": "A-9420/zh-github",
+    "dir": "项目工程/码仓/版本迭代记录/v5.14.0/"
+  },
+  "direct": {
+    "url": "https://aka.doubaocdn.com/s/twZucsLwSq",
+    "size": 242689,
+    "sha256": "67c11eff1d4061cffd04417475ba6513bb473d9c0f6f8169e727557e82601d13",
+    "note": "GET 回读 200，字节数与 sha256 与本地一致"
+  },
+  "lanzou": {
+    "url": "https://wwbmq.lanzouv.com/b01bjylvcb",
+    "password": "ff1z",
+    "folderId": "14413741",
+    "path": "根目录/码仓/v5.14.0/",
+    "note": "外链已开，输密码回读三文件齐全（237.0 K / 466.9 K / 3.4 K）"
+  },
+  "online": {
+    "app_id": "app_17m3b7tx2p8",
+    "releaseId": "7721563050986752995",
+    "online_url": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+    "status": "finished"
+  },
+  "regress": "40/40 通过（新增 t52，22 断言）",
+  "guard": "0 个错误",
+  "files": [
+    {
+      "name": "码仓-v5.14.0.apk",
+      "size": 242689,
+      "sha256": "67c11eff1d4061cffd04417475ba6513bb473d9c0f6f8169e727557e82601d13"
+    },
+    {
+      "name": "码仓-v5.14.0-src.zip",
+      "size": 478129,
+      "sha256": "8370a745f4a285fed783c593e6cdf06cc87c6e1eaa40bf644fd9d5bcd2780be8"
+    },
+    {
+      "name": "码仓-v5.14.0-docs.zip",
+      "size": 3503,
+      "sha256": "c4451262aca3c7e02fb84f398b2084562b16e03248dd462a4b67e9b2fa8a050f"
+    }
+  ]
+}
