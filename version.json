@@ -1,20 +1,21 @@
 {
-  "version": "5.18.0",
-  "code": 61,
+  "version": "5.19.0",
+  "code": 62,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "详情首页直接看最近 8 次提交；归档视图自带搜索与语言筛选，可一次批量取消归档。",
+  "note": "令牌管理页：可在应用内把访问令牌在 GitHub 服务器侧真正吊销，并同步清干净本机。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/NdU2BFVdin",
-  "apk_name": "码仓-v5.18.0.apk",
-  "size": 246785,
-  "sha256": "75d813ea0777661b903f1fba92aa9847835bd69651f30e5f4cd423f4e6816a0c",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjym9qj",
-  "lanzou_password": "7o47",
+  "apk": "https://aka.doubaocdn.com/s/Ue36A3oyOZ",
+  "apk_name": "码仓-v5.19.0.apk",
+  "size": 250881,
+  "sha256": "3cc75704d563d929a2c4749e9cd69f94810583e7e1ea62df1edc7e4286e6f480",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjymh5g",
+  "lanzou_password": "9i0x",
   "notes": [
-    "仓库首页多一块「最近提交」：8 条，只在首页显示，提交记录页不重复叠一份",
-    "归档视图有自己的搜索框和语言胶囊，不再借全局搜索",
-    "归档视图支持批量取消归档，只处理当前列出的仓库"
+    "我的 → 令牌管理 / 吊销：显示令牌前后四位与保存时间",
+    "「立即吊销」调 POST /credentials/revoke，令牌在 GitHub 服务器侧作废",
+    "吊销后本机令牌、账号台账、令牌指纹一并清掉；接口没通也先清本机",
+    "401 错误条新增「去吊销」出口"
   ]
 }
