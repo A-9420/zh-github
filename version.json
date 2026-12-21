@@ -1,22 +1,22 @@
 {
-  "version": "5.22.0",
-  "code": 65,
+  "version": "5.23.0",
+  "code": 66,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "电脑端文件左右分栏：左边选文件、右边就地看内容，不跳页；令牌管理加「把 GitHub 网页切成中文」。",
+  "note": "手机也能就地看文件：点文件从底部弹预览，不跳页；桌面分栏可开关并记住。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/tZ2BPBTdvq",
-  "apk_name": "码仓-v5.22.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/PxYL2BqCoi",
+  "apk_name": "码仓-v5.23.0.apk",
   "size": 250881,
-  "sha256": "c1093baec60ed16970982108602acb3591c04136ecc5dbc6c7669bd7a25f14cf",
-  "pc": "https://aka.doubaocdn.com/s/vaXXEqaIQ4",
-  "pc_name": "码仓-电脑版-v5.22.0.zip",
-  "pc_size": 190060,
-  "pc_sha256": "10b977856274b35b53bb19b98776399a4f970e7228a5f058117fdddc67184464",
+  "sha256": "52937c01b8457164cd188674ac40f09910af2bcd9b315646a9ddd6e8f15ccbbe",
+  "pc": "https://aka.doubaocdn.com/s/dqfhQjUusN",
+  "pc_name": "码仓-电脑版-v5.23.0.zip",
+  "pc_size": 191554,
+  "pc_sha256": "255bc37dfdbc6ecd61ea10674864d3e1f1a3bc48de407ffcbfd6f82cd73b252a",
   "notes": [
-    "电脑端看代码页改成分栏：左边文件/目录列表，点文件右边当场显示内容，不跳页、看完不用按返回；点右栏「完整页 ›」才进完整的文件页（编辑/下载/历史）",
-    "分栏只在屏宽 ≥1200 时出现，手机和窄窗口保持原来的整页跳转，行为与上一版一致",
-    "令牌管理新增「把 GitHub 网页切成中文」"
+    "手机端点文件不再整页跳转：从底部弹出预览抽屉，带文件名、大小、「完整页 ›」，点 ✕ 或向下滑关掉",
+    "桌面分栏加了开关（⫞ 分栏开/关），关掉就回到整页跳转，选择记在本机、刷新后还在",
+    "宽屏进仓库代码页，右栏首屏直接摆 README；旋屏或拖窗口跨过 1200 宽时自动在分栏/单栏之间切换"
   ]
 }
