@@ -4,16 +4,16 @@
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "电脑版首发：宽屏顶栏导航 + 内容卡片 + 桌面快捷键 + 免安装启动器。",
+  "note": "电脑版首发：宽屏顶栏导航 + 内容卡片 + 桌面快捷键 + 免安装启动器，同一份程序手机电脑通用。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/anfaVMzAoB",
+  "apk": "https://aka.doubaocdn.com/s/fVTmMkU4Fv",
   "apk_name": "码仓-v5.21.0.apk",
   "size": 250881,
-  "sha256": "fb41aa3508f0e25907f636f2e63fa68e046a252e06aaab71f83ba85f8d66feb7",
-  "pc": "https://aka.doubaocdn.com/s/qPJ1wjvh7Y",
+  "sha256": "45c7cef08d2c0c01806de4891e58b0daa96adb5facb919e3cea2c4475967160f",
+  "pc": "https://aka.doubaocdn.com/s/2x5V2OmSG7",
   "pc_name": "码仓-电脑版-v5.21.0.zip",
   "notes": [
-    "电脑版：解压双击启动码仓.bat，独立窗口打开",
-    "宽屏顶栏导航 + 内容卡片 + 桌面快捷键（Ctrl+K 搜索 / Ctrl+R 刷新）"
+    "电脑版：解压双击启动码仓.bat，用 Edge/Chrome 独立窗口打开，可固定任务栏",
+    "宽屏顶栏导航 + 内容卡片 + 细滚动条；窗口标题随页变；Ctrl+K 搜索、Ctrl+R 刷新"
   ]
 }
