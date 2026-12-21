@@ -1,22 +1,22 @@
 {
-  "version": "5.23.0",
-  "code": 66,
+  "version": "5.24.0",
+  "code": 67,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "手机也能就地看文件：点文件从底部弹预览，不跳页；桌面分栏可开关并记住。",
+  "note": "预览里就能查找和看归属：分栏右栏、手机抽屉都带 🔍 页内查找和 🧭 逐行归属；目录树进左栏并记住展开。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/PxYL2BqCoi",
-  "apk_name": "码仓-v5.23.0.apk",
-  "size": 250881,
-  "sha256": "52937c01b8457164cd188674ac40f09910af2bcd9b315646a9ddd6e8f15ccbbe",
-  "pc": "https://aka.doubaocdn.com/s/dqfhQjUusN",
-  "pc_name": "码仓-电脑版-v5.23.0.zip",
-  "pc_size": 191554,
-  "pc_sha256": "255bc37dfdbc6ecd61ea10674864d3e1f1a3bc48de407ffcbfd6f82cd73b252a",
+  "apk": "https://aka.doubaocdn.com/s/7Z4l7aL8Og",
+  "apk_name": "码仓-v5.24.0.apk",
+  "size": 254977,
+  "sha256": "a38a6e1388d878c330d642185b2d70d3c09c7d39b5620e99400e6d2c5ffb4601",
+  "pc": "https://aka.doubaocdn.com/s/Tnec20LmzQ",
+  "pc_name": "码仓-电脑版-v5.24.0.zip",
+  "pc_size": 192812,
+  "pc_sha256": "75cb5f67b1523f72826d4a92bab4e834985b2252632c500aeb487ec02bea8323",
   "notes": [
-    "手机端点文件不再整页跳转：从底部弹出预览抽屉，带文件名、大小、「完整页 ›」，点 ✕ 或向下滑关掉",
-    "桌面分栏加了开关（⫞ 分栏开/关），关掉就回到整页跳转，选择记在本机、刷新后还在",
-    "宽屏进仓库代码页，右栏首屏直接摆 README；旋屏或拖窗口跨过 1200 宽时自动在分栏/单栏之间切换"
+    "分栏右栏和手机抽屉头部加了「🔍 页内查找」：输入即高亮、显示 n/总数、↑↓ 或回车切换、✕/Esc 收起",
+    "同一处加了「🧭 逐行归属」，直接进该文件的 blame 页；手机抽屉点它会先关抽屉",
+    "宽屏目录树改到左栏顶部，开关状态记在本机，重进仓库或进子目录都自动展开"
   ]
 }
