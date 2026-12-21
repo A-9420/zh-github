@@ -1,0 +1,21 @@
+{
+  "version": "5.13.0",
+  "code": 56,
+  "date": "2026-12-21",
+  "minVersion": "5.0.0",
+  "force": false,
+  "note": "首页加排序（最近更新/名称/星标）；复刻可一键批量归档；更新支持应用内下载+进度+sha256 校验；查重页就地改名/归档。",
+  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+  "apk": "https://aka.doubaocdn.com/s/Bu9QMfsUpl",
+  "size": 242689,
+  "sha256": "6874983acb3cb939d0c92886fd2de5a42d007ff2cd85a8c86d49ad5ef052741a",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjylslc",
+  "lanzou_password": "8qyg",
+  "notes": [
+    "仓库首页新增排序条：最近更新 / 名称 / 星标，分组内生效、选了就记住、切排序不重拉接口",
+    "筛选到「复刻」时出现「归档全部复刻（n）」，一次确认批量归档；全站只有一份实现，首页与云端仓库页共用",
+    "更新改应用内下载：带进度（体积/百分比/速度）与 sha256 校验，不符直接丢弃不落盘，通过才写入「下载/码仓」",
+    "查重复工程里每行可直接改名或归档，不用再跳去仓库页",
+    "修掉 ghFetch 不支持请求方法的老毛病：PATCH 现在真的会带 body 发出去"
+  ]
+}
