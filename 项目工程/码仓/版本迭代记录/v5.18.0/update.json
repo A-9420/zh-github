@@ -1,0 +1,20 @@
+{
+  "version": "5.18.0",
+  "code": 61,
+  "date": "2026-12-21",
+  "minVersion": "5.0.0",
+  "force": false,
+  "note": "详情首页直接看最近 8 次提交；归档视图自带搜索与语言筛选，可一次批量取消归档。",
+  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+  "apk": "https://aka.doubaocdn.com/s/NdU2BFVdin",
+  "apk_name": "码仓-v5.18.0.apk",
+  "size": 246785,
+  "sha256": "75d813ea0777661b903f1fba92aa9847835bd69651f30e5f4cd423f4e6816a0c",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjym9qj",
+  "lanzou_password": "7o47",
+  "notes": [
+    "仓库首页多一块「最近提交」：8 条，带提交信息、作者、时间、短提交号",
+    "归档视图有自己的搜索框和语言胶囊",
+    "归档视图支持批量取消归档"
+  ]
+}

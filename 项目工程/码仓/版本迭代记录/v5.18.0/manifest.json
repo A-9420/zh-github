@@ -4,9 +4,9 @@
   "versionCode": 61,
   "path": "根目录/码仓/v5.18.0/",
   "direct": {
-    "url": "https://aka.doubaocdn.com/s/NYnKe7jVT9",
+    "url": "https://aka.doubaocdn.com/s/NdU2BFVdin",
     "size": 246785,
-    "sha256": "e9ce09edd5030437fece72ed16b587c39a9add0c3ddd25698dc7f7c4359da440"
+    "sha256": "75d813ea0777661b903f1fba92aa9847835bd69651f30e5f4cd423f4e6816a0c"
   },
   "lanzou": {
     "url": "https://wwbmq.lanzouv.com/b01bjym9qj",
@@ -15,17 +15,12 @@
   },
   "online": {
     "app_id": "app_17m3b7tx2p8",
-    "releaseId": "7721610411066510297",
+    "releaseId": "7721616033269926906",
     "status": "finished"
   },
   "files": [
-    {"name": "码仓-v5.18.0.apk", "size": 246785, "sha256": "e9ce09edd5030437fece72ed16b587c39a9add0c3ddd25698dc7f7c4359da440"},
-    {"name": "码仓-v5.18.0-src.zip", "size": 519133, "sha256": "e743894687f4f75870f1d9c030e1754365446a97b24986140fbb77f6d9a8018b"},
-    {"name": "码仓-v5.18.0-docs.zip", "size": 2625, "sha256": "9f6b37be5a0f1154fead35438051cd86c0b6747c4394e42b16c67e8a502ee0a5"}
-  ],
-  "changes": [
-    "详情首页最近提交（8 条 + 查看全部）",
-    "归档视图独立搜索 + 语言筛选",
-    "归档批量取消归档（按当前列出范围）"
+    {"name": "码仓-v5.18.0.apk", "size": 246785, "sha256": "75d813ea0777661b903f1fba92aa9847835bd69651f30e5f4cd423f4e6816a0c"},
+    {"name": "码仓-v5.18.0-src.zip", "size": 519229, "sha256": "48fbc6cd6c29399bc3cdcec760ae07a0d03aca36c807262eef8f5feaa511a824"},
+    {"name": "码仓-v5.18.0-docs.zip", "size": 2629, "sha256": "627a54f84b0dba8de40cdd42746018d769717c4691a30d0af20f06d182a50df2"}
   ]
 }
