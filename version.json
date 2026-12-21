@@ -1,19 +1,19 @@
 {
-  "version": "5.20.0",
-  "code": 63,
+  "version": "5.21.0",
+  "code": 64,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "首页去掉筛选胶囊那一排；我建立的分组提到私有仓库上面；令牌管理加获取令牌直链。",
+  "note": "电脑版首发：宽屏顶栏导航 + 内容卡片 + 桌面快捷键 + 免安装启动器。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/eX5qP0mydj",
-  "apk_name": "码仓-v5.20.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/anfaVMzAoB",
+  "apk_name": "码仓-v5.21.0.apk",
   "size": 250881,
-  "sha256": "033d70d215da256b4edb260d694eb1bf92fe2cdbb28c39ca1de04601137892df",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjymora",
-  "lanzou_password": "1ayu",
+  "sha256": "fb41aa3508f0e25907f636f2e63fa68e046a252e06aaab71f83ba85f8d66feb7",
+  "pc": "https://aka.doubaocdn.com/s/qPJ1wjvh7Y",
+  "pc_name": "码仓-电脑版-v5.21.0.zip",
   "notes": [
-    "首页顶部筛选胶囊整排删除，分组顺序改为 我建立的 → 私有 → 公开",
-    "令牌管理新增「获取令牌」直链，预勾 repo 权限"
+    "电脑版：解压双击启动码仓.bat，独立窗口打开",
+    "宽屏顶栏导航 + 内容卡片 + 桌面快捷键（Ctrl+K 搜索 / Ctrl+R 刷新）"
   ]
 }
