@@ -1,0 +1,23 @@
+{
+  "version": "5.16.0",
+  "code": 59,
+  "date": "2026-12-21",
+  "minVersion": "5.0.0",
+  "force": false,
+  "note": "全栈工程体检版：合并重复实现（下拉刷新/目录遍历/请求层）、清死代码、统一下载路径、CSS 去重。",
+  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+  "apk": "https://aka.doubaocdn.com/s/2IysbfiWbq",
+  "apk_name": "码仓-v5.16.0.apk",
+  "size": 246785,
+  "sha256": "d699b582ee0aa586f66858980c27e0fe4573788ad473f4f9f9e940504aa99f87",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjym3gd",
+  "lanzou_password": "cc1h",
+  "notes": [
+    "下拉刷新原来有两套同时挂载，一次下拉会刷新两遍：删掉早期那套，全站只留一处实现",
+    "目录拖拽上传的遍历函数在两处各复制了一份：合成顶层一份 walkEntryTree",
+    "请求层三套各写一遍：ghFetch 统一走云端那套（重试+并发闸门+诊断）",
+    "更新弹窗「直接下载」原来绕过 sha256 校验和直装：现在统一走应用内下载并校验",
+    "清死代码 trSave / opts_trNeeded；GHX 内 shareRepo 改名 shareRepoLinks",
+    "CSS 同名选择器重复定义合并 5 组，其余 51 组保持原顺序不动"
+  ]
+}

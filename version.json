@@ -1,22 +1,21 @@
 {
-  "version": "5.15.0",
-  "code": 58,
+  "version": "5.16.0",
+  "code": 59,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "更新弹窗里「应用内下载并校验」修复上线（直链无后缀也能认出安装包）；首页仓库翻页拉全；归档台账只记成功项。",
+  "note": "全栈工程体检版：合并重复实现（下拉刷新/目录遍历/请求层）、清死代码、统一下载路径、CSS 去重。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/r7vGFLHrl1",
-  "apk_name": "码仓-v5.15.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/2IysbfiWbq",
+  "apk_name": "码仓-v5.16.0.apk",
   "size": 246785,
-  "sha256": "08b4759f4aecdaa9fc8a467deb7efa0257e1782fd2127c4a3e1ef92575bde0c9",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjylxij",
-  "lanzou_password": "3h93",
+  "sha256": "d699b582ee0aa586f66858980c27e0fe4573788ad473f4f9f9e940504aa99f87",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjym3gd",
+  "lanzou_password": "cc1h",
   "notes": [
-    "修掉「更新弹窗里只有网盘下载、看不到应用内下载」：直链没有 .apk 后缀时也能被认出是安装包",
-    "首页仓库列表翻页拉全（最多 500 个）",
-    "归档台账只记成功项",
-    "已归档视图最多渲染 200 行",
-    "首页加「↻ 刷新」"
+    "合并重复实现：下拉刷新只留一处、目录遍历合成一份、请求层收口到一套",
+    "更新弹窗主按钮统一走应用内下载 + sha256 校验 + 直装",
+    "清死代码，CSS 同名选择器去重",
+    "首页翻页拉全、归档台账只记成功项（延续 v5.15.0）"
   ]
 }
