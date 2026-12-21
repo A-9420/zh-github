@@ -1,19 +1,22 @@
 {
-  "version": "5.21.0",
-  "code": 64,
+  "version": "5.22.0",
+  "code": 65,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "电脑版首发：宽屏顶栏导航 + 内容卡片 + 桌面快捷键 + 免安装启动器，同一份程序手机电脑通用。",
+  "note": "电脑端文件左右分栏：左边选文件、右边就地看内容，不跳页；令牌管理加「把 GitHub 网页切成中文」。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/fVTmMkU4Fv",
-  "apk_name": "码仓-v5.21.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/tZ2BPBTdvq",
+  "apk_name": "码仓-v5.22.0.apk",
   "size": 250881,
-  "sha256": "45c7cef08d2c0c01806de4891e58b0daa96adb5facb919e3cea2c4475967160f",
-  "pc": "https://aka.doubaocdn.com/s/2x5V2OmSG7",
-  "pc_name": "码仓-电脑版-v5.21.0.zip",
+  "sha256": "c1093baec60ed16970982108602acb3591c04136ecc5dbc6c7669bd7a25f14cf",
+  "pc": "https://aka.doubaocdn.com/s/vaXXEqaIQ4",
+  "pc_name": "码仓-电脑版-v5.22.0.zip",
+  "pc_size": 190060,
+  "pc_sha256": "10b977856274b35b53bb19b98776399a4f970e7228a5f058117fdddc67184464",
   "notes": [
-    "电脑版：解压双击启动码仓.bat，用 Edge/Chrome 独立窗口打开，可固定任务栏",
-    "宽屏顶栏导航 + 内容卡片 + 细滚动条；窗口标题随页变；Ctrl+K 搜索、Ctrl+R 刷新"
+    "电脑端看代码页改成分栏：左边文件/目录列表，点文件右边当场显示内容，不跳页、看完不用按返回；点右栏「完整页 ›」才进完整的文件页（编辑/下载/历史）",
+    "分栏只在屏宽 ≥1200 时出现，手机和窄窗口保持原来的整页跳转，行为与上一版一致",
+    "令牌管理新增「把 GitHub 网页切成中文」"
   ]
 }
