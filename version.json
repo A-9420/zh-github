@@ -1,21 +1,19 @@
 {
-  "version": "5.19.0",
-  "code": 62,
+  "version": "5.20.0",
+  "code": 63,
   "date": "2026-12-21",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "令牌管理页：可在应用内把访问令牌在 GitHub 服务器侧真正吊销，并同步清干净本机。",
+  "note": "首页去掉筛选胶囊那一排；我建立的分组提到私有仓库上面；令牌管理加获取令牌直链。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/Ue36A3oyOZ",
-  "apk_name": "码仓-v5.19.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/eX5qP0mydj",
+  "apk_name": "码仓-v5.20.0.apk",
   "size": 250881,
-  "sha256": "3cc75704d563d929a2c4749e9cd69f94810583e7e1ea62df1edc7e4286e6f480",
-  "lanzou": "https://wwbmq.lanzouv.com/b01bjymh5g",
-  "lanzou_password": "9i0x",
+  "sha256": "033d70d215da256b4edb260d694eb1bf92fe2cdbb28c39ca1de04601137892df",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjymora",
+  "lanzou_password": "1ayu",
   "notes": [
-    "我的 → 令牌管理 / 吊销：显示令牌前后四位与保存时间",
-    "「立即吊销」调 POST /credentials/revoke，令牌在 GitHub 服务器侧作废",
-    "吊销后本机令牌、账号台账、令牌指纹一并清掉；接口没通也先清本机",
-    "401 错误条新增「去吊销」出口"
+    "首页顶部筛选胶囊整排删除，分组顺序改为 我建立的 → 私有 → 公开",
+    "令牌管理新增「获取令牌」直链，预勾 repo 权限"
   ]
 }
