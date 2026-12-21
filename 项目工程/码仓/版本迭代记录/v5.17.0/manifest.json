@@ -1,0 +1,32 @@
+{
+  "project": "码仓",
+  "version": "v5.17.0",
+  "versionCode": 60,
+  "path": "根目录/码仓/v5.17.0/",
+  "uploadedAt": "2026-12-21T11:58:00+08:00",
+  "direct": {
+    "url": "https://aka.doubaocdn.com/s/wyU6ckFuV9",
+    "size": 246785,
+    "sha256": "1a6188eb248c2e961d8c007658df39adeea5a8810e54b611ee41b8e8f04e014f"
+  },
+  "lanzou": {
+    "url": "https://wwbmq.lanzouv.com/b01bjym62h",
+    "password": "dzch",
+    "folderId": "14414127"
+  },
+  "online": {
+    "app_id": "app_17m3b7tx2p8",
+    "releaseId": "7721599188845251549",
+    "status": "finished"
+  },
+  "files": [
+    {"name": "码仓-v5.17.0.apk", "size": 246785, "sha256": "1a6188eb248c2e961d8c007658df39adeea5a8810e54b611ee41b8e8f04e014f"},
+    {"name": "码仓-v5.17.0-src.zip", "size": 516561, "sha256": "65752d96696b3f05a0e0a4f4ef2d6a7891f016ba339ab3e22cc9b63001ff8f6f"},
+    {"name": "码仓-v5.17.0-docs.zip", "size": 3016, "sha256": "c78737059aedc2757ce85c2b539f505a15a606e296e5e14564ffecad2c64298a"}
+  ],
+  "changes": [
+    "归档台账补元信息（简介/语言/私有/更新时间/星标）",
+    "查重页每组给「建议保留」",
+    "通知轮询改自调度：前台 60 秒、后台 5 分钟"
+  ]
+}

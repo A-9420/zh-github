@@ -1,0 +1,20 @@
+{
+  "version": "5.17.0",
+  "code": 60,
+  "date": "2026-12-21",
+  "minVersion": "5.0.0",
+  "force": false,
+  "note": "归档仓库卡片补回简介/语言/更新时间/私有标识；查重页每组给出「建议保留」；通知轮询改自调度省电。",
+  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+  "apk": "https://aka.doubaocdn.com/s/wyU6ckFuV9",
+  "apk_name": "码仓-v5.17.0.apk",
+  "size": 246785,
+  "sha256": "1a6188eb248c2e961d8c007658df39adeea5a8810e54b611ee41b8e8f04e014f",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjym62h",
+  "lanzou_password": "dzch",
+  "notes": [
+    "归档仓库卡片显示简介、语言、私有标识、更新时间、星标，带「已归档」徽章",
+    "查重页每组自动给出「建议保留」，行内高亮，复制报告同步标注",
+    "通知轮询改自调度：前台 60 秒、切后台 5 分钟，遵循 X-Poll-Interval"
+  ]
+}
