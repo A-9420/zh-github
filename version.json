@@ -1,22 +1,22 @@
 {
-  "version": "5.25.0",
-  "code": 68,
-  "date": "2026-12-21",
+  "version": "5.26.0",
+  "code": 69,
+  "date": "2026-12-22",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "编辑文件能看见改了哪几行：边打边算的 +n −m、绿色新增/红色删除、行号对齐、相同内容折叠；回归脚本改 4 路并发，50 例从 28 分钟压到 8.4 分钟。",
+  "note": "逐行归属点一行就弹提交卡片（谁、多久以前、哪次提交，「看这次改动」和「复制号」都在卡里）；目录树改成按层懒渲染，文件列表滚到底自动续。顺手修了相对时间一直掉成年月日的 bug。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/gExXUsLYdL",
-  "apk_name": "码仓-v5.25.0.apk",
-  "size": 254977,
-  "sha256": "e6bb8a1bbf6bd29357a4b7258148972da56fd57686ded72fa4bf64e5980437fa",
-  "pc": "https://aka.doubaocdn.com/s/8nSprtqHYq",
-  "pc_name": "码仓-电脑版-v5.25.0.zip",
-  "pc_size": 194509,
-  "pc_sha256": "087511d34a6e113ec575fe6358579382bbe364ea35be82ce3ed01888f699fa25",
+  "apk": "https://aka.doubaocdn.com/s/kGstbcMJqm",
+  "apk_name": "码仓-v5.26.0.apk",
+  "size": 259073,
+  "sha256": "db77b3729d9cf7164d789fb05e076719d33fde7265a608a48ee7d5a21c0e8a5e",
+  "pc": "https://aka.doubaocdn.com/s/8kV84weNvD",
+  "pc_name": "码仓-电脑版-v5.26.0.zip",
+  "pc_size": 197362,
+  "pc_sha256": "0f12dc68f530c57ebb2f79b6810a2ddee9390a6b845a8e0d80310d2c88a7fd29",
   "notes": [
-    "编辑页在文本框和提交说明之间多了「改动预览」：绿 + 新加行、红 − 删掉的行，左边旧/新行号对齐",
-    "只显示改动行前后各 2 行，其余折叠成「⋯ 折叠 N 行相同内容」，长文件不会铺满屏",
-    "标题右侧实时显示 +n −m；没动过显示「未改动」，新建文件提示「全部新增」，提交成功后清空"
+    "逐行归属里点任意一行弹出提交卡片：短号、多久以前、提交说明、作者，被点的行高亮",
+    "卡片里能「看这次改动」直接跳提交、能「复制号」拷完整 40 位；手机长按 0.7 秒也能叫出来",
+    "目录树按层懒渲染：根层先出，点 ▸ 才铺下一层；文件列表滚到底自动续加载"
   ]
 }
