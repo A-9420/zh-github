@@ -1,55 +1,54 @@
 {
  "project": "码仓",
- "version": "v5.34.0",
- "versionCode": 77,
- "path": "根目录/码仓/v5.34.0/",
- "lanzouFolderId": "14420610",
- "uploadedAt": "2026-12-22T00:30:00+08:00",
+ "version": "v5.35.0",
+ "versionCode": 78,
+ "path": "根目录/码仓/v5.35.0/",
+ "lanzouFolderId": "14421258",
+ "uploadedAt": "2026-12-23T05:30:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
-  "dir": "项目工程/码仓/版本迭代记录/v5.34.0/",
-  "commit": "1032a5b71239c575841ad9df0fe8f1d2a6ad0f04",
-  "versionJsonCommit": "1032a5b71239c575841ad9df0fe8f1d2a6ad0f04"
+  "dir": "项目工程/码仓/版本迭代记录/v5.35.0/",
+  "commit": "23e2af0",
+  "versionJsonCommit": "23e2af0"
  },
  "direct": {
-  "url": "https://aka.doubaocdn.com/s/7yPdpv0Pom",
-  "size": 320637,
-  "sha256": "5399dd0ef3ee3d30ca0384de768dc1f745a14e7b328233991594429b41493ab9",
-  "note": "FileBatchUpload 上传返回，本地 sha256 一致"
+  "url": "https://aka.doubaocdn.com/s/t9LYAVQ7rw",
+  "size": 324733,
+  "sha256": "8d0f5edf80b636a8be9b9026117bf90b33c5b9019219ce3afd6eb47206b9d863",
+  "note": "FileBatchUpload 返回，本地 sha256 一致"
  },
  "pc": {
-  "url": "https://aka.doubaocdn.com/s/oodnsDVMao",
-  "name": "码仓-电脑版-v5.34.0.zip",
-  "size": 222561,
-  "sha256": "67e1f88577ba533e8d1f6bfe54dae81ba5710e36508acb474a7f0032ce7e9364",
-  "note": "同批次上传"
+  "url": "https://aka.doubaocdn.com/s/cLeBLlpQma",
+  "name": "码仓-电脑版-v5.35.0.zip",
+  "size": 224048,
+  "sha256": "953ba15fe0c3f173a59ee4ff21f4148e7f776d66ba7bd2d7dc0491bd5a012774"
  },
  "src": {
-  "url": "https://aka.doubaocdn.com/s/TWGUusSupu",
-  "name": "码仓-v5.34.0-src.zip",
-  "size": 637233,
-  "sha256": "888b15e32fa9cabfcefa4ecc0f133ff959e09e4ee028309ec97b96fa4bdfd895"
+  "url": "https://aka.doubaocdn.com/s/VCWnFsLZKe",
+  "name": "码仓-v5.35.0-src.zip",
+  "size": 645076,
+  "sha256": "9a3f3c46f5af8adee41cd3fbb7d0998f15d5950408edfb591333630f3f3472c2"
  },
  "docs": {
-  "url": "https://aka.doubaocdn.com/s/bMV7VcnyTb",
-  "name": "码仓-v5.34.0-docs.zip",
-  "size": 74321,
-  "sha256": "d44ddf048bc46afaead16966398af47163d16374b03b79d7f0e6f5720b5bcf61"
+  "url": "https://aka.doubaocdn.com/s/faT4GRdQNi",
+  "name": "码仓-v5.35.0-docs.zip",
+  "size": 78814,
+  "sha256": "3741f1c352828e2f0a87a2afa9bffd973ed73c589a5e4d397916c25b7df8413a"
  },
  "online": {
   "app_id": "app_17m3b7tx2p8",
-  "release_id": "7722162704718285804",
+  "release_id": "7722240904203128087",
   "url": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8"
  },
  "verify": {
-  "cases": 68,
-  "passed": 68,
+  "cases": 70,
+  "passed": 70,
   "failed": 0,
   "guard": "0 错误",
-  "trdict": "3600 词 / 308 短语 / 79519 B"
+  "trdict": "3600 词 / 323 短语 / 80121 B"
  },
  "lanzou": {
-  "url": "https://wwbmq.lanzouv.com/b01bjyr65a",
-  "password": "gj1b"
+  "url": "https://wwbmq.lanzouv.com/b01bjyro5i",
+  "password": "eg9x"
  }
 }
