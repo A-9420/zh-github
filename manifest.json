@@ -1,1 +1,55 @@
-{"project":"码仓","version":"v5.33.0","versionCode":76,"path":"根目录/码仓/v5.33.0/","lanzouFolderId":"14419710","uploadedAt":"2026-12-22T21:10:00+08:00","github":{"repo":"A-9420/zh-github","dir":"项目工程/码仓/版本迭代记录/v5.33.0/","commit":"f9a4018a2fffd598e8bb98ab7894665785dede03","versionJsonCommit":"c73b2571b3739eb8b8c9f0c974d4db1dbc693d21"},"direct":{"url":"https://aka.doubaocdn.com/s/idyDs0JvyV","size":320637,"sha256":"d326a2864ba46ed7a64745b8670188e666223a87de894d76f92bb92472717d28","note":"GET 回读 200，字节数与 sha256 一致"},"pc":{"url":"https://aka.doubaocdn.com/s/5wR75u7l4I","name":"码仓-电脑版-v5.33.0.zip","size":220948,"sha256":"f1e020a897cc2773554cca6f3526a80fcbffcb0219a520f9096f25a7cdc61b9a","note":"GET 回读 200 且 sha256 一致"},"src":{"url":"https://aka.doubaocdn.com/s/FiyjLRqplz","size":629311,"sha256":"cf01c20cb6be010b20fdf8e145b636d39b8a1f2a8c73465bc792124cab65b443"},"docs":{"url":"https://aka.doubaocdn.com/s/pZM2ly0v8H","size":69610,"sha256":"fca1d14a4c4a3da04b9c13f0d0f758da078f8bb7c213339d1059698d0a4c6bfc"},"lanzou":{"url":"https://wwbmq.lanzouv.com/b01bjyqh5a","password":"3u3x","files":["码仓-v5.33.0.apk（313.1K）","码仓-电脑版-v5.33.0.zip（215.8K）","码仓-v5.33.0-src.zip（612.2K）","码仓-v5.33.0-docs.zip（68.0K）"]},"online":{"releaseId":"7722114551596305381","appId":"app_17m3b7tx2p8","status":"finished"},"apk":{"versionCode":76,"versionName":"5.33.0","minSdk":24,"targetSdk":34,"signerSha256":"961ac9d934239f9f37e7d1e995287f35897bb2eec80c69db42d0ba382441262c","embeddedIndexMatches":true},"regress":{"cases":66,"pass":66,"fail":0}}
+{
+ "project": "码仓",
+ "version": "v5.34.0",
+ "versionCode": 77,
+ "path": "根目录/码仓/v5.34.0/",
+ "lanzouFolderId": "14420610",
+ "uploadedAt": "2026-12-22T00:30:00+08:00",
+ "github": {
+  "repo": "A-9420/zh-github",
+  "dir": "项目工程/码仓/版本迭代记录/v5.34.0/",
+  "commit": "1032a5b71239c575841ad9df0fe8f1d2a6ad0f04",
+  "versionJsonCommit": "1032a5b71239c575841ad9df0fe8f1d2a6ad0f04"
+ },
+ "direct": {
+  "url": "https://aka.doubaocdn.com/s/7yPdpv0Pom",
+  "size": 320637,
+  "sha256": "5399dd0ef3ee3d30ca0384de768dc1f745a14e7b328233991594429b41493ab9",
+  "note": "FileBatchUpload 上传返回，本地 sha256 一致"
+ },
+ "pc": {
+  "url": "https://aka.doubaocdn.com/s/oodnsDVMao",
+  "name": "码仓-电脑版-v5.34.0.zip",
+  "size": 222561,
+  "sha256": "67e1f88577ba533e8d1f6bfe54dae81ba5710e36508acb474a7f0032ce7e9364",
+  "note": "同批次上传"
+ },
+ "src": {
+  "url": "https://aka.doubaocdn.com/s/TWGUusSupu",
+  "name": "码仓-v5.34.0-src.zip",
+  "size": 637233,
+  "sha256": "888b15e32fa9cabfcefa4ecc0f133ff959e09e4ee028309ec97b96fa4bdfd895"
+ },
+ "docs": {
+  "url": "https://aka.doubaocdn.com/s/bMV7VcnyTb",
+  "name": "码仓-v5.34.0-docs.zip",
+  "size": 74321,
+  "sha256": "d44ddf048bc46afaead16966398af47163d16374b03b79d7f0e6f5720b5bcf61"
+ },
+ "online": {
+  "app_id": "app_17m3b7tx2p8",
+  "release_id": "7722162704718285804",
+  "url": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8"
+ },
+ "verify": {
+  "cases": 68,
+  "passed": 68,
+  "failed": 0,
+  "guard": "0 错误",
+  "trdict": "3600 词 / 308 短语 / 79519 B"
+ },
+ "lanzou": {
+  "url": "https://wwbmq.lanzouv.com/b01bjyr65a",
+  "password": "gj1b"
+ }
+}
