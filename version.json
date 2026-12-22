@@ -1,22 +1,24 @@
 {
-  "version": "5.26.0",
-  "code": 69,
+  "version": "5.27.0",
+  "code": 70,
   "date": "2026-12-22",
   "minVersion": "5.0.0",
   "force": false,
-  "note": "逐行归属点一行就弹提交卡片（谁、多久以前、哪次提交，「看这次改动」和「复制号」都在卡里）；目录树改成按层懒渲染，文件列表滚到底自动续。顺手修了相对时间一直掉成年月日的 bug。",
+  "note": "本机仓库功能整套下线：新建/上传/提交/备份/体检都移除，仓库统一走 GitHub 云端；老链接自动改投不白屏，旧的本地数据首次启动自动清掉（待续传队列和令牌保留）。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/kGstbcMJqm",
-  "apk_name": "码仓-v5.26.0.apk",
-  "size": 259073,
-  "sha256": "db77b3729d9cf7164d789fb05e076719d33fde7265a608a48ee7d5a21c0e8a5e",
-  "pc": "https://aka.doubaocdn.com/s/8kV84weNvD",
-  "pc_name": "码仓-电脑版-v5.26.0.zip",
-  "pc_size": 197362,
-  "pc_sha256": "0f12dc68f530c57ebb2f79b6810a2ddee9390a6b845a8e0d80310d2c88a7fd29",
+  "apk": "https://aka.doubaocdn.com/s/lgyoIn5UKt",
+  "apk_name": "码仓-v5.27.0.apk",
+  "size": 242689,
+  "sha256": "f5a2bf74bc44aaa37f45d214800787a88ce5712d4275a435f4318dbdc91df19e",
+  "pc": "https://aka.doubaocdn.com/s/UKsyVEeyS0",
+  "pc_name": "码仓-电脑版-v5.27.0.zip",
+  "pc_size": 182789,
+  "pc_sha256": "e672edf999ba9cc9c88f1f59b504b6e82b7f30fd9f568e1f80195d8555bd3957",
+  "lanzou": "https://wwbmq.lanzouv.com/b01bjyokij",
+  "lanzou_password": "hen8",
   "notes": [
-    "逐行归属里点任意一行弹出提交卡片：短号、多久以前、提交说明、作者，被点的行高亮",
-    "卡片里能「看这次改动」直接跳提交、能「复制号」拷完整 40 位；手机长按 0.7 秒也能叫出来",
-    "目录树按层懒渲染：根层先出，点 ▸ 才铺下一层；文件列表滚到底自动续加载"
+    "首页不再有「本机仓库」分组，仓库列表只剩 GitHub 上的",
+    "顶部 ＋ 现在只建云端仓库，不再弹「新建本机仓库」",
+    "「上传文件到本机仓库」整条去掉；老的 #/upload 链接自动改投云端仓库列表"
   ]
 }
