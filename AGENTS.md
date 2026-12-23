@@ -29,20 +29,20 @@
 | 根 `zh-github.html` | 唯一主程序源码 | 不得另存副本当源码 |
 | `android-app/` | 安卓工程：`assets/`（index.html、trpage.js、trdict.js）、`src/`、`AndroidManifest.xml` | `assets/index.html` 必须是主程序的拷贝，不许单独改 |
 | `pc/` | 电脑版：`码仓-电脑版.html`（主程序拷贝）、`启动码仓.bat`、`使用说明.txt` | 同上，不许单独改 html |
-| `tools/` | 构建与校验脚本：`regress.sh`、`make-trdict.py`、`guard.js`、`check-version.sh` | 不许放产物 |
+| `tools/` | 构建与校验脚本：`regress.sh`、`make-trdict.py`、`guard.js`、`check-version.sh`、`check-baseline.sh` | 不许放产物 |
 | `.tmptest/` | 回归用例本体 `tNN.py`（76 例） | 不属于源码，不许被引入主程序 |
 | `tests/` | 门禁与冒烟入口（`gate.sh`、`smoke.sh`、`README.md`） | 只做入口，不复制用例 |
 | `docs/` | 每版说明与验证说明、技术栈、技术债、需求澄清 | 状态只写实测结果 |
-| `dist/<版本>/` | 当前版四产物（apk / pc zip / src zip / docs zip） | 不放中间产物 |
+| `dist/<版本>/` | 当前版产物（apk / pc zip / src zip / docs zip / 工程门禁包） | 不放中间产物 |
 | `archive/` | 历史版本产物（只读，供回溯） | 不再改动 |
 | `backups/` | `legacy/`（历史 .bak）+ `<版本>-baseline/`（可恢复基线，含 `baseline.json`） | 基线目录内文件不得改动 |
 | `screens/` | 截图证据 | 不参与打包 |
 
 ## 4. 当前状态
 
-- **已完成**：v5.37.0 —— 被动句还原、句尾状语前置、复合词、词库 4627 词 / 717 短语、逐块降级、子句级全角标点、白名单、联网 8 秒超时与切片、应用内网页 shadowRoot/iframe 遍历；回归 76 例全通过；G1 门禁整改（AGENTS/CHANGELOG/tests/backups/dist/archive）。
+- **已完成**：v5.37.0 —— 被动句还原、句尾状语前置、复合词、词库 4627 词 / 717 短语、逐块降级、子句级全角标点、白名单、联网 8 秒超时与切片、应用内网页 shadowRoot/iframe 遍历；**G1 门禁整改收口：通过 13 · 告警 4 · 阻塞 0；全量 76 例串行一次跑通（76 通过 / 0 失败）；基线恢复演练 4/4 文件 sha256 一致**。
 - **进行中**：无。
-- **待办**：词库继续扩到 6000 词；长句断句误切抽检；`trdict.js` 体积闸门（>120 KB 告警）。
+- **待办**：词库继续扩到 6000 词；长句断句误切抽检；`trdict.js` 体积闸门（>120 KB 告警）；用例端口环境变量化以恢复 3–4 路并发（技术债 T13）。
 - **已知问题**（见 `docs/技术债.md`）：词对词直译生硬；等宽区域英文命令行可能被轻译；纯日期保持原文；单文件 11856 行不拆。
 
 ## 5. 硬规则（本项目不可动）
@@ -62,7 +62,8 @@
 
 - [ ] `bash tests/gate.sh` 无阻塞
 - [ ] `bash tests/smoke.sh` 全量通过（或本次改动的子集通过 + 说明未跑原因）
-- [ ] `bash tools/check-version.sh` 四处版本一致、三处副本同源
+- [ ] `bash tools/check-version.sh` 各处版本一致、三处副本同源
+- [ ] `bash tools/check-baseline.sh` 基线恢复演练通过（4/4 文件 sha256 一致）
 - [ ] 源码清洁：无新增 .bak/.tmp、无调试输出进主程序、无硬编码本地路径
 - [ ] 版本号已递增，`CHANGELOG.md` 已写一行
 - [ ] `docs/<版本>-说明.md` 与 `docs/<版本>-验证说明.md` 已写
