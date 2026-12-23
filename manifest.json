@@ -4,34 +4,34 @@
  "versionCode": 80,
  "path": "根目录/码仓/v5.37.0/",
  "lanzouFolderId": "",
- "uploadedAt": "2026-12-23T10:30:00+08:00",
+ "uploadedAt": "2026-12-23T11:40:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
   "dir": "项目工程/码仓/版本迭代记录/v5.37.0/",
-  "commit": "948eb409e0cbbc000c2d33055e34d41150e41413",
+  "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
   "versionJsonCommit": ""
  },
  "apk": {
   "name": "码仓-v5.37.0.apk",
   "size": 353405,
-  "sha256": "39eddde8a8b5f1faff8eee4948ca76c1acd63d15b2875c99b62fb41c12dc0c79",
-  "url": "https://aka.doubaocdn.com/s/DHe2U5MevL",
+  "sha256": "ff266fc9e7a68bd36c1e01c8108286ed5f5aac5f571b7b9e9378bdc0cebdd37b",
+  "url": "https://aka.doubaocdn.com/s/qaENlYnNDE",
   "versionCode": 80,
   "versionName": "5.37.0"
  },
  "pc": {
   "name": "码仓-电脑版-v5.37.0.zip",
-  "size": 239689,
-  "sha256": "358e5c2c2b4280b56df00f7fa58c7c6956f0804f4c6ccb079a53faa7c75379f2",
-  "url": "https://aka.doubaocdn.com/s/kvVu9diAZV"
+  "size": 239841,
+  "sha256": "edf7918624c178e5ba04a6334bd0ff88cd0241045e506438065c33ecb60765ec",
+  "url": "https://aka.doubaocdn.com/s/E2I3ktCVG0"
  },
  "src": {
   "name": "码仓-v5.37.0-src.zip",
-  "url": "https://aka.doubaocdn.com/s/hnqq66iTbh"
+  "url": "https://aka.doubaocdn.com/s/9itXsRTqIA"
  },
  "docs": {
   "name": "码仓-v5.37.0-docs.zip",
-  "url": "https://aka.doubaocdn.com/s/beyvDUCn2V"
+  "url": "https://aka.doubaocdn.com/s/ZCogHmd4li"
  },
- "note": "译文质量：被动句还原（is/was/has been+过去分词→已X/未X）、句尾状语前置（by the owner→由所有者，X）、复合词（self-hosted→自托管、read-write→读写）；词库 3611→4626 词、短语 344→716 条；逐块降级（整句命中率低时按逗号/分号/and切块照译）、子句级全角标点、代码/URL/@用户/owner-repo 白名单原样保留；联网 8 秒硬超时+长文切片+空手重试；应用内网页新增 shadowRoot/iframe 遍历。回归 76 例。"
+ "note": "译文质量：被动句还原（is/was/has been+过去分词→已X/未X）、句尾状语前置（by the owner→由所有者，X）、复合词（self-hosted→自托管、read-write→读写）；词库 3611→4626 词、短语 344→716 条；逐块降级（整句命中率低时按逗号/分号/and切块照译）、子句级全角标点、代码/URL/@用户/owner-repo 白名单原样保留；联网 8 秒硬超时+长文切片+空手重试；应用内网页新增 shadowRoot/iframe 遍历。修复：驼峰标识符（getUserById）不再逐词拆译；本地一个汉字都没产出时返回空、正确回落联网通道。回归 76 例全通过。"
 }
