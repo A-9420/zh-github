@@ -2,8 +2,8 @@
  "project": "码仓",
  "version": "v5.37.0",
  "versionCode": 80,
- "path": "根目录/码仓/v5.37.0/",
- "lanzouFolderId": "14432705",
+ "path": "根目录/码仓/v5.37.0b/",
+ "lanzouFolderId": "14432868",
  "uploadedAt": "2026-12-23T11:40:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
@@ -21,15 +21,15 @@
  },
  "pc": {
   "name": "码仓-电脑版-v5.37.0.zip",
-  "size": 239841,
-  "sha256": "edf7918624c178e5ba04a6334bd0ff88cd0241045e506438065c33ecb60765ec",
-  "url": "https://aka.doubaocdn.com/s/E2I3ktCVG0"
+  "size": 240099,
+  "sha256": "1290d87612856e0ebfd09ef13795652cff3242826d44e724457522b0e5c0e639",
+  "url": "https://aka.doubaocdn.com/s/NnI6oUJ9dc"
  },
  "src": {
   "name": "码仓-v5.37.0-src.zip",
-  "url": "https://aka.doubaocdn.com/s/NUuY2nwuvG",
-  "size": 723962,
-  "sha256": "7b46de6d619d39bcce70e5b9c1102f2ac8e79e5d83777d46946ef1e639033ae1"
+  "url": "https://aka.doubaocdn.com/s/g5cCSbeNVJ",
+  "size": 724402,
+  "sha256": "6d692d8cdf6027ae62d7b45a5cb354f7a394eae924e142dba5c07765ad0d6e18"
  },
  "docs": {
   "name": "码仓-v5.37.0-docs.zip",
@@ -45,9 +45,10 @@
   "status": "finished"
  },
  "lanzou": {
-  "url": "https://wwbmq.lanzouv.com/b01bjz0i4f",
-  "password": "duu0",
-  "folderId": "14432705"
+  "url": "https://wwbmq.lanzouv.com/b01bjz0mni",
+  "password": "5r7k",
+  "folderId": "14432868",
+  "note": "v5.37.0b 目录（修订版，含更新后的 pc 使用说明）；旧目录 14432705 未使用"
  },
  "verify": {
   "cases": 76,
