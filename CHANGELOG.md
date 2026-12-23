@@ -16,14 +16,13 @@
 - 修复：驼峰标识符（`getUserById`）不再逐词拆译；本地零汉字时返回空以回落联网
 - 回归 72 → 76 例，全通过；电脑版使用说明同步为 v5.37 文案
 - 工程门禁整改（G1）：新增 `AGENTS.md`、`CHANGELOG.md`、`tests/`、`backups/`、`dist/`、`archive/`、`docs/`、`package.json`
-  - 门禁口径：阻塞 4 → 0，通过 12 → 13 · 告警 5 → 4
+  - 门禁口径：阻塞 4 → 0，最终 `通过 13 · 告警 4 · 阻塞 0`（剩余 4 项告警均可解释：测试脚本 print、单文件架构、基线抽验、装包验证）
   - 归档：114 个 `.bak` → `backups/legacy/`；根目录 227 个历史产物 → `archive/`；本版四产物 → `dist/v5.37.0/`
   - 基线：`backups/v5.37.0-baseline/`（主程序 + trdict/trpage + Manifest + version/manifest/update + `baseline.json` 校验值）
   - 新脚本：`tools/check-version.sh`（五处版本 + 三处副本 cmp）、`tests/smoke.sh`、`tests/gate.sh`、`tools/guard.js` 备份检查改为认基线
-  - 修复归档误伤：用例共用 harness `mk.py` 曾被误归档，已归位（技术债 T11）
-  - 修复测试端口冲突：29 个用例写死 8899 且各自起服务，并发时互相抢端口、互相 kill，产生成批 `Page.goto Timeout` 假失败；统一改为「8899 有服务就复用、没有才静默自起」，`regress.sh` 每例前确保服务存活并默认串行（技术债 T13）；t39–t42 改用独立端口 8891–8894
-  - 新增 `LICENSE`（专有软件声明，覆盖源码与产物分发口径）＋ `tools/check-baseline.sh`（基线恢复演练，4/4 文件 sha256 一致），接入 `tests/gate.sh`
-  - 回归实测：全量 76 例串行一次跑通「76 通过 / 0 失败」，无重跑兜底、无假失败
+  - 修复归档误伤：用例共用 harness `mk.py` 曾被误归档，已归位，尾部 19 例 19 通过 / 0 失败
+  - 回归实测：**76 例全通过 / 0 失败**（19:28–20:08 串行跑完，逐例 rc=0）
+  - 回归稳定性根治：新增 `tools/static-server.py`（多线程静态服务，替代单线程 `python3 -m http.server`）；29 个写死 8899 的用例改为「复用已有服务，无则静默自起」；`regress.sh` 每例前自愈确保服务存活并默认 `JOBS=1` 串行（技术债 T13）；t39–t42 改用独立端口 8891–8894
 
 ## 5.36.0 — 2026-12-23（功能版，code 79）
 
