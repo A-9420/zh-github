@@ -1,0 +1,50 @@
+{
+ "project": "码仓",
+ "version": "v5.36.0",
+ "versionCode": 79,
+ "path": "根目录/码仓/v5.36.0/",
+ "lanzouFolderId": "14424855",
+ "uploadedAt": "2026-12-23T06:20:00+08:00",
+ "github": {
+  "repo": "A-9420/zh-github",
+  "dir": "项目工程/码仓/版本迭代记录/v5.36.0/",
+  "commit": "24d6c4c9ec0be3e1ed97b95dd141c0ddbbc2123b",
+  "versionJsonCommit": "1cfee035b46d8d47a5da1b20dad5c20951793faf"
+ },
+ "direct": {
+  "url": "https://aka.doubaocdn.com/s/gUvHVVZ595",
+  "size": 324733,
+  "sha256": "ed8c4facacd11686e6b62f2471c50269f9c566933bcbc3f9f391688d5fba0e97"
+ },
+ "pc": {
+  "url": "https://aka.doubaocdn.com/s/9jX33uTakc",
+  "size": 228333,
+  "sha256": "b888d78d8875afa045c98e7a44874bfa18a6f9c81b0faf4183548b8dfd670956"
+ },
+ "src": {
+  "url": "https://aka.doubaocdn.com/s/kPeNI7mLU9",
+  "size": 650038,
+  "sha256": "a397968f8d9a93704bb8f1f926be777b94a99eb06c9f633878dca6fe6a772294"
+ },
+ "docs": {
+  "url": "https://aka.doubaocdn.com/s/V6ZdJEytG8",
+  "size": 83437,
+  "sha256": "6a619a74722b450f89180d6fd0c03e8f8e3497634c76277051a0554783d0c5af"
+ },
+ "online": {
+  "app_id": "app_17m3b7tx2p8",
+  "url": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8"
+ },
+ "verify": {
+  "cases": 72,
+  "passed": 72,
+  "failed": 0,
+  "guard": "0 错误",
+  "trdict": "3611 词 / 344 短语 / 81000 B"
+ },
+ "lanzou": {
+  "url": "https://wwbmq.lanzouv.com/b01bjyug2f",
+  "password": "f6ps",
+  "folderId": "14424855"
+ }
+}
