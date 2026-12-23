@@ -8,7 +8,7 @@
  "github": {
   "repo": "A-9420/zh-github",
   "dir": "项目工程/码仓/版本迭代记录/v5.37.0/",
-  "commit": "",
+  "commit": "948eb409e0cbbc000c2d33055e34d41150e41413",
   "versionJsonCommit": ""
  },
  "apk": {
@@ -27,7 +27,7 @@
  },
  "src": {
   "name": "码仓-v5.37.0-src.zip",
-  "url": "https://aka.doubaocdn.com/s/lqG1ZzoflU"
+  "url": "https://aka.doubaocdn.com/s/hnqq66iTbh"
  },
  "docs": {
   "name": "码仓-v5.37.0-docs.zip",
