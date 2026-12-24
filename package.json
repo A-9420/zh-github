@@ -1,0 +1,17 @@
+{
+ "name": "macang",
+ "version": "5.37.0",
+ "private": true,
+ "description": "码仓 — 全中文 GitHub 客户端（安卓 + 电脑版）+ 应用内网页中文化。本项目不是 npm 工程，本文件仅供门禁与脚本读取版本号、提供统一命令入口，无任何 dependencies。",
+ "scripts": {
+  "version": "bash tools/check-version.sh",
+  "gate": "bash tests/gate.sh",
+  "smoke": "bash tests/smoke.sh",
+  "trdict": "python3 tools/make-trdict.py && python3 tools/make-trdict.py --check",
+  "sync": "cp zh-github.html android-app/assets/index.html && cp zh-github.html pc/码仓-电脑版.html && cmp zh-github.html android-app/assets/index.html && cmp zh-github.html pc/码仓-电脑版.html && echo SYNC_OK"
+ },
+ "dependencies": {},
+ "devDependencies": {},
+ "license": "SEE LICENSE IN LICENSE",
+ "author": "A-9420"
+}

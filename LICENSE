@@ -1,21 +1,24 @@
-MIT License
+码仓（Macang）· 专有软件许可声明
+==================================
 
-Copyright (c) 2026 A-9420
+Copyright (c) 2026 A-9420. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+一、授权范围
+1. 本仓库源代码（含 zh-github.html、android-app/、pc/、tools/、tests/、docs/ 等）
+   仅供本仓库所有者及其明确书面授权的协作者查阅、修改与构建。
+2. 未获得书面授权，不得复制、分发、再许可、出售本源代码或其衍生作品。
+3. 编译产物（APK、电脑版压缩包、在线版页面）可自由下载与个人使用，
+   但不得去除署名、不得二次打包分发、不得用于商业转售。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+二、第三方组件
+本项目不引入任何第三方运行时依赖（无 npm 依赖、无 CDN 脚本）。
+开发期仅在构建与测试链路上使用以下工具，均不进入产物：
+- JDK 17、Android Build Tools（aapt2 / d8 / zipalign / apksigner）—— Android SDK 许可
+- Node.js（仅用于 tools/guard.js 静态守卫）
+- Python 3 + Playwright（仅用于 .tmptest/ 回归用例）
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+三、免责
+本软件按「现状」提供，不附带任何明示或暗示担保。使用本软件产生的任何后果由使用者承担。
+
+四、联系
+授权与商用咨询：GitHub @A-9420

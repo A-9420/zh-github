@@ -2,7 +2,7 @@
  "project": "码仓",
  "version": "v5.37.0",
  "versionCode": 80,
- "path": "根目录/码仓/v5.37.0b/",
+ "path": "根目录/码仓/v5.37.0/",
  "lanzouFolderId": "14432868",
  "uploadedAt": "2026-12-23T11:40:00+08:00",
  "github": {
@@ -57,5 +57,14 @@
   "guard": "通过",
   "trdict": "4627 词 / 717 短语",
   "apk": "353405 B / code 80"
+ },
+ "srcGovernance": {
+  "name": "码仓-v5.37.0-源码-含工程规范.zip",
+  "size": 2495369,
+  "sha256": "da66be16f2933b7d006ca1350ccf9fe82f0dca0f79b964fa35fe4a406324e164",
+  "url": "https://aka.doubaocdn.com/s/Fy4TSy1sU4",
+  "note": "G1 门禁整改后的工程快照：含 AGENTS.md / CHANGELOG.md / docs / tests / tools/static-server.py / package.json；不含 archive、backups、dist、构建产物",
+  "gate": "通过 13 · 告警 4 · 阻塞 0",
+  "regression": "76 例全通过 / 0 失败（串行，19:28–20:08）"
  }
 }

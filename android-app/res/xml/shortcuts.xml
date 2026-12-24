@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="newIssue"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_new_issue"
+        android:shortcutLongLabel="@string/sc_new_issue">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macang://quick/newissue"
+            android:targetPackage="com.macang.app"
+            android:targetClass="com.macang.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="notice"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_notice"
+        android:shortcutLongLabel="@string/sc_notice">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macang://notifications"
+            android:targetPackage="com.macang.app"
+            android:targetClass="com.macang.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_search"
+        android:shortcutLongLabel="@string/sc_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macang://search"
+            android:targetPackage="com.macang.app"
+            android:targetClass="com.macang.app.MainActivity" />
+    </shortcut>
+</shortcuts>

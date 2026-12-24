@@ -1,0 +1,32 @@
+{
+ "version": "5.37.0",
+ "code": 80,
+ "date": "2026-12-23",
+ "minVersion": "5.0.0",
+ "force": false,
+ "note": "译文质量：被动句还原（is/was/has been+过去分词→已X/未X）、句尾状语前置（by the owner→由所有者，X）、复合词（self-hosted→自托管、read-write→读写）；词库 3611→4626 词、短语 344→716 条；逐块降级（整句命中率低时按逗号/分号/and切块照译）、子句级全角标点、代码/URL/@用户/owner-repo 白名单原样保留；联网 8 秒硬超时+长文切片+空手重试；应用内网页新增 shadowRoot/iframe 遍历。修复：驼峰标识符（getUserById）不再逐词拆译；本地一个汉字都没产出时返回空、正确回落联网通道。回归 76 例全通过。",
+ "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+ "apk": "https://aka.doubaocdn.com/s/qaENlYnNDE",
+ "apk_name": "码仓-v5.37.0.apk",
+ "size": 353405,
+ "sha256": "ff266fc9e7a68bd36c1e01c8108286ed5f5aac5f571b7b9e9378bdc0cebdd37b",
+ "pc": "https://aka.doubaocdn.com/s/NnI6oUJ9dc",
+ "pc_name": "码仓-电脑版-v5.37.0.zip",
+ "pc_size": 240099,
+ "pc_sha256": "1290d87612856e0ebfd09ef13795652cff3242826d44e724457522b0e5c0e639",
+ "lanzou": "https://wwbmq.lanzouv.com/b01bjz0mni",
+ "lanzou_password": "5r7k",
+ "notes": [
+  "A 语法层：be/have been + 过去分词 → 已X/未X（占位法，不误伤系动词）；短语优先于被动拆解（is not allowed→不允许）",
+  "A 语序：句尾 for/by 状语前置（for this repo→此仓库的X；by a push event→由推送事件，X），闸门=主句3-14词且无关系从句",
+  "A 断句：≥28 词断句；含 which/that/who 且 ≥10 词也先切主句再译（长句不再乱序）",
+  "B 词库：3611→4626 词、344→716 短语；术语统一 owner/profile/email/scope/plan/usage/limit/readme/issue/assignee；main 保留原文",
+  "B 数字时间：30 days→30 天、2 days ago→2 天前、5 minutes ago→5 分钟前；撇号归一，you'll/don't 短语恢复命中",
+  "C 覆盖：逐块降级（命中率<0.25 按 , ; and 切块照译）；子句级全角标点（代码/URL 占位保护）；@用户/owner-repo/反引号/版本号白名单",
+  "C 网页侧：trpage.js 同步全部规则，新增 shadowRoot 与同源 iframe 遍历（弹层、内嵌页也中文化）",
+  "D 联网：AbortController 8 秒硬超时；>500 字符切片（单片≤900）；空手 250ms 重试；整批预算 6000ms；全失败整段保英文",
+  "E 验证：回归 72→76 例，新增 t85 被动与语序 16 项、t86 复合词与术语 14 项、t87 数字时间与白名单 13 项、t88 覆盖率与混排 9 项；全量 76 例通过",
+  "修复：单 token 驼峰标识符（getUserById/ownerRepo）不再被逐词拆译；本地译不出（零汉字）时返回空以回落联网通道，联网翻译不再被「原样返回」堵死",
+  "已知边界：词对词直译仍有生硬（你有使用 80% 的你的存储）；非等宽区域内的英文命令行可能被轻译；纯日期 Jan 20, 2027 保持原文"
+ ]
+}

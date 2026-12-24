@@ -17,7 +17,7 @@
 | 主程序 | 单文件 `zh-github.html`（约 748 KB / 11856 行，纯原生 JS + CSS，无框架、无构建工具） |
 | 安卓壳 | 原生 Java（`android-app/src/com/macang/app/`），WebView 载入 `assets/index.html` |
 | 网页中文化 | `android-app/assets/trpage.js`（注入 WebView）+ `trdict.js`（词库，由 `tools/make-trdict.py` 从主程序导出） |
-| 构建 | `bash .../apk-build-script/scripts/build-apk.sh android-app -o <out.apk> --min-api 24 --target 34`（先 `source /home/user/.local/opt/apk-toolchain/env.sh`） |
+| 构建 | `bash /home/user/.doubao/agent_mode/workspace/.user_skills/apk-build-script/scripts/build-apk.sh android-app -o <out.apk> --min-api 24 --target 34`（先 `source /home/user/.local/opt/apk-toolchain/env.sh`） |
 | 外部依赖 | **无**。不引 npm/CDN 运行时依赖；词库与脚本全部内联或随包 |
 | 运行基线 | Android 7.0+（minSdk 24）、targetSdk 34；电脑版为 Chromium/Edge 内核 |
 | 签名 | 固定证书，SHA-256 `961ac9d934239f9f37e7d1e995287f35897bb2eec80c69db42d0ba382441262c` |
@@ -32,8 +32,9 @@
 | `tools/` | 构建与校验脚本：`regress.sh`、`make-trdict.py`、`guard.js`、`check-version.sh`、`check-baseline.sh` | 不许放产物 |
 | `.tmptest/` | 回归用例本体 `tNN.py`（76 例） | 不属于源码，不许被引入主程序 |
 | `tests/` | 门禁与冒烟入口（`gate.sh`、`smoke.sh`、`README.md`） | 只做入口，不复制用例 |
+| `tools/static-server.py` | 回归用多线程静态服务（替代单线程 `http.server`） | 不许当生产服务器用 |
 | `docs/` | 每版说明与验证说明、技术栈、技术债、需求澄清 | 状态只写实测结果 |
-| `dist/<版本>/` | 当前版产物（apk / pc zip / src zip / docs zip / 工程门禁包） | 不放中间产物 |
+| `dist/<版本>/` | 当前版四产物（apk / pc zip / src zip / docs zip） | 不放中间产物 |
 | `archive/` | 历史版本产物（只读，供回溯） | 不再改动 |
 | `backups/` | `legacy/`（历史 .bak）+ `<版本>-baseline/`（可恢复基线，含 `baseline.json`） | 基线目录内文件不得改动 |
 | `screens/` | 截图证据 | 不参与打包 |
@@ -42,7 +43,7 @@
 
 - **已完成**：v5.37.0 —— 被动句还原、句尾状语前置、复合词、词库 4627 词 / 717 短语、逐块降级、子句级全角标点、白名单、联网 8 秒超时与切片、应用内网页 shadowRoot/iframe 遍历；**G1 门禁整改收口：通过 13 · 告警 4 · 阻塞 0；全量 76 例串行一次跑通（76 通过 / 0 失败）；基线恢复演练 4/4 文件 sha256 一致**。
 - **进行中**：无。
-- **待办**：词库继续扩到 6000 词；长句断句误切抽检；`trdict.js` 体积闸门（>120 KB 告警）；用例端口环境变量化以恢复 3–4 路并发（技术债 T13）。
+- **待办**：词库继续扩到 6000 词；长句断句误切抽检；`trdict.js` 体积闸门（>120 KB 告警）；用例接 `MACANG_PORT` 以恢复并发。
 - **已知问题**（见 `docs/技术债.md`）：词对词直译生硬；等宽区域英文命令行可能被轻译；纯日期保持原文；单文件 11856 行不拆。
 
 ## 5. 硬规则（本项目不可动）
@@ -57,12 +58,13 @@
 8. **只报实测结论**：没跑通不说完成，没验证不说修复。
 9. **交付闭环**：APK + 电脑版 zip + 验证说明三件套；产物进 `dist/<版本>/`，命名含版本号。
 10. **不引外部浏览器打开产物**，不内置他人 OAuth `client_id`，不降级成「只出本地 html 不发布」。
+11. **回归串行跑**：`bash tests/smoke.sh` 默认 `JOBS=1`；用例端口不许再新写死 8899（新用例必须用 `MACANG_PORT` 或自选空闲端口）。
 
 ## 6. 每轮任务收尾（逐项打勾，缺一项不算完）
 
 - [ ] `bash tests/gate.sh` 无阻塞
 - [ ] `bash tests/smoke.sh` 全量通过（或本次改动的子集通过 + 说明未跑原因）
-- [ ] `bash tools/check-version.sh` 各处版本一致、三处副本同源
+- [ ] `bash tools/check-version.sh` 四处版本一致、三处副本同源
 - [ ] `bash tools/check-baseline.sh` 基线恢复演练通过（4/4 文件 sha256 一致）
 - [ ] 源码清洁：无新增 .bak/.tmp、无调试输出进主程序、无硬编码本地路径
 - [ ] 版本号已递增，`CHANGELOG.md` 已写一行
@@ -80,5 +82,5 @@
 | 签名校验 | `apksigner` + 固定证书 SHA-256 比对 |
 | 包内一致性 | `unzip -p apk assets/index.html`、`assets/trdict.js` 与源码 md5 比对 |
 | 安装验证 | 卸载旧版 → `pm clear com.macang.app` → 全新安装 → 登录/仓库/文件/中文化四条路径 |
-| 托管 | APK/zip 走直链（回读 sha 校验）→ 蓝奏云按版本建目录 → 在线版发布轮询到 finished |
-| 记录 | `update.json`（App 自更新读取）、`manifest.json`（全量事实）、GitHub 根两文件同步 |
+| 托管 | APK/zip 走 `FileBatchUpload` 取直链（回读 sha 校验）→ 蓝奏云按版本建目录 → 在线版 `lark-cli apps +deploy` 轮询到 `finished` |
+| 记录 | `update.json`（App 自更新读取）、`manifest.json`（全量事实）、GitHub `A-9420/zh-github` 根两文件同步 |

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">码仓</string>
+    <string name="sc_new_issue">新建 Issue</string>
+    <string name="sc_notice">通知</string>
+    <string name="sc_search">搜索</string>
 </resources>

@@ -3,7 +3,7 @@
 
 用途：回归用例与 regress.sh 共享同一个 659 KB 的主程序页面，标准库
 `python3 -m http.server` 是单线程的，多个用例同时抓页面时会排队阻塞，
-表现为 `Page.goto Timeout` 的假失败（技术债 T7/T13）。
+表现为 `Page.goto Timeout` 的假失败（技术债 T13/T7）。
 
 用法：
     python3 tools/static-server.py 8899            # 监听 127.0.0.1:8899

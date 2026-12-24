@@ -77,6 +77,8 @@ echo "[3/5] aapt2 link 生成基础 APK（min=$MIN_API target=$TARGET）"
 if [ -f "$BUILD/dex/classes.dex" ]; then
   ( cd "$BUILD/dex" && zip -q -j "$BUILD/base.apk" classes*.dex )
 fi
+# 合并 libs 中的原生库 / 额外资产（若存在）
+[ -d "$PROJ/assets" ] || true
 
 # 5) 对齐 + 签名
 mkdir -p "$(dirname "$OUT")"

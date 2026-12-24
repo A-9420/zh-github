@@ -1,0 +1,12 @@
+{
+  "project": "码仓",
+  "package": "com.macang.app",
+  "version": "5.14.0",
+  "code": 57,
+  "size": 242689,
+  "sha256": "67c11eff1d4061cffd04417475ba6513bb473d9c0f6f8169e727557e82601d13",
+  "html_size": 626292,
+  "regress": "40/40 通过",
+  "guard": "0 错误",
+  "date": "2026-12-21"
+}
