@@ -1,0 +1,50 @@
+++ date -u +%FT%TZ
++ echo '=== 2026-12-24T12:23:50Z run=51584284364 ==='
+=== 2026-12-24T12:23:50Z run=51584284364 ===
++ SDK=/usr/local/lib/android/sdk
++ echo 'SDK=/usr/local/lib/android/sdk JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64'
+SDK=/usr/local/lib/android/sdk JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64
++ head -20
++ ls /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
+/usr/local/lib/android/sdk/build-tools:
+34.0.0
+35.0.0
+35.0.1
+36.0.0
+36.1.0
+37.0.0
+
+/usr/local/lib/android/sdk/platforms:
+android-34
+android-34-ext10
+android-34-ext11
+android-34-ext12
+android-34-ext8
+android-35
+android-35-ext14
+android-35-ext15
+android-36
+android-36-ext18
+android-36-ext19
+++ command -v sdkmanager
+++ echo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ echo SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ '[' '!' -f /usr/local/lib/android/sdk/platforms/android-34/android.jar ']'
++ '[' '!' -x /usr/local/lib/android/sdk/build-tools/34.0.0/aapt2 ']'
++ TC=/home/runner/work/_temp/apktc
++ mkdir -p /home/runner/work/_temp/apktc/platform
++ ln -sfn /usr/local/lib/android/sdk/build-tools/34.0.0 /home/runner/work/_temp/apktc/build-tools
++ ln -sfn /usr/local/lib/android/sdk/platforms/android-34 /home/runner/work/_temp/apktc/platform
++ ln -sfn /usr/lib/jvm/temurin-25-jdk-amd64 /home/runner/work/_temp/apktc/jdk17
++ export APK_TOOLCHAIN=/home/runner/work/_temp/apktc
++ APK_TOOLCHAIN=/home/runner/work/_temp/apktc
++ export ANDROID_JAR=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ ANDROID_JAR=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ V=
++ '[' -n '' ']'
+++ grep -oE 'APP_VER *= *'\''[0-9]+\.[0-9]+\.[0-9]+'\''' zh-github.html
+++ head -1
+++ grep -oE '[0-9]+\.[0-9]+\.[0-9]+'
++ V=
