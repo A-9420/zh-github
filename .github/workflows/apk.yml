@@ -1,18 +1,16 @@
 name: 构建安装包
 
 # GitHub 原生 CI：在 GitHub 的机器上打出可安装的 APK。
-# 触发：① 手动（Actions → 本工作流 → Run workflow）② 推 v* 标签 ③ main 上有构建相关改动
+# 触发：手动（Run workflow）/ 推 v* 标签 / main 上构建相关文件变动
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "版本号（留空则从 zh-github.html 的 APP_VER 读取）"
+        description: "版本号（留空则取 zh-github.html 的 APP_VER）"
         required: false
   push:
-    tags:
-      - "v*"
-    branches:
-      - main
+    tags: ["v*"]
+    branches: [main]
     paths:
       - "zh-github.html"
       - "android-app/**"
@@ -32,54 +30,26 @@ jobs:
     name: 构建 APK
     runs-on: ubuntu-latest
     env:
-      # runner 预装 Android SDK 的默认位置；下面按需覆盖
       SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - name: 拉取仓库代码
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v6
 
       - name: 准备 JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: 探测构建环境（结果写进 Summary，未登录也能看）
-        run: |
-          set +e
-          {
-            echo "## 构建环境"
-            echo ""
-            echo "| 项 | 值 |"
-            echo "|---|---|"
-            echo "| runner | $RUNNER_OS / $RUNNER_ARCH |"
-            echo "| java | $(java -version 2>&1 | head -1) |"
-            echo "| JAVA_HOME | $JAVA_HOME |"
-            echo "| ANDROID_HOME | ${ANDROID_HOME:-未设置} |"
-            echo "| SDK_ROOT 探测 | $( [ -d "$SDK_ROOT" ] && echo 存在 || echo 缺失 ) |"
-            echo "| platforms | $(ls "${ANDROID_HOME:-$SDK_ROOT}/platforms" 2>/dev/null | tr '\n' ' ' ) |"
-            echo "| build-tools | $(ls "${ANDROID_HOME:-$SDK_ROOT}/build-tools" 2>/dev/null | tr '\n' ' ') |"
-            echo "| sdkmanager | $(command -v sdkmanager || echo 未在 PATH) |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          cat "$GITHUB_STEP_SUMMARY"
-
-      - name: 安装缺失的 SDK 组件
+      - name: 准备 Android SDK 组件
         run: |
           set -e
           SDK="${ANDROID_HOME:-$SDK_ROOT}"
-          SDKMANAGER="$(command -v sdkmanager || true)"
-          if [ -z "$SDKMANAGER" ] && [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
-            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
+          if [ ! -f "$SDK/platforms/android-34/android.jar" ] || [ ! -x "$SDK/build-tools/34.0.0/aapt2" ]; then
+            yes | "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
           fi
-          [ -n "$SDKMANAGER" ] || { echo "::error::找不到 sdkmanager"; exit 1; }
-          NEED_JAR="$SDK/platforms/android-34/android.jar"
-          NEED_BT="$SDK/build-tools/34.0.0/aapt2"
-          if [ ! -f "$NEED_JAR" ] || [ ! -x "$NEED_BT" ]; then
-            yes | "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || \
-            "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0"
-          fi
-          echo "android.jar: $( [ -f "$NEED_JAR" ] && echo OK || echo MISSING )"
-          echo "aapt2: $( [ -x "$NEED_BT" ] && echo OK || echo MISSING )"
+          echo "SDK=$SDK"
+          ls "$SDK/platforms" "$SDK/build-tools"
 
       - name: 组装工具链目录（复现本地构建布局）
         run: |
@@ -90,15 +60,14 @@ jobs:
           ln -sfn "$SDK/build-tools/34.0.0" "$TC/build-tools"
           ln -sfn "$SDK/platforms/android-34" "$TC/platform"
           ln -sfn "$JAVA_HOME" "$TC/jdk17"
-          {
-            echo "APK_TOOLCHAIN=$TC"
-            echo "ANDROID_JAR=$SDK/platforms/android-34/android.jar"
-          } >> "$GITHUB_ENV"
+          echo "APK_TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$SDK/platforms/android-34/android.jar" >> "$GITHUB_ENV"
 
       - name: 解析版本号
         id: v
         run: |
-          V="${{ inputs.version }}"
+          # push 触发时没有 inputs 上下文，必须用 github.event.inputs
+          V="${{ github.event.inputs.version }}"
           if [ -z "$V" ]; then
             V=$(grep -oE "APP_VER *= *'[0-9]+\.[0-9]+\.[0-9]+'" zh-github.html | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
           fi
@@ -111,63 +80,52 @@ jobs:
           cmp zh-github.html pc/码仓-电脑版.html
           python3 tools/make-trdict.py --check
 
-      - name: 构建未签名 APK
-        run: |
-          bash tools/build-apk.sh android-app \
-            -o "dist/码仓-v${{ steps.v.outputs.ver }}-unsigned.apk" \
-            --min-api 24 --target 34 --no-sign
-
-      - name: 用项目证书签名（未配置 Secrets 则跳过）
-        env:
-          KS_B64: ${{ secrets.KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+      - name: 构建 APK（有证书就签名，没有就出未签名包）
         run: |
           set -e
           VER="${{ steps.v.outputs.ver }}"
-          IN="dist/码仓-v$VER-unsigned.apk"
-          if [ -z "$KS_B64" ]; then
-            echo "::warning::未配置 KEYSTORE_B64，产物为未签名包，不能直接安装"
-            cp "$IN" "dist/码仓-v$VER.apk"
-            exit 0
-          fi
-          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks.jks"
+          bash tools/build-apk.sh android-app -o dist/raw.apk --min-api 24 --target 34 --no-sign
           BT="${ANDROID_HOME:-$SDK_ROOT}/build-tools/34.0.0"
-          "$BT/zipalign" -f -p 4 "$IN" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" \
-            --ks-pass "pass:$KS_PASS" --ks-key-alias "${KS_ALIAS:-macang}" \
-            --key-pass "pass:$KS_PASS" \
-            --out "dist/码仓-v$VER.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --print-certs "dist/码仓-v$VER.apk" | head -4
+          if [ -z "${{ secrets.KEYSTORE_B64 }}" ]; then
+            echo "::warning::未配置 KEYSTORE_B64 —— 产物为未签名包，不能直接安装"
+            mv dist/raw.apk "dist/码仓-v$VER-unsigned.apk"
+          else
+            printf '%s' "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/ks.jks"
+            "$BT/zipalign" -f -p 4 dist/raw.apk "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" \
+              --ks-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" \
+              --ks-key-alias "${{ secrets.KEY_ALIAS || 'macang' }}" \
+              --key-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" \
+              --out "dist/码仓-v$VER.apk" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" verify --print-certs "dist/码仓-v$VER.apk" | head -3
+            rm -f dist/raw.apk
+          fi
 
-      - name: 校验产物（体积 / 包内一致性 / sha256）
+      - name: 校验产物
         run: |
           set -e
-          VER="${{ steps.v.outputs.ver }}"
-          APK="dist/码仓-v$VER.apk"
+          APK=$(ls dist/*.apk | head -1)
           SIZE=$(stat -c%s "$APK")
-          echo "体积：$SIZE B"
           unzip -p "$APK" assets/index.html > "$RUNNER_TEMP/idx.html" || true
-          SAME="未比对"
-          if [ -s "$RUNNER_TEMP/idx.html" ]; then
-            if cmp -s "$RUNNER_TEMP/idx.html" zh-github.html; then SAME="一致 ✓"; else SAME="不一致 ❌"; fi
+          if [ -s "$RUNNER_TEMP/idx.html" ] && cmp -s "$RUNNER_TEMP/idx.html" zh-github.html; then
+            SAME="与源码一致 ✓"
+          else
+            SAME="不一致或缺失 ❌"
           fi
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           {
-            echo ""
-            echo "## 产物"
+            echo "## 构建结果"
             echo ""
             echo "| 项 | 值 |"
             echo "|---|---|"
-            echo "| 文件 | \`$APK\` |"
+            echo "| 文件 | \`$(basename "$APK")\` |"
             echo "| 体积 | $SIZE B |"
             echo "| sha256 | \`$SHA\` |"
-            echo "| 包内 index.html 与源码 | $SAME |"
+            echo "| 包内 index.html | $SAME |"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "$SHA" > dist/SHA256.txt
 
-      - name: 上传构建产物（保留 90 天，登录后可下载）
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: 码仓-apk-${{ steps.v.outputs.ver }}
           path: |
@@ -175,35 +133,17 @@ jobs:
             dist/SHA256.txt
           if-no-files-found: error
 
-      - name: 打标签时自动建 Release（仅签名成功才发）
+      - name: 打标签时建 Release（仅签名成功才发）
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KS_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          set -e
           VER="${{ steps.v.outputs.ver }}"
-          APK="dist/码仓-v$VER.apk"
-          if [ -z "$KS_B64" ]; then
-            echo "::warning::无签名证书，跳过 Release（避免发出无法安装的包）"
+          APK=$(ls dist/*.apk | head -1)
+          if [ -z "${{ secrets.KEYSTORE_B64 }}" ]; then
+            echo "::warning::无签名证书，跳过 Release（不发装不上的包）"
             exit 0
           fi
-          NOTES="docs/$VER-说明.md"
-          [ -f "$NOTES" ] || NOTES="CHANGELOG.md"
-          gh release create "v$VER" "$APK" \
-            --title "码仓 v$VER" --notes-file "$NOTES" || \
-          gh release upload "v$VER" "$APK" --clobber
-
-      - name: 失败时把诊断写进 Summary（未登录也能看）
-        if: failure()
-        run: |
-          {
-            echo ""
-            echo "## 失败诊断"
-            echo ""
-            echo "- 失败步骤：见上方红叉步骤名"
-            echo "- 环境：\`$RUNNER_OS\`，ANDROID_HOME=\`${ANDROID_HOME:-未设置}\`"
-            echo "- SDK platforms：$(ls "${ANDROID_HOME:-$SDK_ROOT}/platforms" 2>/dev/null | tr '\n' ' ')"
-            echo "- SDK build-tools：$(ls "${ANDROID_HOME:-$SDK_ROOT}/build-tools" 2>/dev/null | tr '\n' ' ')"
-            echo "- 常见原因：SDK 组件未装齐、aapt2/d8 路径不对、图标/清单资源缺失、Java 版本不符"
-          } >> "$GITHUB_STEP_SUMMARY"
+          NOTES="docs/$VER-说明.md"; [ -f "$NOTES" ] || NOTES="CHANGELOG.md"
+          gh release create "v$VER" "$APK" --title "码仓 v$VER" --notes-file "$NOTES" \
+            || gh release upload "v$VER" "$APK" --clobber
