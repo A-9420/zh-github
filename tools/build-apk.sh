@@ -9,7 +9,24 @@ TC="${APK_TOOLCHAIN:-/home/user/.local/opt/apk-toolchain}"
 BT="$TC/build-tools"
 JDK="$TC/jdk17"
 AJ="${ANDROID_JAR:-$TC/platform/android.jar}"
+
+# JDK 兼容：CI runner 默认 JAVA_HOME 是 JDK 25，javac 25 对 -source 8 支持不稳，
+# 这里若拿到的高于 21，自动往下找 17（再退 21），只有实在没有才用原值。
+_jv() { "$1/bin/javac" -version 2>&1 | sed -n 's/^javac \([0-9][0-9]*\).*/\1/p' | head -1; }
+if [ -x "$JDK/bin/javac" ]; then
+  _v=$(_jv "$JDK")
+  if [ -n "$_v" ] && [ "$_v" -gt 21 ]; then
+    for _c in /usr/lib/jvm/temurin-17-jdk-amd64 /usr/lib/jvm/java-17-openjdk-amd64 \
+              /usr/lib/jvm/temurin-21-jdk-amd64 /usr/lib/jvm/java-21-openjdk-amd64; do
+      if [ -x "$_c/bin/javac" ]; then JDK="$_c"; break; fi
+    done
+    echo "[jdk] 原 javac 主版本 $_v 过高，改用 $JDK ($(_jv "$JDK"))"
+  fi
+fi
 JAVAC="$JDK/bin/javac"
+_JV=$(_jv "$JDK"); _JV=${_JV:-17}
+if [ "$_JV" -ge 21 ]; then JAVAC_FLAGS="--release 8"; else JAVAC_FLAGS="-source 8 -target 8"; fi
+echo "[jdk] javac=$JAVAC 主版本=$_JV flags=$JAVAC_FLAGS"
 MIN_API=21
 TARGET=Sdk34
 OUT=""
@@ -46,7 +63,7 @@ if [ -n "$SRC_DIR" ]; then
     echo "[1/5] javac 编译 $(echo "$SRCS" | wc -l) 个源文件"
     CP="$AJ"
     for j in "$PROJ"/libs/*.jar; do [ -f "$j" ] && CP="$CP:$j"; done
-    "$JAVAC" -nowarn -source 8 -target 8 -cp "$CP" -d "$BUILD/classes" $SRCS
+    "$JAVAC" -nowarn $JAVAC_FLAGS -cp "$CP" -d "$BUILD/classes" $SRCS
   fi
 fi
 
