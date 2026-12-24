@@ -48,3 +48,76 @@ SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
 ++ head -1
 ++ grep -oE '[0-9]+\.[0-9]+\.[0-9]+'
 + V=
+++ date -u +%FT%TZ
++ echo '=== 2026-12-24T15:43:19Z run=51617371536 ==='
+=== 2026-12-24T15:43:19Z run=51617371536 ===
++ SDK=/usr/local/lib/android/sdk
++ echo 'SDK=/usr/local/lib/android/sdk JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64'
+SDK=/usr/local/lib/android/sdk JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64
++ ls /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
++ head -20
+/usr/local/lib/android/sdk/build-tools:
+34.0.0
+35.0.0
+35.0.1
+36.0.0
+36.1.0
+37.0.0
+
+/usr/local/lib/android/sdk/platforms:
+android-34
+android-34-ext10
+android-34-ext11
+android-34-ext12
+android-34-ext8
+android-35
+android-35-ext14
+android-35-ext15
+android-36
+android-36-ext18
+android-36-ext19
+++ command -v sdkmanager
+++ echo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ echo SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ '[' '!' -f /usr/local/lib/android/sdk/platforms/android-34/android.jar ']'
++ '[' '!' -x /usr/local/lib/android/sdk/build-tools/34.0.0/aapt2 ']'
++ TC=/home/runner/work/_temp/apktc
++ mkdir -p /home/runner/work/_temp/apktc/platform
++ ln -sfn /usr/local/lib/android/sdk/build-tools/34.0.0 /home/runner/work/_temp/apktc/build-tools
++ ln -sfn /usr/local/lib/android/sdk/platforms/android-34 /home/runner/work/_temp/apktc/platform
++ ln -sfn /usr/lib/jvm/temurin-25-jdk-amd64 /home/runner/work/_temp/apktc/jdk17
++ export APK_TOOLCHAIN=/home/runner/work/_temp/apktc
++ APK_TOOLCHAIN=/home/runner/work/_temp/apktc
++ export ANDROID_JAR=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ ANDROID_JAR=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ V=
++ '[' -n '' ']'
+++ head -1
+++ grep -oE '[0-9]+\.[0-9]+\.[0-9]+'
+++ grep -oE 'APP_VER *= *'\''[0-9]+\.[0-9]+\.[0-9]+'\''' zh-github.html
++ V=5.37.0
++ echo VER=5.37.0
+VER=5.37.0
++ set -e
++ cmp zh-github.html android-app/assets/index.html
++ cmp zh-github.html pc/码仓-电脑版.html
++ python3 tools/make-trdict.py --check
+trdict.js 一致：4626 词 / 716 短语
++ bash tools/build-apk.sh android-app -o dist/raw.apk --min-api 24 --target 34 --no-sign
+[jdk] 原 javac 主版本 25 过高，改用 /usr/lib/jvm/temurin-17-jdk-amd64 (17)
+[jdk] javac=/usr/lib/jvm/temurin-17-jdk-amd64/bin/javac 主版本=17 flags=-source 8 -target 8
+[1/5] javac 编译 3 个源文件
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+[2/5] d8 生成 classes.dex
+[3/5] aapt2 编译资源
+[3/5] aapt2 link 生成基础 APK（min=24 target=34）
+[4/5] 跳过签名（未签名包不可直接安装）
+✅ 产物: dist/raw.apk
++ mkdir -p dist
++ mv dist/raw.apk dist/码仓-v5.37.0-unsigned.apk
++ sha256sum dist/码仓-v5.37.0-unsigned.apk
+c127a9b25093071cf01e91afb1eae182d015fbc98c9e92acf13dc200da13afbd  dist/码仓-v5.37.0-unsigned.apk
++ echo 5.37.0
