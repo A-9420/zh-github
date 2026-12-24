@@ -31,7 +31,7 @@ MIN_API=21
 TARGET=Sdk34
 OUT=""
 SIGN=1
-KS="$TC/debug.keystore"
+KS=""
 
 PROJ="$1"; shift || true
 while [ $# -gt 0 ]; do
@@ -44,6 +44,16 @@ while [ $# -gt 0 ]; do
     *) echo "未知参数: $1" >&2; exit 2;;
   esac
 done
+
+# 密钥库：未显式 --ks 时依次找 工具链/脚本同级/项目目录 的 debug.keystore
+# （debug.keystore 是 Android SDK 标准的公开调试证书，密码 android，不含任何个人密钥）
+if [ -z "$KS" ]; then
+  _self=$(cd "$(dirname "$0")" && pwd)
+  for _k in "$TC/debug.keystore" "$_self/debug.keystore" "$PROJ/debug.keystore"; do
+    [ -f "$_k" ] && KS="$_k" && break
+  done
+  [ -n "$KS" ] || KS="$TC/debug.keystore"
+fi
 
 [ -d "$PROJ" ] || { echo "项目目录不存在: $PROJ" >&2; exit 2; }
 PROJ=$(cd "$PROJ" && pwd)
