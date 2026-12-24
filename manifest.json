@@ -12,12 +12,12 @@
   "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98"
  },
  "apk": {
-  "name": "码仓-v5.37.0.apk",
-  "size": 353405,
-  "sha256": "ff266fc9e7a68bd36c1e01c8108286ed5f5aac5f571b7b9e9378bdc0cebdd37b",
-  "url": "https://aka.doubaocdn.com/s/qaENlYnNDE",
-  "versionCode": 80,
-  "versionName": "5.37.0"
+  "name": "码仓-v5.38.0.apk",
+  "size": 357501,
+  "sha256": "30d4b9f7aa49b0eb300bf1fcfe1649b4ae98efdf546424e698c56f1dbff53d20",
+  "url": "https://aka.doubaocdn.com/s/USm7lP7G90",
+  "versionCode": 81,
+  "versionName": "5.38.0"
  },
  "pc": {
   "name": "码仓-电脑版-v5.37.0.zip",
