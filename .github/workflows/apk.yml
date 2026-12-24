@@ -1,6 +1,6 @@
 name: 构建安装包
 
-# GitHub 原生 CI：在 GitHub 的机器上打出可安装的 APK，产物挂在本次运行里；打标签时自动建 Release。
+# GitHub 原生 CI：在 GitHub 的机器上打出可安装的 APK。
 # 触发：① 手动（Actions → 本工作流 → Run workflow）② 推 v* 标签 ③ main 上有构建相关改动
 on:
   workflow_dispatch:
@@ -31,32 +31,68 @@ jobs:
   build-apk:
     name: 构建 APK
     runs-on: ubuntu-latest
+    env:
+      # runner 预装 Android SDK 的默认位置；下面按需覆盖
+      SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: 拉取仓库代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: 准备 JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: 准备 Android SDK
-        uses: android-actions/setup-android@v3
+      - name: 探测构建环境（结果写进 Summary，未登录也能看）
+        run: |
+          set +e
+          {
+            echo "## 构建环境"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| runner | $RUNNER_OS / $RUNNER_ARCH |"
+            echo "| java | $(java -version 2>&1 | head -1) |"
+            echo "| JAVA_HOME | $JAVA_HOME |"
+            echo "| ANDROID_HOME | ${ANDROID_HOME:-未设置} |"
+            echo "| SDK_ROOT 探测 | $( [ -d "$SDK_ROOT" ] && echo 存在 || echo 缺失 ) |"
+            echo "| platforms | $(ls "${ANDROID_HOME:-$SDK_ROOT}/platforms" 2>/dev/null | tr '\n' ' ' ) |"
+            echo "| build-tools | $(ls "${ANDROID_HOME:-$SDK_ROOT}/build-tools" 2>/dev/null | tr '\n' ' ') |"
+            echo "| sdkmanager | $(command -v sdkmanager || echo 未在 PATH) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
 
-      - name: 安装 SDK 组件（platform 34 + build-tools 34）
-        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
+      - name: 安装缺失的 SDK 组件
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-$SDK_ROOT}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          [ -n "$SDKMANAGER" ] || { echo "::error::找不到 sdkmanager"; exit 1; }
+          NEED_JAR="$SDK/platforms/android-34/android.jar"
+          NEED_BT="$SDK/build-tools/34.0.0/aapt2"
+          if [ ! -f "$NEED_JAR" ] || [ ! -x "$NEED_BT" ]; then
+            yes | "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || \
+            "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0"
+          fi
+          echo "android.jar: $( [ -f "$NEED_JAR" ] && echo OK || echo MISSING )"
+          echo "aapt2: $( [ -x "$NEED_BT" ] && echo OK || echo MISSING )"
 
       - name: 组装工具链目录（复现本地构建布局）
         run: |
+          set -e
+          SDK="${ANDROID_HOME:-$SDK_ROOT}"
           TC="$RUNNER_TEMP/apktc"
           mkdir -p "$TC/platform"
-          ln -sfn "$ANDROID_HOME/build-tools/34.0.0" "$TC/build-tools"
-          ln -sfn "$ANDROID_HOME/platforms/android-34" "$TC/platform"
+          ln -sfn "$SDK/build-tools/34.0.0" "$TC/build-tools"
+          ln -sfn "$SDK/platforms/android-34" "$TC/platform"
           ln -sfn "$JAVA_HOME" "$TC/jdk17"
           {
             echo "APK_TOOLCHAIN=$TC"
-            echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar"
+            echo "ANDROID_JAR=$SDK/platforms/android-34/android.jar"
           } >> "$GITHUB_ENV"
 
       - name: 解析版本号
@@ -69,7 +105,7 @@ jobs:
           echo "ver=$V" >> "$GITHUB_OUTPUT"
           echo "版本号：$V"
 
-      - name: 三处副本同源 + 词库一致（不通过直接失败）
+      - name: 三处副本同源 + 词库一致
         run: |
           cmp zh-github.html android-app/assets/index.html
           cmp zh-github.html pc/码仓-电脑版.html
@@ -96,7 +132,7 @@ jobs:
             exit 0
           fi
           printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks.jks"
-          BT="$ANDROID_HOME/build-tools/34.0.0"
+          BT="${ANDROID_HOME:-$SDK_ROOT}/build-tools/34.0.0"
           "$BT/zipalign" -f -p 4 "$IN" "$RUNNER_TEMP/aligned.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" \
             --ks-pass "pass:$KS_PASS" --ks-key-alias "${KS_ALIAS:-macang}" \
@@ -109,18 +145,34 @@ jobs:
           set -e
           VER="${{ steps.v.outputs.ver }}"
           APK="dist/码仓-v$VER.apk"
-          echo "体积：$(stat -c%s "$APK") B"
+          SIZE=$(stat -c%s "$APK")
+          echo "体积：$SIZE B"
           unzip -p "$APK" assets/index.html > "$RUNNER_TEMP/idx.html" || true
+          SAME="未比对"
           if [ -s "$RUNNER_TEMP/idx.html" ]; then
-            cmp "$RUNNER_TEMP/idx.html" zh-github.html && echo "包内 index.html 与源码一致 ✓"
+            if cmp -s "$RUNNER_TEMP/idx.html" zh-github.html; then SAME="一致 ✓"; else SAME="不一致 ❌"; fi
           fi
-          sha256sum "$APK"
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          {
+            echo ""
+            echo "## 产物"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| 文件 | \`$APK\` |"
+            echo "| 体积 | $SIZE B |"
+            echo "| sha256 | \`$SHA\` |"
+            echo "| 包内 index.html 与源码 | $SAME |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$SHA" > dist/SHA256.txt
 
       - name: 上传构建产物（保留 90 天，登录后可下载）
         uses: actions/upload-artifact@v4
         with:
           name: 码仓-apk-${{ steps.v.outputs.ver }}
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/SHA256.txt
           if-no-files-found: error
 
       - name: 打标签时自动建 Release（仅签名成功才发）
@@ -141,3 +193,17 @@ jobs:
           gh release create "v$VER" "$APK" \
             --title "码仓 v$VER" --notes-file "$NOTES" || \
           gh release upload "v$VER" "$APK" --clobber
+
+      - name: 失败时把诊断写进 Summary（未登录也能看）
+        if: failure()
+        run: |
+          {
+            echo ""
+            echo "## 失败诊断"
+            echo ""
+            echo "- 失败步骤：见上方红叉步骤名"
+            echo "- 环境：\`$RUNNER_OS\`，ANDROID_HOME=\`${ANDROID_HOME:-未设置}\`"
+            echo "- SDK platforms：$(ls "${ANDROID_HOME:-$SDK_ROOT}/platforms" 2>/dev/null | tr '\n' ' ')"
+            echo "- SDK build-tools：$(ls "${ANDROID_HOME:-$SDK_ROOT}/build-tools" 2>/dev/null | tr '\n' ' ')"
+            echo "- 常见原因：SDK 组件未装齐、aapt2/d8 路径不对、图标/清单资源缺失、Java 版本不符"
+          } >> "$GITHUB_STEP_SUMMARY"
