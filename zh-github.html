@@ -2512,6 +2512,42 @@ function cacheStats() {
   return { n, size };
 }
 
+/* ---------- v5.38：刷新即清缓存 ----------
+   下拉刷新 / 命令面板「刷新当前页」/ ⌘R( Ctrl+R ) 全部走 refreshNow()，
+   默认先把这个页面的浏览缓存清干净再重画，避免"刷新了还是旧内容"。
+   只清 GitHub 浏览缓存（仓库元信息/文件/列表/评论串 + 首页仓库列表），
+   令牌、草稿、翻译库、本地仓库、偏好设置一律不动。 */
+const PURGE_KEY = 'macang-purge-on-refresh';
+function purgeOnRefreshOn() {
+  try { const v = localStorage.getItem(PURGE_KEY); return v === null ? true : v === '1'; } catch (e) { return true; }
+}
+function purgeOnRefreshSet(on) { try { localStorage.setItem(PURGE_KEY, on ? '1' : '0'); } catch (e) {} }
+function cachePurgeAll() {
+  let n = 0, size = 0;
+  try {
+    Object.keys(localStorage).forEach(k => {
+      if (!(CACHE_PREFIXES.some(p => k.indexOf(p) === 0) || k === GH_CACHE_KEY)) return;
+      size += (localStorage.getItem(k) || '').length;
+      try { localStorage.removeItem(k); n++; } catch (e) {}
+    });
+  } catch (e) {}
+  try { if (window.__memClear) window.__memClear(); } catch (e) {}
+  return { n, size };
+}
+window.cachePurgeAll = cachePurgeAll;
+window.purgeOnRefreshOn = purgeOnRefreshOn;
+function refreshNow(opts) {
+  const o = opts || {};
+  let r = null;
+  if (o.purge !== false && purgeOnRefreshOn()) { try { r = cachePurgeAll(); } catch (e) {} }
+  try { render(); } catch (e) { logJs('refreshNow render 失败: ' + e.message); }
+  if (o.toast !== false) {
+    toast(r && r.n ? ('已清 ' + r.n + ' 条缓存 · 正在刷新') : '已刷新', 1500);
+  }
+  return r;
+}
+window.refreshNow = refreshNow;
+
 async function walkEntryTree(entry, base, out) {
   if (!entry) return out;
   if (entry.isFile) {
@@ -3046,7 +3082,7 @@ $('#btnSearch').onclick = () => {
 };
 
 /* ---------- 我的 ---------- */
-const APP_VER = '5.37.0';
+const APP_VER = '5.38.0';
 const VER_KEY = 'macang-ver-seen';
 // 版本清单（仓库里的 version.json，raw 域名允许跨域）；拿不到就退回 GitHub 发布页
 const VER_MANIFEST = 'https://raw.githubusercontent.com/A-9420/zh-github/main/version.json';
@@ -3495,6 +3531,9 @@ async function renderMe() {
       <a class="row" href="javascript:void(0)" id="meZh"><span class="ico">🈶</span>
         <span class="tx"><span class="t1">自动中文化</span><span class="t2">${zhOn() ? '已开启 · 英文简介本地秒翻，带「译」角标' : '已关闭，显示英文原文'}</span></span>
         <span class="chev">›</span></a>
+      <a class="row" href="javascript:void(0)" id="mePurge"><span class="ico">♻️</span>
+        <span class="tx"><span class="t1">每次刷新先清缓存</span><span class="t2">${purgeOnRefreshOn() ? '已开启 · 下拉/⌘R/命令面板刷新都先删浏览缓存再重拉' : '已关闭 · 刷新保留缓存，翻页更快'}</span></span>
+        <span class="chev">›</span></a>
       <a class="row" href="javascript:void(0)" id="meCache"><span class="ico">🧹</span>
         <span class="tx"><span class="t1">清理浏览缓存</span><span class="t2">${cs.n} 条 · 约 ${fmtSize(cs.size)}</span></span>
         <span class="chev">›</span></a>
@@ -3532,6 +3571,13 @@ async function renderMe() {
       </div>`,
       onOk: () => { ghDialog(); return true; }
     });
+  };
+  const mePurgeEl = $('#mePurge');
+  if (mePurgeEl) mePurgeEl.onclick = () => {
+    const on = !purgeOnRefreshOn();
+    purgeOnRefreshSet(on);
+    toast(on ? '已开启：每次刷新都先清缓存' : '已关闭：刷新保留缓存', 2200);
+    renderMe();
   };
   $('#meEp').onclick = endpointDialog;
   $('#meCmd').onclick = () => { if (window.cmdkOpen) cmdkOpen(); };
@@ -3883,6 +3929,7 @@ function trAutoAll() {
   const MEM_TTL = 90000;
   const CM_PG = new Map();      // 评论分页：记住每个 Issue/PR 已翻到第几页
   function memClear() { MEM.clear(); }
+  window.__memClear = memClear;
   async function api(path, opt) {
     const __t0 = Date.now();
     const isGet = !opt || !opt.method || opt.method === 'GET';
@@ -11556,7 +11603,7 @@ function trAutoAll() {
     { i: '🔠', t: '字号设置', s: '#/me', k: 'font 字号 大小', on: () => (location.hash = '#/me', setTimeout(() => uiPrefDialog('fs'), 320)) },
     { i: '📐', t: '显示密度', s: '#/me', k: 'density 密度 紧凑', on: () => (location.hash = '#/me', setTimeout(() => uiPrefDialog('density'), 320)) },
     { i: '🎨', t: '代码高亮开关', s: '#/me', k: 'highlight 高亮 代码', on: () => (location.hash = '#/me', setTimeout(() => uiPrefDialog('hl'), 320)) },
-    { i: '🔄', t: '刷新当前页', s: '', k: 'refresh reload 刷新 重载 f5', on: () => { render(); toast('已刷新'); } },
+    { i: '🔄', t: '刷新当前页', s: '', k: 'refresh reload 刷新 重载 f5 清缓存', on: () => { refreshNow(); } },
     { i: '🧬', t: '查重复工程', s: '#/ghx/dupes', k: 'dupe 重复 查重 冗余' },
     { i: '🗄', t: '已归档的仓库', s: '#/ghx/arch', k: 'archive 归档 存档' },
     { i: '➕', t: '新建云端仓库', s: '#/ghx/new', k: 'new create 新建 建仓' },
@@ -11660,7 +11707,7 @@ function trAutoAll() {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
     const k = String(e.key || '').toLowerCase();
     if (k === 'f') { e.preventDefault(); cmdkOpen(); }
-    else if (k === 'r') { e.preventDefault(); render(); toast('已刷新'); }
+    else if (k === 'r') { e.preventDefault(); refreshNow(); }
   });
   // 全局快捷键：/ 开搜索，Esc 返回上一页（输入框里不抢）
   document.addEventListener('keydown', e => {
@@ -11831,11 +11878,10 @@ function trAutoAll() {
       const el = document.getElementById('gxPull');
       if (pulling && dy > 110) {
         if (el) { el.style.height = '34px'; el.textContent = '正在刷新…'; }
-        try { MEM.clear(); } catch (e) {}
         setTimeout(() => {
-          try { render(); } catch (e) {}
+          try { refreshNow({ toast: false }); } catch (e) { try { MEM.clear(); } catch (er) {} try { render(); } catch (er) {} }
           if (el) el.style.height = '0px';
-          toast('已刷新', 1200);
+          toast(purgeOnRefreshOn() ? '已清缓存并刷新' : '已刷新', 1400);
         }, 260);
       } else reset();
       y0 = null; dy = 0; pulling = false;

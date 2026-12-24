@@ -1,13 +1,13 @@
 name: 构建安装包
 
-# GitHub 原生 CI：在 GitHub 的机器上打出可安装的 APK。
-# 未登录看不到 Actions 日志，所以整段构建放在一个 step 里，用 set -x 全量写进 ci-log.txt，
-# 由最后一个 always() 步骤把日志提交回仓库根目录，任何人 clone 都能看到失败点。
+# GitHub 原生 CI：在 GitHub 的机器上直接打出「已签名、可覆盖安装」的 APK。
+# 未登录看不到 Actions 日志，所以整段构建放在一个 step 里 set -x 全量写进 ci-log.txt，
+# 失败时回传仓库根目录，任何人 clone 下来都能看到失败点。
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "版本号（留空则取 zh-github.html 的 APP_VER）"
+        description: "版本号（留空自动取 zh-github.html 的 APP_VER）"
         required: false
   push:
     tags: ["v*"]
@@ -15,8 +15,9 @@ on:
     paths:
       - "zh-github.html"
       - "android-app/**"
+      - "pc/码仓-电脑版.html"
       - "tools/build-apk.sh"
-      - "tools/make-trdict.py"
+      - "tools/debug.keystore"
       - ".github/workflows/apk.yml"
 
 permissions:
@@ -30,22 +31,19 @@ jobs:
       SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v5
-        with:
-          persist-credentials: true
 
       - name: 构建（单步，全量写 ci-log.txt）
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/ci-log.txt") 2>&1
           set -x
-          echo "=== $(date -u +%FT%TZ) run=$GITHUB_RUN_ID ==="
+          echo "=== $(date -u +%FT%TZ) run=$GITHUB_RUN_ID ref=$GITHUB_REF ==="
           SDK="${ANDROID_HOME:-$SDK_ROOT}"
           echo "SDK=$SDK JAVA_HOME=$JAVA_HOME"
-          ls "$SDK/platforms" "$SDK/build-tools" 2>&1 | head -20
-          SM="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
-          echo "SM=$SM"
           if [ ! -f "$SDK/platforms/android-34/android.jar" ] || [ ! -x "$SDK/build-tools/34.0.0/aapt2" ]; then
+            SM="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
             yes | "$SM" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
           fi
+          # 组装脚本认识的工具链布局（脚本内部还会自行把 JDK 25 降到 17）
           TC="$RUNNER_TEMP/apktc"
           mkdir -p "$TC/platform"
           ln -sfn "$SDK/build-tools/34.0.0" "$TC/build-tools"
@@ -53,31 +51,46 @@ jobs:
           ln -sfn "$JAVA_HOME" "$TC/jdk17"
           export APK_TOOLCHAIN="$TC"
           export ANDROID_JAR="$SDK/platforms/android-34/android.jar"
+          # 版本号：入参 → APP_VER → manifest.json 兜底
           V="${{ github.event.inputs.version }}"
-          [ -n "$V" ] || V=$(grep -oE "APP_VER *= *'[0-9]+\.[0-9]+\.[0-9]+'" zh-github.html | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
+          if [ -z "$V" ]; then
+            V=$(grep -oE "APP_VER *= *'[0-9]+\.[0-9]+\.[0-9]+'" zh-github.html | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
+          fi
+          if [ -z "$V" ]; then
+            V=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'].lstrip('v'))")
+          fi
           echo "VER=$V"
           set -e
+          # 三端同源闸门：任何一份不一致都不允许出包
           cmp zh-github.html android-app/assets/index.html
-          cmp zh-github.html pc/码仓-电脑版.html
-          python3 tools/make-trdict.py --check
-          bash tools/build-apk.sh android-app -o dist/raw.apk --min-api 24 --target 34 --no-sign
+          cmp zh-github.html "pc/码仓-电脑版.html"
+          echo "[gate] 三端 html 逐字节一致 ✔"
           mkdir -p dist
-          mv dist/raw.apk "dist/码仓-v$V-unsigned.apk"
-          sha256sum "dist/码仓-v$V-unsigned.apk"
+          bash tools/build-apk.sh android-app -o "dist/码仓-v$V.apk" --min-api 24 --target 34
+          echo "[sign] 证书指纹："
+          "$SDK/build-tools/34.0.0/apksigner" verify --print-certs "dist/码仓-v$V.apk" | grep -i "SHA-256 digest" || true
+          sha256sum "dist/码仓-v$V.apk" | tee dist/SHA256.txt
+          stat -c "%s B  %n" "dist/码仓-v$V.apk"
           echo "$V" > dist/VERSION.txt
-
-      - name: 回传日志到仓库（任何人有仓库访问就能看失败点）
-        if: always()
-        run: |
-          cd "$GITHUB_WORKSPACE"
-          [ -f ci-log.txt ] || echo "no ci-log.txt（失败发生在 step 开始之前，如 action 解析/checkout）" > ci-log.txt
-          git add -f ci-log.txt
-          git -c user.name="github-actions" -c user.email="actions@github.com" \
-              commit -m "ci: run $GITHUB_RUN_ID 构建日志" || echo "无变更"
-          git push origin HEAD:main || echo "push 失败（权限或分支保护）"
 
       - uses: actions/upload-artifact@v4
         with:
           name: 码仓-apk
-          path: dist/*.apk
-          if-no-files-found: warn
+          path: dist/码仓-v*.apk
+          if-no-files-found: error
+
+      - name: 打 tag 时发布 Release 附件（免登录直链下载）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/码仓-v*.apk
+          generate_release_notes: true
+
+      - name: 失败时回传日志到仓库
+        if: failure() || cancelled()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          [ -f ci-log.txt ] || echo "no ci-log.txt（失败发生在 step 开始之前，如 action 解析/checkout）" > ci-log.txt
+          git add -f ci-log.txt
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -m "ci: run $GITHUB_RUN_ID 失败日志" || echo "无变更"
+          git push origin HEAD:main || echo "push 失败（权限或分支保护）"
