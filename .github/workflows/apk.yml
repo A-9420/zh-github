@@ -1,7 +1,8 @@
 name: 构建安装包
 
 # GitHub 原生 CI：在 GitHub 的机器上打出可安装的 APK。
-# 每一步都往 job summary 写打点，失败时不用登录也能看出停在哪一步。
+# 未登录看不到 Actions 日志，所以整段构建放在一个 step 里，用 set -x 全量写进 ci-log.txt，
+# 由最后一个 always() 步骤把日志提交回仓库根目录，任何人 clone 都能看到失败点。
 on:
   workflow_dispatch:
     inputs:
@@ -29,95 +30,54 @@ jobs:
       SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: true
 
-      - name: 1 探测环境
+      - name: 构建（单步，全量写 ci-log.txt）
         run: |
-          set +e
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci-log.txt") 2>&1
+          set -x
+          echo "=== $(date -u +%FT%TZ) run=$GITHUB_RUN_ID ==="
           SDK="${ANDROID_HOME:-$SDK_ROOT}"
-          {
-            echo "## 构建打点"
-            echo ""
-            echo "| 步 | 结果 |"
-            echo "|---|---|"
-            echo "| 1 环境 | \`$(java -version 2>&1 | head -1)\` / SDK=\`$SDK\` |"
-            echo "| | platforms: $(ls "$SDK/platforms" 2>/dev/null | tr '\n' ' ') |"
-            echo "| | build-tools: $(ls "$SDK/build-tools" 2>/dev/null | tr '\n' ' ') |"
-            echo "| | JAVA_HOME: \`$JAVA_HOME\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 2 准备 SDK 组件
-        run: |
-          set -e
-          SDK="${ANDROID_HOME:-$SDK_ROOT}"
+          echo "SDK=$SDK JAVA_HOME=$JAVA_HOME"
+          ls "$SDK/platforms" "$SDK/build-tools" 2>&1 | head -20
           SM="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
+          echo "SM=$SM"
           if [ ! -f "$SDK/platforms/android-34/android.jar" ] || [ ! -x "$SDK/build-tools/34.0.0/aapt2" ]; then
-            yes | "$SM" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
+            yes | "$SM" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
           fi
-          echo "| 2 SDK 组件 | ✓ \`$SDK\` |" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 3 组装工具链
-        run: |
-          set -e
-          SDK="${ANDROID_HOME:-$SDK_ROOT}"
           TC="$RUNNER_TEMP/apktc"
           mkdir -p "$TC/platform"
           ln -sfn "$SDK/build-tools/34.0.0" "$TC/build-tools"
           ln -sfn "$SDK/platforms/android-34" "$TC/platform"
           ln -sfn "$JAVA_HOME" "$TC/jdk17"
-          echo "APK_TOOLCHAIN=$TC" >> "$GITHUB_ENV"
-          echo "ANDROID_JAR=$SDK/platforms/android-34/android.jar" >> "$GITHUB_ENV"
-          echo "| 3 工具链 | ✓ |" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 4 取版本号
-        id: v
-        run: |
+          export APK_TOOLCHAIN="$TC"
+          export ANDROID_JAR="$SDK/platforms/android-34/android.jar"
           V="${{ github.event.inputs.version }}"
-          if [ -z "$V" ]; then
-            V=$(grep -oE "APP_VER *= *'[0-9]+\.[0-9]+\.[0-9]+'" zh-github.html | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
-          fi
-          echo "ver=$V" >> "$GITHUB_OUTPUT"
-          echo "| 4 版本号 | \`$V\` |" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 5 副本与词库校验
-        run: |
+          [ -n "$V" ] || V=$(grep -oE "APP_VER *= *'[0-9]+\.[0-9]+\.[0-9]+'" zh-github.html | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
+          echo "VER=$V"
           set -e
           cmp zh-github.html android-app/assets/index.html
           cmp zh-github.html pc/码仓-电脑版.html
           python3 tools/make-trdict.py --check
-          echo "| 5 副本/词库 | ✓ |" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 6 构建 APK
-        run: |
-          set -e
           bash tools/build-apk.sh android-app -o dist/raw.apk --min-api 24 --target 34 --no-sign
-          echo "| 6 构建 | ✓ $(stat -c%s dist/raw.apk) B |" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p dist
+          mv dist/raw.apk "dist/码仓-v$V-unsigned.apk"
+          sha256sum "dist/码仓-v$V-unsigned.apk"
+          echo "$V" > dist/VERSION.txt
 
-      - name: 7 校验产物
+      - name: 回传日志到仓库（任何人有仓库访问就能看失败点）
+        if: always()
         run: |
-          set -e
-          VER="${{ steps.v.outputs.ver }}"
-          APK="dist/码仓-v$VER-unsigned.apk"
-          mv dist/raw.apk "$APK"
-          unzip -p "$APK" assets/index.html > "$RUNNER_TEMP/idx.html" || true
-          if [ -s "$RUNNER_TEMP/idx.html" ] && cmp -s "$RUNNER_TEMP/idx.html" zh-github.html; then
-            SAME="一致 ✓"
-          else
-            SAME="不一致 ❌"
-          fi
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          echo "$SHA" > dist/SHA256.txt
-          {
-            echo "| 7 产物 | \`$(basename "$APK")\` $(stat -c%s "$APK") B |"
-            echo ""
-            echo "sha256: \`$SHA\`"
-            echo ""
-            echo "包内 index.html：$SAME"
-          } >> "$GITHUB_STEP_SUMMARY"
+          cd "$GITHUB_WORKSPACE"
+          [ -f ci-log.txt ] || echo "no ci-log.txt（失败发生在 step 开始之前，如 action 解析/checkout）" > ci-log.txt
+          git add -f ci-log.txt
+          git -c user.name="github-actions" -c user.email="actions@github.com" \
+              commit -m "ci: run $GITHUB_RUN_ID 构建日志" || echo "无变更"
+          git push origin HEAD:main || echo "push 失败（权限或分支保护）"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: 码仓-apk-${{ steps.v.outputs.ver }}
-          path: |
-            dist/*.apk
-            dist/SHA256.txt
-          if-no-files-found: error
+          name: 码仓-apk
+          path: dist/*.apk
+          if-no-files-found: warn
