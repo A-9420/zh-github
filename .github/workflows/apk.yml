@@ -28,7 +28,7 @@ jobs:
     env:
       SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: 1 探测环境
         run: |
