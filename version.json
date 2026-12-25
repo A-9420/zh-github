@@ -6,10 +6,10 @@
  "force": false,
  "note": "新增「每次刷新先清缓存」：下拉刷新/命令面板刷新/⌘R 三个入口统一先删浏览缓存再重拉，不再出现刷新了还是旧内容；只清浏览缓存，令牌草稿偏好不动；「我的」可一键开关，默认开启。修复命令面板与 ⌘R 以前只重画不失效缓存（假刷新）。构建改为 GitHub Actions 自动签名出包。",
  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
- "apk": "https://aka.doubaocdn.com/s/USm7lP7G90",
- "apk_name": "码仓-v5.38.0.apk",
+ "apk": "https://aka.doubaocdn.com/s/KbV72VP3Ko",
+ "apk_name": "macang-v5.38.0.apk",
  "size": 357501,
- "sha256": "30d4b9f7aa49b0eb300bf1fcfe1649b4ae98efdf546424e698c56f1dbff53d20",
+ "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
  "pc": "https://aka.doubaocdn.com/s/NnI6oUJ9dc",
  "pc_name": "码仓-电脑版-v5.37.0.zip",
  "pc_size": 240099,
@@ -22,5 +22,6 @@
   "「我的 → 每次刷新先清缓存」新增开关，默认开启；关闭后刷新保留缓存、翻页更快",
   "修复：命令面板刷新与 ⌘R 以前只调 render() 不失效缓存，命中缓存等于假刷新",
   "构建：GitHub Actions 内置标准 debug 证书自动签名，产物与本地构建逐条目 CRC 一致"
- ]
+ ],
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v5.38.0"
 }

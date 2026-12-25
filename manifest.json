@@ -9,13 +9,14 @@
   "repo": "A-9420/zh-github",
   "dir": "项目工程/码仓/版本迭代记录/v5.37.0/",
   "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
-  "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98"
+  "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.38.0"
  },
  "apk": {
-  "name": "码仓-v5.38.0.apk",
+  "name": "macang-v5.38.0.apk",
   "size": 357501,
-  "sha256": "30d4b9f7aa49b0eb300bf1fcfe1649b4ae98efdf546424e698c56f1dbff53d20",
-  "url": "https://aka.doubaocdn.com/s/USm7lP7G90",
+  "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
+  "url": "https://aka.doubaocdn.com/s/KbV72VP3Ko",
   "versionCode": 81,
   "versionName": "5.38.0"
  },

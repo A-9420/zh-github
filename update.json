@@ -6,10 +6,10 @@
  "force": false,
  "note": "新增「每次刷新先清缓存」：下拉刷新/命令面板刷新/⌘R 三个入口统一先删浏览缓存再重拉，不再出现刷新了还是旧内容；只清浏览缓存，令牌草稿偏好不动；「我的」可一键开关，默认开启。修复命令面板与 ⌘R 以前只重画不失效缓存（假刷新）。构建改为 GitHub Actions 自动签名出包。",
  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
- "apk": "https://aka.doubaocdn.com/s/USm7lP7G90",
- "apk_name": "码仓-v5.38.0.apk",
+ "apk": "https://aka.doubaocdn.com/s/KbV72VP3Ko",
+ "apk_name": "macang-v5.38.0.apk",
  "size": 357501,
- "sha256": "30d4b9f7aa49b0eb300bf1fcfe1649b4ae98efdf546424e698c56f1dbff53d20",
+ "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
  "pc": "https://aka.doubaocdn.com/s/NnI6oUJ9dc",
  "pc_name": "码仓-电脑版-v5.37.0.zip",
  "pc_size": 240099,
@@ -28,5 +28,6 @@
   "E 验证：回归 72→76 例，新增 t85 被动与语序 16 项、t86 复合词与术语 14 项、t87 数字时间与白名单 13 项、t88 覆盖率与混排 9 项；全量 76 例通过",
   "修复：单 token 驼峰标识符（getUserById/ownerRepo）不再被逐词拆译；本地译不出（零汉字）时返回空以回落联网通道，联网翻译不再被「原样返回」堵死",
   "已知边界：词对词直译仍有生硬（你有使用 80% 的你的存储）；非等宽区域内的英文命令行可能被轻译；纯日期 Jan 20, 2027 保持原文"
- ]
+ ],
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v5.38.0"
 }
