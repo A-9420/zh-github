@@ -10,13 +10,13 @@
   "dir": "项目工程/码仓/版本迭代记录/v5.37.0/",
   "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
   "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.38.0"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.39.0"
  },
  "apk": {
   "name": "macang-v5.39.0.apk",
-  "size": 0,
-  "sha256": "",
-  "url": "",
+  "size": 361593,
+  "sha256": "d4f4c8ccf44a167858f68f277e2ff7dccf9b553617ff08f809e3a1c353e0368f",
+  "url": "https://aka.doubaocdn.com/s/xZzqqm58ZZ",
   "versionCode": 82,
   "versionName": "5.39.0"
  },
@@ -67,5 +67,12 @@
   "note": "G1 门禁整改后的工程快照：含 AGENTS.md / CHANGELOG.md / docs / tests / tools/static-server.py / package.json；不含 archive、backups、dist、构建产物",
   "gate": "通过 13 · 告警 4 · 阻塞 0",
   "regression": "76 例全通过 / 0 失败（串行，19:28–20:08）"
+ },
+ "signing": {
+  "cert": "CN=MaCang, OU=Release, O=MaCang, L=Chongqing, ST=Chongqing, C=CN",
+  "sha256": "BC:5D:BB:76:C6:1D:50:7E:3B:1B:32:5D:81:44:60:E7:73:12:18:C7:BE:40:50:FF:3B:FE:C7:4F:38:FF:E7:F7",
+  "algo": "SHA384withRSA",
+  "keySize": 4096,
+  "keyLocation": "GitHub Actions Secrets (not in repo)"
  }
 }

@@ -6,10 +6,10 @@
  "force": false,
  "note": "改用专属发布证书签名（CN=MaCang，RSA 4096 / 25 年），私钥只存仓库 Secrets，仓库内不再保留任何私钥文件；构建内置证书校验，一旦仍用调试证书直接失败。这一版起签名变更，装之前必须先卸载旧版。",
  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
- "apk": "https://aka.doubaocdn.com/s/KbV72VP3Ko",
- "apk_name": "macang-v5.38.0.apk",
- "size": 357501,
- "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
+ "apk": "https://aka.doubaocdn.com/s/xZzqqm58ZZ",
+ "apk_name": "macang-v5.39.0.apk",
+ "size": 361593,
+ "sha256": "d4f4c8ccf44a167858f68f277e2ff7dccf9b553617ff08f809e3a1c353e0368f",
  "pc": "https://aka.doubaocdn.com/s/NnI6oUJ9dc",
  "pc_name": "码仓-电脑版-v5.37.0.zip",
  "pc_size": 240099,
@@ -22,5 +22,5 @@
   "CI 增加签名熔断：产物指纹若仍是调试证书 961ac9d9… 直接判失败",
   "注意：签名已变，本版安装前必须先卸载旧版；此后 v5.39.0 起可正常覆盖升级"
  ],
- "release": "https://github.com/A-9420/zh-github/releases/tag/v5.38.0"
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v5.39.0"
 }
