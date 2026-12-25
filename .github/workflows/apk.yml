@@ -66,25 +66,31 @@ jobs:
           cmp zh-github.html "pc/码仓-电脑版.html"
           echo "[gate] 三端 html 逐字节一致 ✔"
           mkdir -p dist
-          bash tools/build-apk.sh android-app -o "dist/码仓-v$V.apk" --min-api 24 --target 34
+          # 产物用 ASCII 名：GitHub 会剥离 Release 附件里的非 ASCII 字符（实测「码仓-v5.38.0.apk」变「-v5.38.0.apk」）
+          bash tools/build-apk.sh android-app -o "dist/macang-v$V.apk" --min-api 24 --target 34
           echo "[sign] 证书指纹："
-          "$SDK/build-tools/34.0.0/apksigner" verify --print-certs "dist/码仓-v$V.apk" | grep -i "SHA-256 digest" || true
-          sha256sum "dist/码仓-v$V.apk" | tee dist/SHA256.txt
-          stat -c "%s B  %n" "dist/码仓-v$V.apk"
+          "$SDK/build-tools/34.0.0/apksigner" verify --print-certs "dist/macang-v$V.apk" | grep -i "SHA-256 digest" || true
+          sha256sum "dist/macang-v$V.apk" | tee dist/SHA256.txt
+          stat -c "%s B  %n" "dist/macang-v$V.apk"
           echo "$V" > dist/VERSION.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: 码仓-apk
-          path: dist/码仓-v*.apk
+          name: macang-apk
+          path: dist/macang-v*.apk
           if-no-files-found: error
 
-      - name: 打 tag 时发布 Release 附件（免登录直链下载）
+      - name: 打 tag 时创建 Release 并挂 APK（免登录直链下载）
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/码仓-v*.apk
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="$GITHUB_REF_NAME"
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --title "码仓 $TAG" --generate-notes
+          gh release upload "$TAG" dist/macang-v*.apk --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size) B"' 
 
       - name: 失败时回传日志到仓库
         if: failure() || cancelled()
