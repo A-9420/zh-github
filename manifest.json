@@ -1,8 +1,8 @@
 {
  "project": "码仓",
- "version": "v5.38.0",
- "versionCode": 81,
- "path": "根目录/码仓/v5.38.0/",
+ "version": "v5.39.0",
+ "versionCode": 82,
+ "path": "根目录/码仓/v5.39.0/",
  "lanzouFolderId": "14432868",
  "uploadedAt": "2026-12-23T11:40:00+08:00",
  "github": {
@@ -13,12 +13,12 @@
   "release": "https://github.com/A-9420/zh-github/releases/tag/v5.38.0"
  },
  "apk": {
-  "name": "macang-v5.38.0.apk",
-  "size": 357501,
-  "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
-  "url": "https://aka.doubaocdn.com/s/KbV72VP3Ko",
-  "versionCode": 81,
-  "versionName": "5.38.0"
+  "name": "macang-v5.39.0.apk",
+  "size": 0,
+  "sha256": "",
+  "url": "",
+  "versionCode": 82,
+  "versionName": "5.39.0"
  },
  "pc": {
   "name": "码仓-电脑版-v5.37.0.zip",

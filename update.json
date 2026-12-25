@@ -1,10 +1,10 @@
 {
- "version": "5.38.0",
- "code": 81,
+ "version": "5.39.0",
+ "code": 82,
  "date": "2026-12-25",
  "minVersion": "5.0.0",
  "force": false,
- "note": "新增「每次刷新先清缓存」：下拉刷新/命令面板刷新/⌘R 三个入口统一先删浏览缓存再重拉，不再出现刷新了还是旧内容；只清浏览缓存，令牌草稿偏好不动；「我的」可一键开关，默认开启。修复命令面板与 ⌘R 以前只重画不失效缓存（假刷新）。构建改为 GitHub Actions 自动签名出包。",
+ "note": "改用专属发布证书签名（CN=MaCang，RSA 4096 / 25 年），私钥只存仓库 Secrets，仓库内不再保留任何私钥文件；构建内置证书校验，一旦仍用调试证书直接失败。这一版起签名变更，装之前必须先卸载旧版。",
  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
  "apk": "https://aka.doubaocdn.com/s/KbV72VP3Ko",
  "apk_name": "macang-v5.38.0.apk",

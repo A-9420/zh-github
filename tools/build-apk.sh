@@ -45,8 +45,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# 密钥库：未显式 --ks 时依次找 工具链/脚本同级/项目目录 的 debug.keystore
-# （debug.keystore 是 Android SDK 标准的公开调试证书，密码 android，不含任何个人密钥）
+# 密钥库：必须显式 --ks 指定发布证书（CI 从 Secrets 解码后传入）。
+# 不传时回落到本机调试证书，仅用于本地自测——发布包绝不能用调试证书签。
+# 发布证书：CN=MaCang，私钥在仓库 Secrets，公开仓库里不留任何 keystore 文件。
 if [ -z "$KS" ]; then
   _self=$(cd "$(dirname "$0")" && pwd)
   for _k in "$TC/debug.keystore" "$_self/debug.keystore" "$PROJ/debug.keystore"; do

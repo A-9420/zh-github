@@ -33,6 +33,11 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: 构建（单步，全量写 ci-log.txt）
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/ci-log.txt") 2>&1
           set -x
@@ -66,10 +71,26 @@ jobs:
           cmp zh-github.html "pc/码仓-电脑版.html"
           echo "[gate] 三端 html 逐字节一致 ✔"
           mkdir -p dist
+          # 发布证书只存在仓库 Secrets（写入后不可读回明文），仓库里不留任何私钥
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "✗ 缺少 KEYSTORE_B64（Secrets 未配置，拒绝用调试证书出包）" >&2
+            exit 1
+          fi
+          RELKS="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RELKS"
+          [ -s "$RELKS" ] || { echo "✗ 证书解码为空" >&2; exit 1; }
+          echo "[sign] 证书来源：Secrets（$KEY_ALIAS / ${#KEYSTORE_B64} bytes b64）"
+          export KS_PASS="$KEYSTORE_PASSWORD"
           # 产物用 ASCII 名：GitHub 会剥离 Release 附件里的非 ASCII 字符（实测「码仓-v5.38.0.apk」变「-v5.38.0.apk」）
-          bash tools/build-apk.sh android-app -o "dist/macang-v$V.apk" --min-api 24 --target 34
+          bash tools/build-apk.sh android-app -o "dist/macang-v$V.apk" --min-api 24 --target 34 --ks "$RELKS"
           echo "[sign] 证书指纹："
-          "$SDK/build-tools/34.0.0/apksigner" verify --print-certs "dist/macang-v$V.apk" | grep -i "SHA-256 digest" || true
+          FP=$("$SDK/build-tools/34.0.0/apksigner" verify --print-certs "dist/macang-v$V.apk" | sed -n 's/.*SHA-256 digest: //p' | head -1)
+          echo "$FP" | tee dist/FINGERPRINT.txt
+          if [ "$FP" = "961ac9d934239f9f37e7d1e995287f35897bb2eec80c69db42d0ba382441262c" ]; then
+            echo "✗ 仍在用调试证书签名，拒绝产物" >&2
+            exit 1
+          fi
+          echo "✓ 已用专属发布证书签名"
           sha256sum "dist/macang-v$V.apk" | tee dist/SHA256.txt
           stat -c "%s B  %n" "dist/macang-v$V.apk"
           echo "$V" > dist/VERSION.txt
