@@ -6,7 +6,7 @@
  "force": false,
  "note": "改用专属发布证书签名（CN=MaCang，RSA 4096 / 25 年），私钥只存仓库 Secrets，仓库内不再保留任何私钥文件；构建内置证书校验，一旦仍用调试证书直接失败。这一版起签名变更，装之前必须先卸载旧版。",
  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
- "apk": "https://aka.doubaocdn.com/s/xZzqqm58ZZ",
+ "apk": "https://aka.doubaocdn.com/s/NEGYh5h5Zu",
  "apk_name": "macang-v5.39.0.apk",
  "size": 361593,
  "sha256": "d4f4c8ccf44a167858f68f277e2ff7dccf9b553617ff08f809e3a1c353e0368f",
