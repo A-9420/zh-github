@@ -26,5 +26,5 @@
     "真机实测：深链冷启正确进入 zh-github 仓库页（hash/路由/首屏标题一致，__JSE 为空）；分组「展开/收起」点击生效；操作组归档入口 onclick 正常、排序条已无危险按钮",
     "回归：t89 32 / t90 23 / t91 25 / t92 15 / t93 23 全绿；三端 html 逐字节一致"
   ],
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.8"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.10"
 }
