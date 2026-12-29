@@ -46,7 +46,7 @@ ck('三端 html 逐字节一致（CI 闸门）', A.equals(B) && A.equals(C));
 
 /* 7. 版本号 */
 const ver = (A.toString().match(/APP_VER\s*=\s*'([\d.]+)'/) || [])[1];
-ck('APP_VER = 5.40.10', ver === '5.40.10');
+ck('APP_VER = 5.40.11', ver === '5.40.11');
 
 
 /* 8. v5.40.10：首页渲染守卫（深链时首页不许抢渲染） */
