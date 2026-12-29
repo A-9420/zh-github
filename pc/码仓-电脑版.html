@@ -67,7 +67,7 @@ html[data-theme="dark"] .badge-src {color:#c9b3f5;border-color:#4b3a72;backgroun
 .stat {flex:1;min-width:130px;border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--canvas)}
 .stat b {display:block;font-size:20px;line-height:1.2}
 .stat span {font-size:12px;color:var(--fg-muted)}
-.sec-head {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px}
+.sec-head {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px;min-height:44px;-webkit-tap-highlight-color:transparent}
 .sec-head h2 {margin:0;font-size:16px}
 .repo-list {display:flex;flex-direction:column;gap:12px;padding-bottom:40px}
 .repo-card {border:1px solid var(--border);border-radius:8px;padding:14px 16px;background:var(--bg);transition:.15s}
@@ -321,9 +321,10 @@ html[data-theme="dark"] pre.code .hl-c {color:#8b949e}
 .row .t2 {display:block;font-size:12px;color:var(--fg-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .chev {color:var(--fg-muted);font-size:17px;opacity:.55;flex:none}
 .row .rt {font-size:12px;color:var(--fg-muted);flex:none}
-/* v5.40.4：附件行按钮多了会把长文件名挤断，按钮区收紧 */
-.row.asset .rt {gap:5px !important}
-.row.asset .rt .btn {padding:0 7px;font-size:12px;height:30px;min-width:34px;line-height:30px}
+/* v5.40.7：手机点按热区 —— 附件行按钮 40px 高、整行可点，不用再瞄准小按钮 */
+.row.asset {cursor:pointer;-webkit-tap-highlight-color:transparent}
+.row.asset .rt {gap:6px !important}
+.row.asset .rt .btn {padding:0 10px;font-size:12.5px;height:40px;min-width:52px;line-height:38px}
 /* 分组卡片（原生设置页感） */
 .group {margin:14px 0;border-top:1px solid var(--border-soft);border-bottom:1px solid var(--border-soft);background:var(--bg)}
 .group-title {font-size:12px;color:var(--fg-muted);padding:14px 14px 6px;margin-top:8px}
@@ -345,6 +346,8 @@ html[data-theme="dark"] pre.code .hl-c {color:#8b949e}
   .stat b{font-size:18px}
   .sec-head{margin:16px 0 8px}
   .sec-head h2{font-size:15px}
+  /* v5.40.9：分组头右侧「展开/收起」独立成 44px 热区并和标题分开，避免和相邻按钮/标题挤在一起误触 */
+  .sec-head .hint{flex:none;min-width:52px;min-height:44px;display:flex;align-items:center;justify-content:flex-end;padding-left:16px}
   .repo-list{gap:0;padding-bottom:12px}
   .repo-card{
     border:none;border-bottom:1px solid var(--border-soft);border-radius:0;
@@ -357,8 +360,10 @@ html[data-theme="dark"] pre.code .hl-c {color:#8b949e}
   .back-row{padding-top:10px;gap:8px}
   .back-tip{display:none}
   .tabs{position:sticky;top:var(--appbar-h);background:var(--bg);z-index:20;margin:12px 0 10px;gap:0}
-  .tab{padding:10px 12px;font-size:13.5px}
+  .tab{padding:12px 12px;font-size:13.5px;min-height:44px;display:inline-flex;align-items:center}
   .panel{border-radius:12px;margin-bottom:14px}
+/* v5.40.7：卡片内的分享/说明/删除等小按钮统一 40px 点按高度 */
+.panel .btn-sm {height:40px;padding:0 13px;font-size:12.5px}
   .panel-top{padding:10px 12px}
   .commit-bar{padding:9px 12px}
   .toolbar-right{margin-left:0;width:100%;justify-content:flex-start;flex-wrap:wrap}
@@ -788,6 +793,30 @@ pre.code .ln.hit-on {background:rgba(240,150,30,.42);box-shadow:inset 3px 0 0 va
 </style>
 </head>
 <body>
+<script>
+/* v5.40.8：JS 报错可取证。
+   以前 WebView 里的 JS 异常既进不了 logcat、也没有 chrome console，用户只能看到
+   「刷新失败：XXX」一句，无法定位是哪一行崩的。这里把最近 30 条错误留在内存，
+   「我的 › 诊断」页可看可复制。 */
+window.__JSE = window.__JSE || [];
+(function () {
+  function push(m, x) {
+    try {
+      window.__JSE.push({ t: Date.now(), m: String(m == null ? '' : m), x: String(x || '') });
+      if (window.__JSE.length > 30) window.__JSE.shift();
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (e) {
+    var f = String((e && e.filename) || '');
+    f = f.split('/').pop().split('?')[0];
+    push((e && e.message) || 'script error', f + ':' + ((e && e.lineno) || 0) + ':' + ((e && e.colno) || 0));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = (e && e.reason) || {};
+    push('Promise ' + ((r && (r.message || r)) || 'rejected'), '');
+  });
+})();
+</script>
 
 <header class="top">
   <div class="wrap top-in" id="appbar">
@@ -1691,7 +1720,16 @@ document.addEventListener('DOMContentLoaded', offlinePaint);
 setTimeout(offlinePaint, 1200);
 
 /* 有缓存兜底时，刷新失败在页面顶部留一条可点的提示，别只闪一下 toast */
+/* v5.40.8：把最近一条 JS 报错的位置附在失败条末尾，界面上就能看到是哪一行崩的 */
+function lastJseTail() {
+  try {
+    const a = window.__JSE || [];
+    const x = a[a.length - 1];
+    return x && x.x ? ' · ' + x.x : '';
+  } catch (e) { return ''; }
+}
 function failBar(msg, retry) {
+  try { msg = String(msg || ''); if (msg && lastJseTail() && msg.indexOf(' · ') < 0) msg += lastJseTail(); } catch (e) {}
   try {
     const host = document.getElementById('app');
     if (!host) return;
@@ -2022,10 +2060,10 @@ function homeChipsHtml(list) {
     <button class="${sk === 'name' ? 'on' : ''}" data-hs="name">名称</button>
     <button class="${sk === 'stars' ? 'on' : ''}" data-hs="stars">星标</button>
     <button class="${sk === 'recent' ? 'on' : ''}" data-hs="recent">最近打开</button>
-    ${cnt('arch') ? `<button class="hf-arch-link ${f === 'arch' ? 'on' : ''}" data-hf="arch" id="hfArchLink">🗄 已归档（${cnt('arch')}）</button>` : ''}
-    ${cnt('fork') ? `<button class="hf-fork-arc" id="hfForkArc" data-n="${cnt('fork')}">归档全部复刻（${cnt('fork')}）</button>` : ''}
   </div>`;
   return sortBar;   // 首页只留排序条：筛选靠分组标题自身的折叠，不再加一排胶囊（t49/t50/t57 守着这个决定）
+  // v5.40.9：已归档 / 归档全部复刻 不再挂在排序条右侧（离分组头「展开」只有一指宽，真机已误触到批量归档），
+  // 统一搬到下方「操作」组做成整行 44px 热区。
 }
 
 function ghGroupsHtml(list) {
@@ -2097,7 +2135,17 @@ function ghGroupsHtml(list) {
 
 let HOME_LIST = [];
 
+/* v5.40.9：首页渲染守卫。
+   深链冷启时首页渲染常常还在 await 网络，等它回来 hash 已经变成 #/ghx/repo/...，
+   paintHome 无条件写 #app 就会把已经画好的仓库页盖掉（表现：标题是仓库名、内容却是仓库列表）。
+   这里统一判断「当前 hash 是否还是首页」，不是就一个字都不要写。 */
+function homeHashOK() {
+  const h = String(location.hash || '').replace(/^#/, '').replace(/^\/+/, '').replace(/\/+$/, '');
+  return h === '' || h === 'home' || h === 'ghx/home';
+}
+
 function paintHome(cached, errMsg) {
+  if (!homeHashOK()) return;
   const g = ghGroupsHtml(HOME_LIST);
   const body = g.body, empty = g.empty;
   const c = ghCacheGet();
@@ -2125,6 +2173,13 @@ function paintHome(cached, errMsg) {
       <a class="row" href="#/ghx/search"><span class="ico">🔍</span>
         <span class="tx"><span class="t1">搜索仓库 / 用户 / 代码</span><span class="t2">全网搜</span></span>
         <span class="chev">›</span></a>
+      ${ghArchList().length ? `<div class="row" data-hf="arch" id="hfArchLink" role="button" style="cursor:pointer"><span class="ico">🗄</span>
+        <span class="tx"><span class="t1">已归档（${ghArchList().length}）</span><span class="t2">只读归档仓库台账，可单个或批量取消归档</span></span>
+        <span class="chev">›</span></div>` : ''}
+      ${HOME_LIST.filter(r => r && r.fork && ghRepoOwner(r) === String(GH.user || '').toLowerCase()).length
+        ? `<div class="row" id="hfForkArc" role="button" style="cursor:pointer"><span class="ico">📦</span>
+        <span class="tx"><span class="t1">归档全部复刻（${HOME_LIST.filter(r => r && r.fork && ghRepoOwner(r) === String(GH.user || '').toLowerCase()).length}）</span><span class="t2" style="color:#9a6700">二次确认后才执行 · 把复刻仓库设为只读</span></span>
+        <span class="chev">›</span></div>` : ''}
     </div>`;
 
   const conn = $('#homeConn'); if (conn) conn.onclick = ghDialog;
@@ -2227,6 +2282,7 @@ function paintHome(cached, errMsg) {
 }
 
 async function renderHome() {
+  if (!homeHashOK()) return;      // 深链/其它页已经把 hash 切走，首页不许再抢渲染
   setChrome('仓库', false, 'home');
   const c = ghCacheGet();
   HOME_LIST = c.repos || [];
@@ -3148,7 +3204,7 @@ $('#btnSearch').onclick = () => {
 };
 
 /* ---------- 我的 ---------- */
-const APP_VER = '5.40.6';
+const APP_VER = '5.40.10';
 const VER_KEY = 'macang-ver-seen';
 // 版本清单（仓库里的 version.json，raw 域名允许跨域）；拿不到就退回 GitHub 发布页
 const VER_MANIFEST = 'https://raw.githubusercontent.com/A-9420/zh-github/main/version.json';
@@ -3717,9 +3773,23 @@ async function renderDiag() {
     o.n++; if (x.ok) o.ok++; o.ms.push(x.ms);
   });
   const ep = epGet();
+  const jse = (window.__JSE || []).slice().reverse();
   $('#app').innerHTML = `
+    ${jse.length ? `<div class="group-title">最近 JS 报错（本机内存里留最近 30 条）</div>
+    <div class="group">
+      ${jse.slice(0, 8).map(x => `<div class="row" style="cursor:default"><span class="ico">🐞</span>
+        <span class="tx"><span class="t1">${esc(x.m)}</span><span class="t2">${esc(new Date(x.t).toLocaleTimeString())}${x.x ? ' · ' + esc(x.x) : ''}</span></span></div>`).join('')}
+      <div class="row" id="dgJseCopy"><span class="ico">📋</span>
+        <span class="tx"><span class="t1">复制全部 JS 报错</span><span class="t2">共 ${jse.length} 条 · 发给开发者可直接定位</span></span>
+        <span class="chev">›</span></div>
+      <div class="row" id="dgJseClear"><span class="ico">🧹</span>
+        <span class="tx"><span class="t1">清空 JS 报错</span><span class="t2">清掉后再复现一次，剩下的就是这次的</span></span>
+        <span class="chev">›</span></div>
+    </div>` : ''}
     <div class="group-title">运行状态</div>
     <div class="group">
+      <div class="row" style="cursor:default"><span class="ico">🔗</span>
+        <span class="tx"><span class="t1">深链</span><span class="t2">${esc(window.__dlHash || '本次启动没有收到深链')}${window.__dlN ? ' · 注入 ' + window.__dlN + ' 次' : ''}${window.__routeLast ? ' · 最近路由 ' + esc(window.__routeLast) : ''}</span></span></div>
       <div class="row" style="cursor:default"><span class="ico">📶</span>
         <span class="tx"><span class="t1">网络</span><span class="t2">${navigator.onLine ? '在线' : '离线'} · 接口 ${esc(ep.api)} · 超时 ${ep.timeout}s</span></span></div>
       <div class="row" style="cursor:default"><span class="ico">🔑</span>
@@ -3756,6 +3826,14 @@ async function renderDiag() {
     <button class="btn" id="dgClear" style="width:calc(100% - 24px);margin:8px 12px 0;height:38px">清空记录</button>
     <div class="hint">出问题时点「导出报告」，把文件发给我，就能精确判断是网络、令牌还是代码问题。</div>`;
 
+  const jc = $('#dgJseCopy');
+  if (jc) jc.onclick = () => {
+    const t = (window.__JSE || []).map(x => new Date(x.t).toLocaleString() + ' ' + x.x + ' ' + x.m).join('\n');
+    if (copyText(t)) toast('已复制 ' + (window.__JSE || []).length + ' 条 JS 报错', 2200);
+    else toast('复制失败', 2200);
+  };
+  const jx = $('#dgJseClear');
+  if (jx) jx.onclick = () => { window.__JSE = []; toast('已清空'); renderDiag(); };
   $('#dgScope').onclick = async () => { toast('正在检测…', 1200); await checkScopes(false); renderDiag(); };
   $('#dgClear').onclick = () => { diagClear(); toast('已清空'); renderDiag(); };
   $('#dgExport').onclick = () => {
@@ -7378,15 +7456,18 @@ function trAutoAll() {
         });
       }, { timeout: 2500 });
     }
-    $('#gxRef').onchange = () => { location.hash = `#/ghx/repo/${full}/code${dir ? '/' + dir.split('/').map(encodeURIComponent).join('/') : ''}?ref=${encodeURIComponent($('#gxRef').value)}`; };
+    /* v5.40.8：这些绑定以前是裸写法，元素缺失就抛 "Cannot set properties of null (setting 'onchange')"，
+       整页渲染就此中断、只剩一条「刷新失败」。一律先取元素再绑。 */
+    const rfEl = $('#gxRef');
+    if (rfEl) rfEl.onchange = () => { location.hash = `#/ghx/repo/${full}/code${dir ? '/' + dir.split('/').map(encodeURIComponent).join('/') : ''}?ref=${encodeURIComponent(rfEl.value)}`; };
     const nf = $('#gxNewFile'), uf = $('#gxUpFile');
     if (nf) nf.onclick = () => editFile(full, ref, dir ? dir + '/新文件.md' : '新文件.md', null, full);
     const tr1 = $('#gxTplReadme'), tr2 = $('#gxTplLicense');
     if (tr1) tr1.onclick = () => templatePick(full, ref, 'readme');
     if (tr2) tr2.onclick = () => templatePick(full, ref, 'license');
-    $('#gxPack').onclick = () => downloadZipUrl(full, ref);
+    if ($('#gxPack')) $('#gxPack').onclick = () => downloadZipUrl(full, ref);
     if (uf) uf.onclick = () => gitUpload(full, ref, dir);
-    $('#gxFind').onclick = () => (location.hash = `#/ghx/repo/${full}/find`);
+    if ($('#gxFind')) $('#gxFind').onclick = () => (location.hash = `#/ghx/repo/${full}/find`);
     const tb = $('#gxTreeBtn');
     if (tb) tb.onclick = () => openTree(full, ref, sorted);
     const sb = $('#gxSplitBtn');
@@ -8425,12 +8506,19 @@ function trAutoAll() {
       const mfVerKey = (mf && mf.version) ? normApk(mf.version) : '';
       const mine = canEdit(GHX.cur || metaGet(full));
       const upBtn = mine ? `<button class="btn btn-primary" id="gxUpApk" style="width:100%;height:44px;margin:12px 0">⬆️ 上传安装包到发布</button>` : '';
+      /* v5.40.7：顶部给一条「版本清单 vs 最新发布」的诚实提示，别让人自己猜哪条是官方包 */
+      const newestTag = String(list[0].tag_name || '');
+      const mfStat = !mf
+        ? `<div class="tip" style="margin:8px 0;color:var(--fg-muted)">版本清单没取到（弱网或离线），下面只按发布记录显示，「装」可能退化成普通下载</div>`
+        : (newestTag && verCmp('v' + mf.version, newestTag) !== 0)
+          ? `<div class="tip" style="margin:8px 0;color:#9a6700">⚠️ 清单是 v${esc(mf.version)}，仓库最新发布是 ${esc(newestTag)}，两边不一致 —— 优先装 ${esc(newestTag)} 那一条</div>`
+          : `<div class="tip" style="margin:8px 0;color:var(--fg-muted)">清单 v${esc(mf.version)} 与最新发布一致 · APK 直链带 sha256 校验</div>`;
       if (!list.length) {
         body.innerHTML = upBtn + `<div class="hint" style="margin:12px">${mine ? '还没有发布过版本，点上面按钮可以把 APK 作为附件传上来' : '这个仓库还没有发布过版本'}</div>`;
         if (mine) $('#gxUpApk').onclick = () => uploadFlow(full);
         return;
       }
-      body.innerHTML = upBtn + list.map(r => `<div class="panel" style="margin:0 0 12px" data-rel="${r.id}">
+      body.innerHTML = upBtn + mfStat + list.map(r => `<div class="panel" style="margin:0 0 12px" data-rel="${r.id}">
         <div style="padding:12px 14px;border-bottom:1px solid var(--border-soft);display:flex;align-items:flex-start;gap:8px">
           <div style="flex:1;min-width:0">
             <div style="font-weight:600;font-size:15px">${esc(r.tag_name)}${mf && verCmp(r.tag_name, 'v' + mf.version) === 0 ? '<span class="badge" style="background:var(--accent);color:#fff;border-color:var(--accent)">最新</span>' : ''}${verCmp(r.tag_name, APP_VER) === 0 ? '<span class="badge">正在用</span>' : ''} ${r.prerelease ? '<span class="badge">预发布</span>' : ''}${r.draft ? '<span class="badge">草稿</span>' : ''}</div>
@@ -8441,7 +8529,7 @@ function trAutoAll() {
           ${mine ? `<button class="btn btn-sm" data-edit="${r.id}">✏️ 说明</button>
           <button class="btn btn-sm btn-danger" data-del="${r.id}">删除</button>` : ''}
         </div>
-        ${(r.assets || []).map(a => `<div class="row asset" style="cursor:default" data-asset="${a.id}">
+        ${(r.assets || []).map(a => `<div class="row asset" data-asset="${a.id}" data-relid="${r.id}" data-aname="${esc(a.name)}" data-aurl="${esc(a.browser_download_url)}" data-am="${mine ? '1' : '0'}">
           <span class="ico">${fileIcon(a.name)}</span><span class="tx"><span class="t1 wrap2">${esc(a.name)}</span>
           <span class="t2">${fmtSize(a.size)} · 下载 ${fmtNum(a.download_count)} 次</span></span>
           <span class="rt" style="display:flex;gap:6px">
@@ -8457,8 +8545,7 @@ function trAutoAll() {
                   if (!iu) return `<button class="btn btn-sm" data-sharea="${esc(a.browser_download_url)}">🔗</button>`;
                   return `<button class="btn btn-sm btn-primary" data-inst="${esc(a.name)}" data-iurl="${esc(iu)}" data-isize="${isz}" data-ish="${esc(ish)}" data-iver="${esc(iver)}">装</button>`;
                 })()
-              : `<button class="btn btn-sm" data-dl="${esc(a.browser_download_url)}">⬇️</button>`}
-            ${mine ? `<button class="btn btn-sm btn-danger" data-rm="${a.id}">🗑</button>` : ''}</span></div>`).join('') || '<div class="hint" style="margin:10px 14px">该版本没有附件</div>'}
+              : `<button class="btn btn-sm" data-dl="${esc(a.browser_download_url)}">⬇️</button>`}</span></div>`).join('') || '<div class="hint" style="margin:10px 14px">该版本没有附件</div>'}
       </div>`).join('');
       if (mine) $('#gxUpApk').onclick = () => uploadFlow(full);
       document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
@@ -8473,6 +8560,11 @@ function trAutoAll() {
       });
       document.querySelectorAll('[data-inst]').forEach(b => b.onclick = async () => {
         /* v5.40.5：地址与校验值在渲染时就写进按钮，这里只做本地动作，点了立刻有反馈。 */
+        /* v5.40.7：点了马上变「…」并锁 6 秒，防手抖连点重复下载；下载真正起来后保持锁定直到页面刷新。 */
+        if (b.dataset.busy === '1') return;
+        const oldTxt = b.textContent;
+        b.dataset.busy = '1'; b.disabled = true; b.textContent = '…';
+        setTimeout(() => { delete b.dataset.busy; b.disabled = false; b.textContent = oldTxt; }, 6000);
         const nm = b.dataset.inst || '码仓.apk';
         const url = b.dataset.iurl || '';
         const sha = b.dataset.ish || '';
@@ -8494,11 +8586,58 @@ function trAutoAll() {
         if (B && B.openUrl) { B.openUrl(url); toast('已交给浏览器下载，去通知栏看进度', 3000); return; }
         toast('这台环境拿不到下载通道，用 🔗 复制链接到浏览器打开', 4200);
       });
+      window.__assetSheet = async (row) => {
+        const nm = row.dataset.aname || '附件';
+        const url = row.dataset.aurl || '';
+        const aid = row.dataset.asset || '';
+        const mineRow = row.dataset.am === '1';
+        const body = `<div class="rows" style="border-top:none">
+          <div class="row" data-ask="copy"><span class="ico">🔗</span><span class="tx"><span class="t1">复制分享链接</span><span class="t2">${esc(nm)}</span></span><span class="chev">›</span></div>
+          <div class="row" data-ask="inst"><span class="ico">📦</span><span class="tx"><span class="t1">下载这个附件</span><span class="t2">${esc(nm)}</span></span><span class="chev">›</span></div>
+          ${mineRow ? `<div class="row" data-ask="del"><span class="ico">🗑</span><span class="tx"><span class="t1">删除这个附件</span><span class="t2">只删附件，版本记录还在</span></span><span class="chev">›</span></div>` : ''}
+        </div>
+        <div class="tip" style="margin-top:10px">长按出的是这个附件的操作；轻点整行就是安装或下载。</div>`;
+        const dlg = modal({ title: '附件操作', body, ok: '关闭', cancel: '返回', onOk: () => true });
+        dlg.mask.querySelectorAll('[data-ask]').forEach(el => el.onclick = async () => {
+          const k = el.dataset.ask;
+          try { dlg.close(); } catch (e) {}
+          if (k === 'copy') { shareLink(url + '\n（来自码仓 App）'); return; }
+          if (k === 'inst') {
+            const b = row.querySelector('[data-inst],[data-dl]');
+            if (b) b.click(); else toast('这条附件没有可下载地址', 3000);
+            return;
+          }
+          if (k === 'del') {
+            if (!await askConfirm('删除附件', '删除附件 ' + nm + '？', '删除')) return;
+            try {
+              await api(`/repos/${full}/releases/assets/${aid}`, { method: 'DELETE', raw: true });
+              toast('已删除附件'); render();
+            } catch (e) { toast(e.message, 3000); }
+          }
+        });
+      };
       document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
         const name = b.closest('.row').querySelector('.t1').textContent;
         if (!await askConfirm('删除附件', '删除附件 ' + name + '？', '删除')) return;
         try { await api(`/repos/${full}/releases/assets/${b.dataset.rm}`, { method: 'DELETE', raw: true }); toast('已删除附件'); render(); }
         catch (e) { toast(e.message, 3000); }
+      });
+      /* v5.40.7：附件行整行可点 —— 轻点行身等于点主按钮（APK 行=装，其他行=下载），
+         长按 0.55 秒出这个附件的操作（复制链接 / 删除），不再要求精准命中 30px 小图标。 */
+      document.querySelectorAll('.row.asset').forEach(row => {
+        const primary = row.querySelector('[data-inst],[data-dl]');
+        let tmr = null;
+        const stop = () => { if (tmr) { clearTimeout(tmr); tmr = null; } };
+        row.onclick = (ev) => {
+          if (row.dataset.long === '1') { delete row.dataset.long; return; }
+          if (ev.target.closest('button')) return;
+          if (primary) primary.click();
+        };
+        row.addEventListener('pointerdown', () => {
+          stop();
+          tmr = setTimeout(() => { tmr = null; row.dataset.long = '1'; window.__assetSheet(row); }, 550);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'].forEach(e => row.addEventListener(e, stop));
       });
       document.querySelectorAll('[data-sharea]').forEach(b => b.onclick = () => {
         shareSheet('分享附件', [{ icon: '📦', label: b.dataset.sharea.split('/').pop(), url: b.dataset.sharea }]);
@@ -8594,13 +8733,14 @@ function trAutoAll() {
         </div>` : ''}`;
       const ni = $('#gxNewIssue');
       if (ni) ni.onclick = () => newIssue(full);
-      $('#gxIssueState').onclick = () => {
+      if ($('#gxIssueState')) $('#gxIssueState').onclick = () => {
         state = state === 'all' ? 'open' : state === 'open' ? 'closed' : 'all';
         saveF(); page = 1; all = []; draw([], false);
         body.querySelector('.rows').innerHTML = skel(5);
         load(1);
       };
-      $('#gxSort').onchange = () => { sort = $('#gxSort').value; saveF(); page = 1; all = []; load(1); };
+      const sortEl = $('#gxSort');
+      if (sortEl) sortEl.onchange = () => { sort = sortEl.value; saveF(); page = 1; all = []; load(1); };
       $$('#app [data-who]').forEach(b => b.onclick = () => {
         who = who === b.dataset.who ? '' : b.dataset.who;
         saveF(); page = 1; all = []; body.querySelector('.rows').innerHTML = skel(5); load(1);
@@ -11411,6 +11551,7 @@ function trAutoAll() {
   /* ---------- 路由 ---------- */
   window.gxTry = async function () {
     const h = location.hash.replace(/^#/, '');
+    window.__routeLast = h;
     if (h.indexOf('/ghx') !== 0) return false;
     const [pathPart, queryPart] = h.split('?');
     const q = new URLSearchParams(queryPart || '');
@@ -11471,7 +11612,13 @@ function trAutoAll() {
         return true;
       }
       return false;
-    } catch (e) { badView(e, '#/ghx/me'); return true; }
+    } catch (e) {
+      try {
+        (window.__JSE = window.__JSE || []).push({ t: Date.now(), m: 'route: ' + (e && e.message || e), x: String(location.hash || '') });
+        if (window.__JSE.length > 30) window.__JSE.shift();
+      } catch (_) {}
+      badView(e, '#/ghx/me'); return true;
+    }
   };
 
   /* ================= v5.11 重复工程体检 ================= */
