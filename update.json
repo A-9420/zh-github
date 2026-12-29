@@ -1,15 +1,15 @@
 {
-  "version": "5.40.11",
-  "code": 94,
+  "version": "6.0.2",
+  "code": 97,
   "date": "2026-12-30",
-  "minVersion": "5.0.0",
+  "minVersion": "5.40.0",
   "force": false,
-  "note": "首屏不再被外链挡住。① 删掉 jszip@3.10.1 这条同步外链——它在 12189 行里被调用 0 次，是纯死依赖，却每年每版都跟首页一起加载，而且外网不可达时会阻塞后面所有脚本解析。② 字体 CSS 改成非阻塞加载（media=print + onload 切回 all），字体照样是 Noto Sans SC，但加载失败或超时不再挡住首屏渲染。③ 澄清并纠正上一轮的一个误判：assets/trdict.js 与 trpage.js 不是死资源，它们由 WebPageActivity 注入、用于应用内网页中文化，本版没有删，所以包体并未因此变小。",
+  "note": "原生壳首发。同一安装包内新增纯 Java、零第三方依赖、全 Canvas 自绘的原生壳，接管仓库列表、仓库详情、发布、我的、外观与主题、登录六页；代码浏览/提交/问题/合并/富文本仍由包内 H5 引擎承载，功能零缺失。本版修掉四处真机缺陷：分组头展开只有小胶囊热区能点（改为整行热区）、设置页强调色色板全是白点（按真实色上色）、底栏「热门」图标画成月牙与主题月亮撞脸（改为三根热度柱）、两行副标题跳字（按字宽二分精确折行）。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/V8CI2MpGIw",
-  "apk_name": "macang-v5.40.11.apk",
-  "size": 369785,
-  "sha256": "6c17b0e58cb233b3c75d310c44802aa61bedd99792bc502ff75d0861aef9bd1b",
+  "apk": "https://aka.doubaocdn.com/s/XQr4vbG2Wn",
+  "apk_name": "macang-v6.0.2.apk",
+  "size": 406649,
+  "sha256": "8fc2cf922a1140d076db4321abde54ac9398d4b7439ee8feda98b67bfcafb66b",
   "pc": "https://aka.doubaocdn.com/s/NUqNtuznCp",
   "pc_name": "码仓-电脑版-v5.40.11.zip",
   "pc_size": 248271,
@@ -17,14 +17,15 @@
   "lanzou": "https://wwbmq.lanzouv.com/b01bjz0mni",
   "lanzou_password": "5r7k",
   "notes": [
-    "首页排序条不再挂「归档全部复刻（N）」与「已归档（N）」，两个入口搬进「操作」组，整行热区，副标题写明二次确认后才执行",
-    "分组头右侧「展开/收起」独立 44px 热区（最小 52×44，左侧留 16px），与标题及相邻按钮彻底分开",
-    "深链真正修好：新增 homeHashOK 守卫，首页渲染在 hash 已切走时立即放弃写屏，不再覆盖仓库页",
-    "深链注入改为「值不同就赋值、值相同就手动派发 hashchange」，不支持 HashChangeEvent 时降级为 Event，页面未就绪仍走 pendingJs 补发",
-    "路由层抛错写入 __JSE；诊断页「运行状态」新增深链一行（收到的 hash / 注入次数 / 最近路由）",
-    "WebView 打开远程调试（setWebContentsDebuggingEnabled），真机可用 adb forward + CDP 直接取证",
-    "真机实测：深链冷启正确进入 zh-github 仓库页（hash/路由/首屏标题一致，__JSE 为空）；分组「展开/收起」点击生效；操作组归档入口 onclick 正常、排序条已无危险按钮",
-    "回归：t89 32 / t90 23 / t91 25 / t92 15 / t93 23 全绿；三端 html 逐字节一致"
+    "新增原生壳 NativeActivity 作默认入口，H5 版（MainActivity）原样保留作兜底，深链单点接收、原生接不了转 H5",
+    "原生六页：仓库列表（排序条/双分组/操作组）、仓库详情、发布页（版本头+最新/当前安装角标+附件复制直链）、我的、外观与主题、登录",
+    "修：分组头展开改为整行热区（原来只有右侧 62×28dp 胶囊响应，落点稍偏就失效）",
+    "修：设置页 6 套强调色色板按真实色绘制（新增 RowItem.emojiColor），不再是白点",
+    "修：底栏「热门」图标由月牙叶改为三根递增热度柱，与顶栏主题月亮区分",
+    "修：RowItem 两行副标题按字宽二分折行，逐字符连续，不再跳字",
+    "Http 层统一把回调切主线程（上一版闪退根因）；CrashGuard 未捕获异常落 files/native-crash.log",
+    "全量滚动容器关闭滚动条与过滚动阴影",
+    "真机（Redmi Note 12 Turbo / Android 15）逐项实测：首页/分组展开/仓库详情/发布页/深色/我的/设置/H5 兜底/深链冷启全部通过，logcat crash 空"
   ],
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.11"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.0.2"
 }
