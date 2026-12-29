@@ -1,42 +1,42 @@
 {
  "project": "码仓",
- "version": "v5.39.0",
- "versionCode": 82,
- "path": "根目录/码仓/v5.39.0/",
+ "version": "v5.40.0",
+ "versionCode": 83,
+ "path": "根目录/码仓/v5.40.0/",
  "lanzouFolderId": "14432868",
- "uploadedAt": "2026-12-28T13:43:04+08:00",
+ "uploadedAt": "2026-12-29T13:12:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
-  "dir": "项目工程/码仓/版本迭代记录/v5.39.0/",
+  "dir": "项目工程/码仓/版本迭代记录/v5.40.0/",
   "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
   "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.39.0"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.0"
  },
  "apk": {
-  "name": "macang-v5.39.0.apk",
+  "name": "macang-v5.40.0.apk",
   "size": 361593,
-  "sha256": "d4f4c8ccf44a167858f68f277e2ff7dccf9b553617ff08f809e3a1c353e0368f",
-  "url": "https://aka.doubaocdn.com/s/NEGYh5h5Zu",
-  "versionCode": 82,
-  "versionName": "5.39.0"
+  "sha256": "b58587f75b051ce483f4e1f2fbe6f6b2ee13716dcbee3d221bfd33d4c3119a02",
+  "url": "https://aka.doubaocdn.com/s/gtUT98V67c",
+  "versionCode": 83,
+  "versionName": "5.40.0"
  },
  "pc": {
-  "name": "码仓-电脑版-v5.39.0.zip",
-  "size": 241197,
-  "sha256": "784dcb09697aa4ccef634c5d1725c2f6e9249e24b8d681c6c7754bf3a3c17c32",
-  "url": "https://aka.doubaocdn.com/s/Y1nWVoL3x7"
+  "name": "码仓-电脑版-v5.40.0.zip",
+  "size": 242146,
+  "sha256": "34ce3c54ff5ea38510480bdb22e0e72e8e3313281c8d6ca4d9a6ddb2fbdb13e0",
+  "url": "https://aka.doubaocdn.com/s/iAquMrYTVS"
  },
  "src": {
-  "name": "码仓-v5.39.0-src.zip",
-  "size": 749946,
-  "sha256": "2f7bc4c3ca3b2f48a1539135c34560817308f79774dadca05f8f2b15655a6b43",
-  "url": "https://aka.doubaocdn.com/s/hVp6PSJwp1"
+  "name": "码仓-v5.40.0-src.zip",
+  "size": 755608,
+  "sha256": "3554e90a3f6a7000b6090fc09bf8fccbb015191af865d051f8060edd051f0115",
+  "url": "https://aka.doubaocdn.com/s/P3QWSVBPLJ"
  },
  "docs": {
-  "name": "码仓-v5.39.0-docs.zip",
-  "size": 106191,
-  "sha256": "d7e21a60bff487f5acaba0b319cb7057e43fea90942513df9beb74f86e900709",
-  "url": "https://aka.doubaocdn.com/s/cWoSVy5cum"
+  "name": "码仓-v5.40.0-docs.zip",
+  "size": 107781,
+  "sha256": "5b8bed3d3b02f11491a4aa97fb8bffb950c71b2231b62fc1762a9481c305dd9f",
+  "url": "https://aka.doubaocdn.com/s/PQwcXgV0fR"
  },
  "note": "译文质量：被动句还原（is/was/has been+过去分词→已X/未X）、句尾状语前置（by the owner→由所有者，X）、复合词（self-hosted→自托管、read-write→读写）；词库 3611→4626 词、短语 344→716 条；逐块降级（整句命中率低时按逗号/分号/and切块照译）、子句级全角标点、代码/URL/@用户/owner-repo 白名单原样保留；联网 8 秒硬超时+长文切片+空手重试；应用内网页新增 shadowRoot/iframe 遍历。修复：驼峰标识符（getUserById）不再逐词拆译；本地一个汉字都没产出时返回空、正确回落联网通道。回归 76 例全通过。",
  "online": {
