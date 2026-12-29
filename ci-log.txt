@@ -150,3 +150,32 @@ VER=5.40.2
 + set -e
 + cmp zh-github.html android-app/assets/index.html
 zh-github.html android-app/assets/index.html differ: byte 99758, line 1787
+++ date -u +%FT%TZ
++ echo '=== 2026-12-29T10:43:48Z run=52503575875 ref=refs/tags/v5.40.3 ==='
+=== 2026-12-29T10:43:48Z run=52503575875 ref=refs/tags/v5.40.3 ===
++ SDK=/usr/local/lib/android/sdk
++ echo 'SDK=/usr/local/lib/android/sdk JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64'
+SDK=/usr/local/lib/android/sdk JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64
++ '[' '!' -f /usr/local/lib/android/sdk/platforms/android-34/android.jar ']'
++ '[' '!' -x /usr/local/lib/android/sdk/build-tools/34.0.0/aapt2 ']'
++ TC=/home/runner/work/_temp/apktc
++ mkdir -p /home/runner/work/_temp/apktc/platform
++ ln -sfn /usr/local/lib/android/sdk/build-tools/34.0.0 /home/runner/work/_temp/apktc/build-tools
++ ln -sfn /usr/local/lib/android/sdk/platforms/android-34 /home/runner/work/_temp/apktc/platform
++ ln -sfn /usr/lib/jvm/temurin-25-jdk-amd64 /home/runner/work/_temp/apktc/jdk17
++ export APK_TOOLCHAIN=/home/runner/work/_temp/apktc
++ APK_TOOLCHAIN=/home/runner/work/_temp/apktc
++ export ANDROID_JAR=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ ANDROID_JAR=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ V=
++ '[' -z '' ']'
+++ grep -oE 'APP_VER *= *'\''[0-9]+\.[0-9]+\.[0-9]+'\''' zh-github.html
+++ head -1
+++ grep -oE '[0-9]+\.[0-9]+\.[0-9]+'
++ V=5.40.3
++ '[' -z 5.40.3 ']'
++ echo VER=5.40.3
+VER=5.40.3
++ set -e
++ cmp zh-github.html android-app/assets/index.html
+zh-github.html android-app/assets/index.html differ: byte 71427, line 1205
