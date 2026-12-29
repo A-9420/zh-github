@@ -300,6 +300,7 @@ html[data-theme="dark"] pre.code .hl-c {color:#8b949e}
 .row .tx {flex:1;min-width:0}
 .row .t1 {display:block;font-size:14.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .t1.wrap2 {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:normal;overflow-wrap:break-word;line-height:1.35;overflow:hidden}
+.row.asset .t1.wrap2 {white-space:nowrap;display:block;-webkit-line-clamp:unset;text-overflow:ellipsis;line-height:1.3}
 .row.asset {align-items:flex-start;padding-top:11px;padding-bottom:11px;min-height:0}
 /* 代码着色 */
 .tok-kw {color:#cf222e}
@@ -3145,7 +3146,7 @@ $('#btnSearch').onclick = () => {
 };
 
 /* ---------- 我的 ---------- */
-const APP_VER = '5.40.4';
+const APP_VER = '5.40.5';
 const VER_KEY = 'macang-ver-seen';
 // 版本清单（仓库里的 version.json，raw 域名允许跨域）；拿不到就退回 GitHub 发布页
 const VER_MANIFEST = 'https://raw.githubusercontent.com/A-9420/zh-github/main/version.json';
@@ -8398,6 +8399,16 @@ function trAutoAll() {
     body.innerHTML = skel(4);
     try {
       const list = await api(`/repos/${full}/releases?per_page=20`);
+      /* v5.40.5：进页面就把版本清单取好（最多等 3.5 秒），
+         这样点「装」是纯本地动作，不会出现点了没反应、其实在等网络的情况。 */
+      let mf = window.__mf || null;
+      if (!mf) {
+        try {
+          mf = await Promise.race([fetchManifest(), new Promise(r => setTimeout(() => r(null), 3500))]);
+          window.__mf = mf;
+        } catch (e) { mf = null; }
+      }
+      const mfName = (mf && mf.apk) ? (mf.apk_name || ('码仓-v' + (mf.version || '') + '.apk')) : '';
       const mine = canEdit(GHX.cur || metaGet(full));
       const upBtn = mine ? `<button class="btn btn-primary" id="gxUpApk" style="width:100%;height:44px;margin:12px 0">⬆️ 上传安装包到发布</button>` : '';
       if (!list.length) {
@@ -8421,8 +8432,15 @@ function trAutoAll() {
           <span class="t2">${fmtSize(a.size)} · 下载 ${fmtNum(a.download_count)} 次</span></span>
           <span class="rt" style="display:flex;gap:6px">
             <button class="btn btn-sm" data-sharea="${esc(a.browser_download_url)}">🔗</button>
-            ${/\.apk$/i.test(a.name) ? `<button class="btn btn-sm btn-primary" data-inst="${esc(a.name)}">装</button>` : ''}
-            <button class="btn btn-sm" data-dl="${esc(a.browser_download_url)}">⬇️</button>
+            ${/\.apk$/i.test(a.name)
+              ? (() => {
+                  const isCur = mfName && a.name === mfName;
+                  const iu = isCur ? (mf.apk || '') : a.browser_download_url;
+                  const isz = isCur ? (mf.size || 0) : (a.size || 0);
+                  const ish = isCur ? (mf.sha256 || '') : '';
+                  return `<button class="btn btn-sm btn-primary" data-inst="${esc(a.name)}" data-iurl="${esc(iu)}" data-isize="${isz}" data-ish="${esc(ish)}">装</button>`;
+                })()
+              : `<button class="btn btn-sm" data-dl="${esc(a.browser_download_url)}">⬇️</button>`}
             ${mine ? `<button class="btn btn-sm btn-danger" data-rm="${a.id}">🗑</button>` : ''}</span></div>`).join('') || '<div class="hint" style="margin:10px 14px">该版本没有附件</div>'}
       </div>`).join('');
       if (mine) $('#gxUpApk').onclick = () => uploadFlow(full);
@@ -8437,26 +8455,25 @@ function trAutoAll() {
         toast('这台环境拿不到下载通道，用右边的 🔗 分享链接到浏览器里打开', 4200);
       });
       document.querySelectorAll('[data-inst]').forEach(b => b.onclick = async () => {
-        /* 走自更新那条已验证的链路：清单里的 CDN 直链 + sha256 校验 + 调系统安装器。
-           清单里没有这个附件（历史版本）才退回系统下载器。 */
-        const nm = b.dataset.inst;
-        try { if (!window.__mf) await fetchManifest(); } catch (e) {}
-        const mf = window.__mf || null;
-        const mfName = mf && (mf.apk_name || ('码仓-v' + (mf.version || '') + '.apk'));
-        if (mf && mf.apk && mfName === nm) {
-          const same = verCmp(String(mf.version || ''), APP_VER) === 0;
+        /* v5.40.5：地址与校验值在渲染时就写进按钮，这里只做本地动作，点了立刻有反馈。 */
+        const nm = b.dataset.inst || '码仓.apk';
+        const url = b.dataset.iurl || '';
+        const sha = b.dataset.ish || '';
+        const size = Number(b.dataset.isize || 0) || 0;
+        if (!url) { toast('这条附件没有可下载地址，用左边的 🔗 复制链接到浏览器打开', 4200); return; }
+        if (sha) {
+          const same = mf && verCmp(String(mf.version || ''), APP_VER) === 0;
           if (same && !await askConfirm('已是这个版本', '当前装的也是 v' + APP_VER + '，还要重新下载安装吗？', '重新安装')) return;
-          dlApkWithCheck(mf.apk, { size: mf.size || 0, sha: mf.sha256 || '' }, nm);
+          toast('开始下载安装包…', 1800);
+          try { dlApkWithCheck(url, { size: size, sha: sha }, nm); }
+          catch (e) { toast('下载器没起来：' + e.message, 4200); }
           return;
         }
-        toast('这个版本不在当前清单里，改用系统下载器', 2600);
-        const byName = [...document.querySelectorAll('[data-dl]')].find(x =>
-          decodeURIComponent((x.dataset.dl || '').split('/').pop() || '') === nm);
-        const url = byName ? byName.dataset.dl : '';
-        if (url && saveUrl(url, nm)) return;
+        toast('历史版本的包，交给系统下载器…', 1800);
+        if (saveUrl(url, nm)) return;
         const B = window.AndroidBridge;
-        if (url && B && B.openUrl) { B.openUrl(url); return; }
-        toast('没找到这个附件的下载地址，用 🔗 分享链接到浏览器', 3600);
+        if (B && B.openUrl) { B.openUrl(url); toast('已交给浏览器下载，去通知栏看进度', 3000); return; }
+        toast('这台环境拿不到下载通道，用 🔗 复制链接到浏览器打开', 4200);
       });
       document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
         const name = b.closest('.row').querySelector('.t1').textContent;
