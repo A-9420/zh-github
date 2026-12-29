@@ -1,28 +1,26 @@
 {
- "version": "5.40.3",
- "code": 86,
+ "version": "5.40.4",
+ "code": 87,
  "date": "2026-12-29",
  "minVersion": "5.0.0",
  "force": false,
- "note": "下载落地修复：发布页附件一律走系统下载器（跟 302、断点续传），APK 附件新增「装」按钮（CDN + sha256 校验 + 直接调安装器）；blob 保存改走安卓原生分块写盘，修掉分享兜底/诊断导出/zipball 兜底三处点了没反应。",
+ "note": "附件行文件名不再被按钮挤断（wrap2 由 break-all 改 normal+break-word，按钮区收紧）；三端 html 同源推送修绿 CI 闸门。",
  "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
- "apk": "https://aka.doubaocdn.com/s/a9XlDM7QOy",
- "apk_name": "macang-v5.40.3.apk",
+ "apk": "https://aka.doubaocdn.com/s/rxPFdeP0fX",
+ "apk_name": "macang-v5.40.4.apk",
  "size": 361593,
- "sha256": "5e3dcc2d5c5b50cea4b9a3e2e97dc58363a0af72627531584faeb234debf1ec0",
- "pc": "https://aka.doubaocdn.com/s/VulmFOWOc8",
- "pc_name": "码仓-电脑版-v5.40.3.zip",
- "pc_size": 243609,
- "pc_sha256": "f39a35396cd46891",
+ "sha256": "e5b86c39e55fc3564618d36c4834f087a5b556ff48a347d6925207e5179984fc",
+ "pc": "https://aka.doubaocdn.com/s/qsaMgNO0B3",
+ "pc_name": "码仓-电脑版-v5.40.4.zip",
+ "pc_size": 243693,
+ "pc_sha256": "411567bea37a5cde",
  "lanzou": "https://wwbmq.lanzouv.com/b01bjz0mni",
  "lanzou_password": "5r7k",
  "notes": [
-  "发布页附件「⬇️」改为一律走系统下载器：跟 302、断点续传、通知栏进度，失败回退外部浏览器",
-  "发布页 APK 附件新增「装」按钮：清单 CDN 直链 + sha256 校验 + 直接调系统安装器，同版本先确认",
-  "download(blob) 改走安卓原生分块写盘，落到「内部存储/下载/码仓/」并回显路径",
-  "修掉三处点了没反应：分享失败回退保存、诊断报告导出、zipball 兜底",
-  "tag tar.gz、zipball 补外部浏览器兜底",
-  "其余同 v5.40.2：清理入口与刷新同一条路、分组默认收起不落盘"
+  "发布页附件文件名不再被「装/⬇️/🗑」按钮挤断：wrap2 由 word-break:break-all 改为 normal + overflow-wrap:break-word",
+  "附件行按钮收紧（高 30、最小宽 34、间距 5），横向少占约 40px",
+  "三端 html（主文件 / assets/index.html / 电脑版）同源推送，CI「构建安装包」三端闸门恢复通过",
+  "其余同 v5.40.3：发布页附件走系统下载器、APK 附件「装」按钮带 sha256 校验、blob 保存走原生分块写盘"
  ],
- "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.3"
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.4"
 }
