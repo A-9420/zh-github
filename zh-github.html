@@ -1202,7 +1202,27 @@ function saveUrl(url, name) {
   } catch (e) { return false; }
 }
 
-function download(blob, name) {
+/* v5.40.3：WebView 里 <a download> 对 blob: 完全不生效（点了毫无反应），
+   所以有安卓桥就先走原生分块保存，落到「内部存储/下载/码仓/」，并把真实路径回显。 */
+async function download(blob, name) {
+  const B = window.AndroidBridge;
+  if (B && B.beginSave) {
+    try {
+      if (B.beginSave(name, blob.type || guessMime(name))) {
+        const CH = 512 * 1024;
+        for (let o = 0; o < blob.size; o += CH) {
+          const seg = new Uint8Array(await blob.slice(o, Math.min(o + CH, blob.size)).arrayBuffer());
+          let s = '';
+          for (let i = 0; i < seg.length; i++) s += String.fromCharCode(seg[i]);
+          B.writeChunk(btoa(s));
+        }
+        const path = B.finishSave();
+        if (path) { toast('已保存到 ' + path, 4200); return true; }
+      }
+    } catch (e) {
+      try { if (B.abortSave) B.abortSave(); } catch (_) {}
+    }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -3122,7 +3142,7 @@ $('#btnSearch').onclick = () => {
 };
 
 /* ---------- 我的 ---------- */
-const APP_VER = '5.40.2';
+const APP_VER = '5.40.3';
 const VER_KEY = 'macang-ver-seen';
 // 版本清单（仓库里的 version.json，raw 域名允许跨域）；拿不到就退回 GitHub 发布页
 const VER_MANIFEST = 'https://raw.githubusercontent.com/A-9420/zh-github/main/version.json';
@@ -5456,8 +5476,11 @@ function trAutoAll() {
         </div>
         <div class="hint">💡 标签（Tag）是给某次提交起的固定名字，发布版本常用它。</div>`;
       document.querySelectorAll('[data-tagzip]').forEach(b => b.onclick = () => {
-        saveUrl('https://codeload.github.com/' + full + '/tar.gz/refs/tags/' + encodeURIComponent(b.dataset.tagzip),
-          full.replace('/', '-') + '-' + b.dataset.tagzip + '.tar.gz');
+        const tz = 'https://codeload.github.com/' + full + '/tar.gz/refs/tags/' + encodeURIComponent(b.dataset.tagzip);
+        if (saveUrl(tz, full.replace('/', '-') + '-' + b.dataset.tagzip + '.tar.gz')) return;
+        const B = window.AndroidBridge;
+        if (B && B.openUrl) { B.openUrl(tz); toast('已交给浏览器下载', 2600); return; }
+        window.open(tz, '_blank');
       });
     } catch (e) { badView(e, '#/ghx/repo/' + full + '/code'); }
   }
@@ -7571,7 +7594,15 @@ function trAutoAll() {
     try {
       const r = await api(`/repos/${full}/zipball/${encodeURIComponent(ref)}`, { raw: true });
       download(await r.blob(), nm);
-    } catch (e) { toast('导出失败：' + e.message, 3000); }
+    } catch (e) {
+      const pub = 'https://codeload.github.com/' + full + '/zipball/' + encodeURIComponent(ref);
+      const B = window.AndroidBridge;
+      if (!meta || meta.private === false) {
+        if (B && B.openUrl) { B.openUrl(pub); toast('中转失败，已改用浏览器直接下载', 3000); return; }
+        if (window.open(pub, '_blank')) return;
+      }
+      toast('导出失败：' + e.message, 3000);
+    }
   }
 
   /* ---------- 文件查看 / 编辑 / 删除 ---------- */
@@ -8387,17 +8418,42 @@ function trAutoAll() {
           <span class="t2">${fmtSize(a.size)} · 下载 ${fmtNum(a.download_count)} 次</span></span>
           <span class="rt" style="display:flex;gap:6px">
             <button class="btn btn-sm" data-sharea="${esc(a.browser_download_url)}">🔗</button>
+            ${/\.apk$/i.test(a.name) ? `<button class="btn btn-sm btn-primary" data-inst="${esc(a.name)}">装</button>` : ''}
             <button class="btn btn-sm" data-dl="${esc(a.browser_download_url)}">⬇️</button>
             ${mine ? `<button class="btn btn-sm btn-danger" data-rm="${a.id}">🗑</button>` : ''}</span></div>`).join('') || '<div class="hint" style="margin:10px 14px">该版本没有附件</div>'}
       </div>`).join('');
       if (mine) $('#gxUpApk').onclick = () => uploadFlow(full);
       document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
-        const url = b.dataset.dl, nm = url.split('/').pop();
-        const meta = metaGet(full);
-        if (!meta || meta.private === false) { if (saveUrl(url, nm)) return; }
-        toast('开始下载…', 2000);
-        try { const r = await fetch(url); download(await r.blob(), nm); }
-        catch (e) { toast('下载失败', 2000); }
+        /* v5.40.3：Release 附件会 302 到 objects.githubusercontent.com 且无 CORS 头，
+           fetch 必被拦、blob 落盘在 WebView 里又无效 —— 一律先交系统下载器。 */
+        const url = b.dataset.dl, nm = decodeURIComponent(url.split('/').pop() || '附件');
+        if (saveUrl(url, nm)) return;
+        const B = window.AndroidBridge;
+        if (B && B.openUrl) { B.openUrl(url); toast('已交给浏览器下载，去通知栏看进度', 3000); return; }
+        if (window.open(url, '_blank')) { toast('已在新窗口打开下载', 2600); return; }
+        toast('这台环境拿不到下载通道，用右边的 🔗 分享链接到浏览器里打开', 4200);
+      });
+      document.querySelectorAll('[data-inst]').forEach(b => b.onclick = async () => {
+        /* 走自更新那条已验证的链路：清单里的 CDN 直链 + sha256 校验 + 调系统安装器。
+           清单里没有这个附件（历史版本）才退回系统下载器。 */
+        const nm = b.dataset.inst;
+        try { if (!window.__mf) await fetchManifest(); } catch (e) {}
+        const mf = window.__mf || null;
+        const mfName = mf && (mf.apk_name || ('码仓-v' + (mf.version || '') + '.apk'));
+        if (mf && mf.apk && mfName === nm) {
+          const same = verCmp(String(mf.version || ''), APP_VER) === 0;
+          if (same && !await askConfirm('已是这个版本', '当前装的也是 v' + APP_VER + '，还要重新下载安装吗？', '重新安装')) return;
+          dlApkWithCheck(mf.apk, { size: mf.size || 0, sha: mf.sha256 || '' }, nm);
+          return;
+        }
+        toast('这个版本不在当前清单里，改用系统下载器', 2600);
+        const byName = [...document.querySelectorAll('[data-dl]')].find(x =>
+          decodeURIComponent((x.dataset.dl || '').split('/').pop() || '') === nm);
+        const url = byName ? byName.dataset.dl : '';
+        if (url && saveUrl(url, nm)) return;
+        const B = window.AndroidBridge;
+        if (url && B && B.openUrl) { B.openUrl(url); return; }
+        toast('没找到这个附件的下载地址，用 🔗 分享链接到浏览器', 3600);
       });
       document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
         const name = b.closest('.row').querySelector('.t1').textContent;
