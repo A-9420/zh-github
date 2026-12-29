@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>码仓 · 全中文代码托管平台</title>
-<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" media="print" onload="this.media='all';this.onload=null">
 <style>
 :root {
   --bg:#ffffff; --canvas:#f6f8fa; --border:#d0d7de; --border-soft:#e6eaef;
@@ -853,7 +853,6 @@ window.__JSE = window.__JSE || [];
 <div id="modalRoot"></div>
 <div class="toast" id="toast"></div>
 
-<script src="https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 /* ============================================================================
    码仓 v2.5 文件分区索引（自上而下，按顺序找）
@@ -3204,7 +3203,7 @@ $('#btnSearch').onclick = () => {
 };
 
 /* ---------- 我的 ---------- */
-const APP_VER = '5.40.10';
+const APP_VER = '5.40.11';
 const VER_KEY = 'macang-ver-seen';
 // 版本清单（仓库里的 version.json，raw 域名允许跨域）；拿不到就退回 GitHub 发布页
 const VER_MANIFEST = 'https://raw.githubusercontent.com/A-9420/zh-github/main/version.json';
