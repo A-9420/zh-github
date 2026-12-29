@@ -28,7 +28,7 @@ ck('不再有裸的 \$(#gxRef).onchange', !/\$\('#gxRef'\)\.onchange = /.test(ht
 ck('不再有裸的 \$(#gxSort).onchange', !/\$\('#gxSort'\)\.onchange = /.test(html));
 
 /* 5. 版本与三端 */
-ck('APP_VER = 5.40.10', html.indexOf("const APP_VER = '5.40.10';") >= 0);
+ck('APP_VER = 5.40.11', html.indexOf("const APP_VER = '5.40.11';") >= 0);
 const a = fs.readFileSync(path.join(root, 'android-app/assets/index.html'), 'utf-8');
 const p = fs.readFileSync(path.join(root, 'pc/码仓-电脑版.html'), 'utf-8');
 ck('三端 html 逐字节一致', a === html && p === html);
