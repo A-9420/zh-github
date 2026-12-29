@@ -7,10 +7,10 @@
   "uploadedAt": "2026-12-29T20:25:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v5.40.8/",
+    "dir": "项目工程/码仓/版本迭代记录/v5.40.10/",
     "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
     "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.8"
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.10"
   },
   "apk": {
     "name": "macang-v5.40.10.apk",
