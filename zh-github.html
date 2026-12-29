@@ -1784,6 +1784,17 @@ function ghCacheSet(o) { try { localStorage.setItem(GH_CACHE_KEY, JSON.stringify
 const FOLD_KEY = 'macang-fold';
 function foldGet() { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}'); } catch (e) { return {}; } }
 function foldSet(k, v) { const f = foldGet(); f[k] = v; try { localStorage.setItem(FOLD_KEY, JSON.stringify(f)); } catch (e) {} }
+/* v5.40：仓库分组默认收起，且不落盘（不持久化展开状态）。
+   点开的展开态只活在本次运行的 sessionStorage 里，重启 App / 换设备一律回到收起。 */
+const FOLD_SESSION_KEY = 'macang-fold-session';
+function foldSessionGet() { try { return JSON.parse(sessionStorage.getItem(FOLD_SESSION_KEY) || '{}'); } catch (e) { return {}; } }
+function foldNow(k) { const m = foldSessionGet(); return m[k] === true; }
+function foldNowSet(k, v) {
+  const m = foldSessionGet(); m[k] = !!v;
+  try { sessionStorage.setItem(FOLD_SESSION_KEY, JSON.stringify(m)); } catch (e) {}
+}
+window.foldNow = foldNow;
+window.foldNowSet = foldNowSet;
 
 /* 仓库全名：缓存里可能是老结构（只有 name 没有 full_name / owner），统一兜底 */
 function ghRepoFull(r) {
@@ -2035,8 +2046,8 @@ function ghGroupsHtml(list) {
   const restArr = hit.filter(r => !ghRepoMine(r));
   const priv = restArr.filter(r => !!r.private);
   const pub = restArr.filter(r => !r.private);
-  const fold = foldGet();
-  const openM = fold.mine !== false, openP = fold.priv !== false, openU = fold.pub !== false;
+  // v5.40：默认全部收起（openM/P/U 取 foldNow，未点过就是 false），不再读历史 localStorage 的展开态
+  const openM = foldNow('mine'), openP = foldNow('priv'), openU = foldNow('pub');
   const f = homeFilterGet();
   const sec = (key, title, arr, open, note) => `
     <div class="sec-head" id="fold-${key}" data-fold="${key}" style="cursor:pointer">
@@ -2052,7 +2063,7 @@ function ghGroupsHtml(list) {
   if (f1 === 'arch' && hit.length > ARCH_CAP) { archMore = hit.length - ARCH_CAP; hit = hit.slice(0, ARCH_CAP); }
   if (f1 === 'arch') archFulls = hit.map(ghRepoFull);
   const body = f1 === 'arch'
-    ? archBar + sec('arch', '已归档仓库', hit, fold.arch !== false)
+    ? archBar + sec('arch', '已归档仓库', hit, foldNow('arch'))
       + (archMore ? `<div class="hint" style="margin:10px 14px">另有 ${archMore} 个已归档仓库未显示，用搜索缩小范围</div>` : '')
     : [mineArr.length ? sec('mine', '我建立的', mineArr, openM, '我建立的 = 仓库 owner 就是 ' + (GH.user ? '@' + GH.user : '当前账号') + '，且不是复刻；组织、协作、复刻都不算') : '',
        priv.length ? sec('priv', '私有仓库', priv, openP) : '',
@@ -2160,10 +2171,9 @@ function paintHome(cached, errMsg) {
   ['mine', 'priv', 'pub', 'arch'].forEach(k => {
     const h = $('#fold-' + k); if (!h) return;
     h.onclick = () => {
-      const f = foldGet();
-      const next = f[k] === false;       // 原来收着就展开
-      foldSet(k, next);
       const rows = $('#rows-' + k);
+      const next = !rows || rows.style.display !== 'block';   // 从 DOM 实际状态取反，不读旧持久化值
+      foldNowSet(k, next);
       if (rows) rows.style.display = next ? 'block' : 'none';
       const fa = h.querySelector('.fa'); if (fa) fa.textContent = next ? '▾' : '▸';
       const tip = h.querySelector('.hint'); if (tip) tip.textContent = next ? '收起' : '展开';
@@ -2462,12 +2472,26 @@ function epSet(o) { try { localStorage.setItem(EP_KEY, JSON.stringify(o || {}));
 const isDefaultEp = () => epGet().api === 'https://api.github.com';
 
 /* ---------- 本地缓存治理：只保留最近的若干条，超期自动清 ---------- */
-const CACHE_PREFIXES = ['macang-gh-meta:', 'macang-code:', 'macang-blob:', 'macang-list:', 'macang-thread:'];
+/* v5.40：页面缓存的唯一名单。刷新前清什么、存储页显示什么、自动瘦身管什么，
+   全部读这一张表，杜绝三处各写一份导致「刷新了还是旧内容」。
+   不在表里的键一律视为用户资产（令牌/草稿/主题/字号/翻译库/目录树展开状态），刷新绝不动。 */
+const PAGE_CACHE_PREFIXES = [
+  'macang-gh-meta:', 'macang-code:', 'macang-blob:', 'macang-list:', 'macang-thread:',
+  'readme:', 'macang-rc:', 'macang-seen:', 'macang-gists:', 'macang-gist:'
+];
+const CACHE_PREFIXES = PAGE_CACHE_PREFIXES;
+/* 单个键是否属于页面缓存：前缀命中，或就是首页仓库列表这一份 */
+function isPageCacheKey(k) {
+  if (k === GH_CACHE_KEY) return true;
+  return PAGE_CACHE_PREFIXES.some(p => k.indexOf(p) === 0);
+}
+window.isPageCacheKey = isPageCacheKey;
+window.PAGE_CACHE_PREFIXES = PAGE_CACHE_PREFIXES;
 function cacheSweep(maxAgeDays, keepMax) {
   const age = (maxAgeDays || 7) * 864e5, now = Date.now();
   const items = [];
   Object.keys(localStorage).forEach(k => {
-    if (!CACHE_PREFIXES.some(p => k.indexOf(p) === 0)) return;
+    if (!isPageCacheKey(k)) return;
     let t = 0;
     try { t = JSON.parse(localStorage.getItem(k) || '{}').t || 0; } catch (e) {}
     items.push([k, t]);
@@ -2507,7 +2531,7 @@ function repoDrop(full) {
 function cacheStats() {
   let n = 0, size = 0;
   Object.keys(localStorage).forEach(k => {
-    if (CACHE_PREFIXES.some(p => k.indexOf(p) === 0)) { n++; size += (localStorage.getItem(k) || '').length; }
+    if (isPageCacheKey(k)) { n++; size += (localStorage.getItem(k) || '').length; }
   });
   return { n, size };
 }
@@ -2526,24 +2550,40 @@ function cachePurgeAll() {
   let n = 0, size = 0;
   try {
     Object.keys(localStorage).forEach(k => {
-      if (!(CACHE_PREFIXES.some(p => k.indexOf(p) === 0) || k === GH_CACHE_KEY)) return;
+      if (!isPageCacheKey(k)) return;
       size += (localStorage.getItem(k) || '').length;
       try { localStorage.removeItem(k); n++; } catch (e) {}
     });
   } catch (e) {}
   try { if (window.__memClear) window.__memClear(); } catch (e) {}
-  return { n, size };
+  // Android 侧还有一层 WebView 资源缓存（头像、附件图、字体）：不清它，刷新后图片仍是本地的
+  let webCleared = false;
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.clearWebCache) { window.AndroidBridge.clearWebCache(); webCleared = true; }
+  } catch (e) {}
+  return { n, size, webCleared };
 }
 window.cachePurgeAll = cachePurgeAll;
 window.purgeOnRefreshOn = purgeOnRefreshOn;
-function refreshNow(opts) {
+/* 刷新提示的唯一文案源：所有刷新入口（下拉 / 命令面板 / Ctrl+R）都从这里取，不再各写一句 */
+function purgeToastText(r) {
+  const kb = r && r.size ? Math.max(1, Math.round(r.size / 1024 * 10) / 10) : 0;
+  if (r && r.n) return '已清 ' + r.n + ' 项' + (kb ? ' · ' + kb + ' KB' : '') + ' · 正在刷新';
+  if (r && r.webCleared) return '已清网页图片缓存 · 正在刷新';
+  return '已刷新';
+}
+window.purgeToastText = purgeToastText;
+async function refreshNow(opts) {
   const o = opts || {};
   let r = null;
+  const y0 = (window.scrollY || document.documentElement.scrollTop || 0);
   if (o.purge !== false && purgeOnRefreshOn()) { try { r = cachePurgeAll(); } catch (e) {} }
-  try { render(); } catch (e) { logJs('refreshNow render 失败: ' + e.message); }
-  if (o.toast !== false) {
-    toast(r && r.n ? ('已清 ' + r.n + ' 条缓存 · 正在刷新') : '已刷新', 1500);
+  try { await render(); } catch (e) { logJs('refreshNow render 失败: ' + e.message); }
+  // 刷新不清位置：清完缓存重画后停在原处，否则会被当成「整页重载」看不出刷新生效
+  if (o.keepScroll !== false && y0 > 0) {
+    try { window.scrollTo({ top: y0, behavior: 'auto' }); } catch (e) {}
   }
+  if (o.toast !== false) toast(purgeToastText(r), 1600);
   return r;
 }
 window.refreshNow = refreshNow;
@@ -3082,7 +3122,7 @@ $('#btnSearch').onclick = () => {
 };
 
 /* ---------- 我的 ---------- */
-const APP_VER = '5.39.0';
+const APP_VER = '5.40.2';
 const VER_KEY = 'macang-ver-seen';
 // 版本清单（仓库里的 version.json，raw 域名允许跨域）；拿不到就退回 GitHub 发布页
 const VER_MANIFEST = 'https://raw.githubusercontent.com/A-9420/zh-github/main/version.json';
@@ -3532,7 +3572,7 @@ async function renderMe() {
         <span class="tx"><span class="t1">自动中文化</span><span class="t2">${zhOn() ? '已开启 · 英文简介本地秒翻，带「译」角标' : '已关闭，显示英文原文'}</span></span>
         <span class="chev">›</span></a>
       <a class="row" href="javascript:void(0)" id="mePurge"><span class="ico">♻️</span>
-        <span class="tx"><span class="t1">每次刷新先清缓存</span><span class="t2">${purgeOnRefreshOn() ? '已开启 · 下拉/⌘R/命令面板刷新都先删浏览缓存再重拉' : '已关闭 · 刷新保留缓存，翻页更快'}</span></span>
+        <span class="tx"><span class="t1">每次刷新先清缓存</span><span class="t2">${purgeOnRefreshOn() ? '已开启 · 下拉/⌘R/命令面板刷新都先删浏览缓存与网页图片缓存再重拉' : '已关闭 · 刷新保留缓存，翻页更快（图片也不再重下）'}</span></span>
         <span class="chev">›</span></a>
       <a class="row" href="javascript:void(0)" id="meCache"><span class="ico">🧹</span>
         <span class="tx"><span class="t1">清理浏览缓存</span><span class="t2">${cs.n} 条 · 约 ${fmtSize(cs.size)}</span></span>
@@ -3596,8 +3636,10 @@ async function renderMe() {
       body: `<p style="margin:0 0 8px">缓存了 ${st.n} 条浏览记录，约 ${fmtSize(st.size)}。</p>
         <div class="hint">只清 GitHub 仓库/文件/列表的浏览缓存，本地仓库和令牌不受影响。缓存超过 7 天或超过 100 条会自动清。</div>`,
       onOk: () => {
-        const r = cacheSweep(0, 0);
-        toast('已清理 ' + fmtSize(r.freed));
+        // v5.40.2：与下拉刷新同一条清理路径（名单 + 内存 + WebView 图片缓存），不再各清各的
+        const r = cachePurgeAll();
+        const kb = r && r.size ? Math.max(1, Math.round(r.size / 1024 * 10) / 10) : 0;
+        toast(r && r.n ? ('已清 ' + r.n + ' 项' + (kb ? ' · ' + kb + ' KB' : '')) : '没有可清的缓存');
         renderMe();
         return true;
       }
@@ -10979,7 +11021,8 @@ function trAutoAll() {
     return { total, rows };
   }
   function catOf(k) {
-    if (/^(macang-thread:|macang-list:|macang-code:|readme:|macang-rc:|macang-seen:|macang-gists:|macang-gist:|macang-thread:)/.test(k)) return '页面缓存';
+    // 与 refreshNow 的清缓存表同源（isPageCacheKey），避免「页面显示的」和「刷新清的」不是同一批
+    if (isPageCacheKey(k)) return '页面缓存';
     if (/^macang-(gh|acc|sec|ep|tr-api|scopes)/.test(k)) return '账号与接口';
     if (/^(draft:|macang-draft)/.test(k)) return '草稿';
     return '界面偏好';
@@ -11878,10 +11921,12 @@ function trAutoAll() {
       const el = document.getElementById('gxPull');
       if (pulling && dy > 110) {
         if (el) { el.style.height = '34px'; el.textContent = '正在刷新…'; }
-        setTimeout(() => {
-          try { refreshNow({ toast: false }); } catch (e) { try { MEM.clear(); } catch (er) {} try { render(); } catch (er) {} }
+        setTimeout(async () => {
+          let r = null;
+          try { r = await refreshNow({ toast: false }); }
+          catch (e) { try { MEM.clear(); } catch (er) {} try { await render(); } catch (er) {} }
           if (el) el.style.height = '0px';
-          toast(purgeOnRefreshOn() ? '已清缓存并刷新' : '已刷新', 1400);
+          toast(purgeToastText(r), 1600);
         }, 260);
       } else reset();
       y0 = null; dy = 0; pulling = false;
