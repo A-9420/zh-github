@@ -38,8 +38,15 @@ ck('三端 html 逐字节一致（CI 闸门）', a1.equals(a2) && a1.equals(a3))
 ck('wrap2 不再 break-all（长英文文件名不被硬切）', !/\.row \.t1\.wrap2 \{[^}]*word-break:break-all/.test(html));
 ck('附件行按钮区已收紧（.row.asset .rt .btn）', /\.row\.asset \.rt \.btn/.test(html));
 
+/* 5.5 v5.40.6：清单时效 / 名比对 / 快照作废 / 角标 / 归属版本 */
+ck('版本清单带 60 秒时效，过期重取', /mfStale[\s\S]{0,120}> 60000/.test(html));
+ck('附件名去品牌前缀与 v 后比对清单名', /const normApk = s =>/.test(html) && /aKey === mfNameKey/.test(html));
+ck('上传成功与下拉刷新都作废清单快照', (html.match(/window\.__mf = null; window\.__mfT = 0;/g) || []).length >= 2);
+ck('发布行带「最新」「正在用」角标', html.indexOf('>最新</span>') >= 0 && html.indexOf('>正在用</span>') >= 0);
+ck('装按钮自带归属版本 data-iver', /data-iver="\$\{esc\(iver\)\}"/.test(html));
+
 /* 6. 版本 */
-ck('APP_VER = 5.40.5', html.indexOf("const APP_VER = '5.40.5';") >= 0);
+ck('APP_VER = 5.40.6', html.indexOf("const APP_VER = '5.40.6';") >= 0);
 
 console.log('\n结果：通过 ' + pass + ' · 失败 ' + fail);
 process.exit(fail ? 1 : 0);
