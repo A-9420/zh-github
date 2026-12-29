@@ -26,8 +26,17 @@ ck('装按钮对同版本会先确认', /已是这个版本/.test(html));
 ck('tag tar.gz 下载有外部浏览器兜底', /codeload\.github\.com[\s\S]{0,600}openUrl\(tz\)/.test(html));
 ck('zipball 失败有外部浏览器兜底', /zipball[\s\S]{0,600}openUrl\(pub\)/.test(html));
 
-/* 5. 版本 */
-ck('APP_VER = 5.40.3', html.indexOf("const APP_VER = '5.40.3';") >= 0);
+/* 5. 三端同源 + 附件行不必靠 break-all 硬断 */
+const fs2 = require('fs');
+const a1 = fs2.readFileSync(path.join(root, 'zh-github.html'));
+const a2 = fs2.readFileSync(path.join(root, 'android-app/assets/index.html'));
+const a3 = fs2.readFileSync(path.join(root, 'pc/码仓-电脑版.html'));
+ck('三端 html 逐字节一致（CI 闸门）', a1.equals(a2) && a1.equals(a3));
+ck('wrap2 不再 break-all（长英文文件名不被硬切）', !/\.row \.t1\.wrap2 \{[^}]*word-break:break-all/.test(html));
+ck('附件行按钮区已收紧（.row.asset .rt .btn）', /\.row\.asset \.rt \.btn/.test(html));
+
+/* 6. 版本 */
+ck('APP_VER = 5.40.4', html.indexOf("const APP_VER = '5.40.4';") >= 0);
 
 console.log('\n结果：通过 ' + pass + ' · 失败 ' + fail);
 process.exit(fail ? 1 : 0);
