@@ -86,6 +86,8 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
+        // v5.40.10：打开 WebView 远程调试（仅 adb 授权后可连，用于真机取证：adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>）
+        try { WebView.setWebContentsDebuggingEnabled(true); } catch (Throwable ignored) {}
         WebSettings st = web.getSettings();
         st.setJavaScriptEnabled(true);
         st.setDomStorageEnabled(true);
@@ -225,7 +227,14 @@ public class MainActivity extends Activity {
                         String q = data.getQuery();
                         String path = p.toString().replaceAll("^/+", "").replaceAll("/+$", "");
                         String hash = "#/ghx/" + path + (q != null && q.length() > 0 ? "?" + q : "");
-                        runJs("location.hash=" + jsStr(hash));
+                        // v5.40.9：同值 hash 赋值不会触发 hashchange（真机冷启深链停在列表页的根因），
+                        // 改为「不同值就赋值 + 同值则手动派发 hashchange」，页面未就绪时由 pendingJs 在 onPageFinished 后补发
+                        final String js = "(function(){try{var h=" + jsStr(hash)
+                                + ";window.__dlHash=h;window.__dlN=(window.__dlN||0)+1;"
+                                + "if(location.hash===h){try{window.dispatchEvent(new HashChangeEvent('hashchange'));}catch(e){"
+                                + "try{window.dispatchEvent(new Event('hashchange'));}catch(e2){}}}else{location.hash=h;}"
+                                + "}catch(e){}})()";
+                        runJs(js);
                         return;
                     }
                     text = data.toString();
@@ -422,6 +431,18 @@ public class MainActivity extends Activity {
         private String shown = "";
         private File shareFile;
         private String shareMime = "application/octet-stream";
+
+        /* v5.40：清 WebView 资源缓存（头像、附件图、字体、CSS）。
+           网页侧 refreshNow 在清完 localStorage 后调这里，不下线登录态、不动 Cookie。
+           clearCache(true) 必须在 UI 线程。 */
+        @JavascriptInterface
+        public void clearWebCache() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try { if (web != null) web.clearCache(true); } catch (Exception e) {}
+                }
+            });
+        }
 
         /* 原生 HTTP：给 GitHub 设备码登录和需要绕开浏览器跨域限制的接口用。
            @JavascriptInterface 跑在 JavaBridge 线程（不是 UI 线程），同步请求不会卡界面。
