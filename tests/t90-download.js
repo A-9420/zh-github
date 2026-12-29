@@ -46,7 +46,7 @@ ck('发布行带「最新」「正在用」角标', html.indexOf('>最新</span>
 ck('装按钮自带归属版本 data-iver', /data-iver="\$\{esc\(iver\)\}"/.test(html));
 
 /* 6. 版本 */
-ck('APP_VER = 5.40.10', html.indexOf("const APP_VER = '5.40.10';") >= 0);
+ck('APP_VER = 5.40.11', html.indexOf("const APP_VER = '5.40.11';") >= 0);
 
 console.log('\n结果：通过 ' + pass + ' · 失败 ' + fail);
 process.exit(fail ? 1 : 0);
