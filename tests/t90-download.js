@@ -18,8 +18,11 @@ ck('附件 ⬇️ 失败回退外部浏览器 openUrl', /openUrl\(url\)/.test(dl
 ck('附件 ⬇️ 不再 fetch(url)+download(blob)', !/fetch\(url\)/.test(dlBlock));
 
 /* 3. APK 附件有「装」按钮，走自更新同一条校验+安装链 */
-ck('APK 附件渲染出 data-inst 按钮', /\\\.apk\$\/i\.test\(a\.name\) \? `<button[^`]*data-inst=/.test(html));
-ck('装按钮走 dlApkWithCheck（带 sha256 校验）', /dataset\.inst[\s\S]{0,1200}dlApkWithCheck\(mf\.apk/.test(html));
+ck('APK 附件渲染出 data-inst 按钮', /\\\.apk\$\/i\.test\(a\.name\)[\s\S]{0,60}\?[\s\S]{0,700}data-inst="\$\{esc\(a\.name\)\}"/.test(html));
+ck('装按钮走 dlApkWithCheck（带 sha256 校验）', /dataset\.inst[\s\S]{0,900}dlApkWithCheck\(url, \{ size: size, sha: sha \}/.test(html));
+ck('装的下载地址与校验值在渲染时写进按钮（点击不等网络）', /data-iurl="\$\{esc\(iu\)\}"[\s\S]{0,200}data-ish="\$\{esc\(ish\)\}"/.test(html));
+ck('进发布页时预取版本清单（3.5 秒兜底）', /Promise\.race\(\[fetchManifest\(\)/.test(html));
+ck('装按钮点击第一步就给反馈', /toast\('开始下载安装包…'/.test(html));
 ck('装按钮对同版本会先确认', /已是这个版本/.test(html));
 
 /* 4. 其余下载入口都有兜底 */
@@ -36,7 +39,7 @@ ck('wrap2 不再 break-all（长英文文件名不被硬切）', !/\.row \.t1\.w
 ck('附件行按钮区已收紧（.row.asset .rt .btn）', /\.row\.asset \.rt \.btn/.test(html));
 
 /* 6. 版本 */
-ck('APP_VER = 5.40.4', html.indexOf("const APP_VER = '5.40.4';") >= 0);
+ck('APP_VER = 5.40.5', html.indexOf("const APP_VER = '5.40.5';") >= 0);
 
 console.log('\n结果：通过 ' + pass + ' · 失败 ' + fail);
 process.exit(fail ? 1 : 0);
