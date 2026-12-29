@@ -43,7 +43,7 @@ ck('一致时给出绿色结论行', /与最新发布一致 · APK 直链带 sha
 ck('提示行已拼进发布页', /body\.innerHTML = upBtn \+ mfStat \+ list\.map/.test(html));
 
 /* 7. 版本与三端 */
-ck('APP_VER = 5.40.10', html.indexOf("const APP_VER = '5.40.10';") >= 0);
+ck('APP_VER = 5.40.11', html.indexOf("const APP_VER = '5.40.11';") >= 0);
 const a = fs.readFileSync(path.join(root, 'android-app/assets/index.html'), 'utf-8');
 const p = fs.readFileSync(path.join(root, 'pc/码仓-电脑版.html'), 'utf-8');
 ck('三端 html 逐字节一致（CI 闸门）', a === html && p === html);
