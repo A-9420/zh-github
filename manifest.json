@@ -1,31 +1,31 @@
 {
   "project": "码仓",
-  "version": "v5.40.5",
-  "versionCode": 88,
-  "path": "根目录/码仓/v5.40.4/",
+  "version": "v5.40.6",
+  "versionCode": 89,
+  "path": "根目录/码仓/v5.40.6/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-29T13:30:00+08:00",
+  "uploadedAt": "2026-12-29T19:50:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v5.40.4/",
+    "dir": "项目工程/码仓/版本迭代记录/v5.40.6/",
     "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
     "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.4"
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v5.40.6"
   },
   "apk": {
-    "name": "macang-v5.40.5.apk",
-    "size": 361593,
-    "sha256": "b489da572f616a3d759b46ead6870226cb03093664f0381cb5672b8c3ebf63e0",
-    "url": "https://aka.doubaocdn.com/s/69yBPjsHHp",
-    "versionCode": 88,
-    "versionName": "5.40.5",
-    "code": 88
+    "name": "macang-v5.40.6.apk",
+    "size": 365689,
+    "sha256": "055892f864d0aad7311bfd29dee768476e12e55e265bcd767a115b8ec87cf7ee",
+    "url": "https://aka.doubaocdn.com/s/WdvrPJ6Un7",
+    "versionCode": 89,
+    "versionName": "5.40.6",
+    "code": 89
   },
   "pc": {
-    "name": "码仓-电脑版-v5.40.4.zip",
-    "size": 243693,
-    "sha256": "411567bea37a5cde",
-    "url": "https://aka.doubaocdn.com/s/qsaMgNO0B3"
+    "name": "码仓-电脑版-v5.40.6.zip",
+    "size": 244910,
+    "sha256": "d635079de79e80b8",
+    "url": "https://aka.doubaocdn.com/s/EEkAzaA3pH"
   },
   "src": {
     "name": "码仓-v5.40.4-src.zip",
