@@ -109,7 +109,7 @@ ck('点击折叠不再 foldSet 落盘',
   !/\['mine', 'priv', 'pub', 'arch'\]\.forEach[\s\S]{0,320}foldSet\(k, next\)/.test(html));
 
 console.log('== 七、版本 ==');
-ck('APP_VER = 5.40.4', html.indexOf("const APP_VER = '5.40.4';") >= 0);
+ck('APP_VER = 5.40.5', html.indexOf("const APP_VER = '5.40.5';") >= 0);
 
 console.log(`\n结果：通过 ${pass} · 失败 ${fail}`);
 process.exit(fail ? 1 : 0);
