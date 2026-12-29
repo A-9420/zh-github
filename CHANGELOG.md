@@ -1,3 +1,13 @@
+## v5.40.11 (2026-12-30 · code 94)
+
+- 删除 `jszip@3.10.1` 同步外链：全文件 12 189 行 `JSZip(` 命中 **0 次**，是纯死依赖，却每版跟着首屏加载，且外网不可达时会阻塞其后所有脚本解析
+- 字体 CSS 改非阻塞：`<link … media="print" onload="this.media='all';this.onload=null">`，Noto Sans SC 照常加载，加载失败/超时不再挡住首屏渲染
+- **纠错**：`assets/trdict.js`(114 254 B) / `trpage.js`(19 177 B) 并非死资源，由 `WebPageActivity` 第 199–221 行 `readAsset` 注入用于应用内网页中文化，本版保留，包体未因此缩小
+- 净变化：`zh-github.html` 770 473 → 770 443 B；三端 md5 `f75ef2c6387f5a4c2ea78c83f61bdd86` 逐字节一致
+- 回归 t89 32 / t90 23 / t91 25 / t92 15 / t93 23 = **118 条全绿**；版本一致性 APP_VER = Manifest = dist APK（5.40.11 / 94）通过
+- 签名沿用同一密钥（SHA-256 `bc5dbb76…e7f7`），覆盖安装不与历史冲突
+- 附带入库（不进安装包）：`项目工程/码仓/storage-schema.json`（48 固定键 + 22 前缀族，36 项 must 迁移）、`route-map.json`（46 路由，原生 29 / 留 H5 17）、`原生第1期-底座设计.md`、`原生安卓可行性分析.md`
+
 ## v5.40.10 (2026-12-29 · code 93)
 
 - 深链真正的根因是竞态：首页 `renderHome` 还在 await 网络时 hash 已被注入成 `#/ghx/repo/...`，`paintHome` 回来后无条件写 `#app`，把已渲染的仓库页整页盖掉（标题是仓库名、内容是仓库列表）
