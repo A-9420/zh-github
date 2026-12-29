@@ -1,3 +1,41 @@
+## v5.40.10 (2026-12-29 · code 93)
+
+- 深链真正的根因是竞态：首页 `renderHome` 还在 await 网络时 hash 已被注入成 `#/ghx/repo/...`，`paintHome` 回来后无条件写 `#app`，把已渲染的仓库页整页盖掉（标题是仓库名、内容是仓库列表）
+- 新增 `homeHashOK()` 守卫：`paintHome` / `renderHome` 首行判断当前 hash 是否仍是首页，不是则直接返回，不写任何 DOM
+- 深链注入同值 hash 时手动派发 `HashChangeEvent`（不支持降级 `Event`）；页面未就绪仍走 `pendingJs` 在 onPageFinished 补发
+- **误触收口**：`归档全部复刻（N）` / `已归档（N）` 从排序条右侧整条移除，搬进首页「操作」组做整行热区；分组头右侧「展开/收起」独立 44px 热区（真机两入口垂直相距约 890 CSS px）
+- 打开 WebView 远程调试（`setWebContentsDebuggingEnabled`），真机可 `adb forward` + CDP 直接读 DOM / `__JSE` / hash，坐标与手势不再靠猜
+- 路由层异常写入 `__JSE`；诊断页「运行状态」新增深链一行
+- 真机实测（Redmi Note 12 Turbo / Android 15）：深链冷启进 `A-9420/zh-github` 仓库页、`__JSE` 为空；分组展开/收起生效；归档入口 onclick 正常；排序条无危险按钮
+- t93 扩到 23 条断言；t89 32 / t90 23 / t91 25 / t92 15 全绿；三端 html 逐字节一致
+
+## v5.40.9 (2026-12-29 · code 92)
+
+- 首页排序条不再挂「归档全部复刻（N）」与「🗄 已归档（N）」：真机上它贴在第一个分组头的「展开」旁边，点「展开」撞出批量归档确认框（已多次取消、未执行）
+- 两个入口搬进首页「操作」组，做成整行 44px 热区，副标题注明「二次确认后才执行 · 把复刻仓库设为只读」；二次确认与 ghArchiveMany 调用链不变
+- 分组头右侧「展开/收起」独立热区：`min-width:52px` / `min-height:44px` / 左侧留 16px，不再与标题和相邻按钮粘连
+- 深链 `macang://repo/...` 修复：同值 hash 赋值不触发 `hashchange` 导致「标题变了、内容不动」，改为同值时手动派发 `HashChangeEvent`（失败降级 `Event`），页面未就绪仍走 `pendingJs` 在 onPageFinished 补发
+- 路由层异常不再静默：`gxTry` 的 catch 写入 `window.__JSE`（`route: xxx`），记录 `window.__routeLast`
+- 诊断页「运行状态」新增深链一行：本次收到的 hash / 注入次数 / 最近一次路由
+- t93 新增 19 条断言；t89 32 / t90 23 / t91 25 / t92 15 全绿；三端 html 逐字节一致
+
+## v5.40.8 (2026-12-29 · code 91)
+
+- 新增 `window.__JSE` 全局 JS 错误收集：window error（捕获阶段）+ unhandledrejection，最多 30 条，记录 `文件:行:列`
+- 诊断页新增「最近 JS 报错」区块：可一键复制全部、可清空后复现
+- `failBar` 的「刷新失败」文案追加最近一条错误位置，界面直接看得到崩在哪一行
+- `#gxRef` / `#gxSort` / `#gxPack` / `#gxFind` / `#gxIssueState` 裸绑定全部改为先取元素再绑，元素缺失不再中断整页渲染
+- t92 新增 15 条断言；t90 23 / t89 32 / t91 25 全绿
+
+## v5.40.7 (2026-12-29 · code 90)
+
+- 附件行按钮 30px→40px 高、最小宽 34→52px；`.row.asset` 整行可点，轻点行身转给主按钮（APK=装 / 其他=下载），点按钮本身不被行身吞掉
+- 行内 🗑 移除，改长按 0.55 秒出「复制链接 / 下载 / 删除」菜单；长按后的 click 被 `data-long` 抑制，删除仍需二次确认
+- 分组头 `min-height:44px`，移动端 `.tab` 44px，卡片内 `.panel .btn-sm` 40px
+- 「装」点击即 `disabled` + 文案「…」，6 秒防连点
+- 发布页顶部新增一致性状态行：一致/不一致/清单缺失三种文案，不一致时直接指认该装哪一条
+- t91 点按热区回归 25 条新增；t90 23 / t89 32 全绿；三端 html 逐字节一致
+
 ## v5.40.6 (2026-12-29 · code 89)
 
 - 版本清单加 60 秒时效：`window.__mfT`，过期或为空即重取，取失败保留旧值继续渲染
