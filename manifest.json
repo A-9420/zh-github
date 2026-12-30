@@ -18,17 +18,18 @@
     "versionCode": 110
   },
   "keyvault": {
-    "version": "v3.8.2",
-    "versionCode": 39,
-    "apk": "macang-keyvault-v3.8.2.apk",
-    "size": 119339,
-    "sha256": "7b70dc806cd320afa6c693f43ff799c810dc83bb87afd2e0804626d82e12c843",
-    "uploadedAt": "2026-12-30T15:56:00+08:00",
-    "url": "https://aka.doubaocdn.com/s/LVWaUmQ34X"
+    "version": "v3.8.3",
+    "versionCode": 40,
+    "file": "macang-keyvault-v3.8.3.apk",
+    "size": 123435,
+    "sha256": "432fc1534dae8d28cdaa92aea6ed9c36c9a10e413f4d44ab499a328fbe86d398",
+    "url": "https://aka.doubaocdn.com/s/UXJTDfiB7Z",
+    "uploadedAt": "2026-12-30T16:40:00+08:00"
   },
   "assets": {
     "apk": "macang-v6.11.1.apk",
     "size": 435321,
     "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498"
-  }
+  },
+  "keyvaultNote": "v3.8.3：签名完成即预检「目标包 vs 本机已装包」的包名/版本/证书；签名不一致或版本回退时先说明原因并给一键去卸载，不再让安装器只显示「安装失败」。"
 }
