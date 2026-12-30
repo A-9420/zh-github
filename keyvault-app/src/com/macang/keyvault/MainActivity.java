@@ -10,6 +10,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -2387,12 +2389,15 @@ public class MainActivity extends Activity {
 
                     final byte[] fOut = out;
                     final String fFp = r.fingerprintSha256();
+                    String mline = "";
+                    try { mline = "\n" + metaLine(out); } catch (Throwable ignoredM) { }
                     final String fInfo = "输入  " + sizeText(src.length)
                             + "\n输出  " + sizeText(out.length)
                             + "\n耗时  " + ms + " ms"
                             + "\n方案  v2（Android 7.0+）"
                             + "\n别名  " + r.alias
-                            + "\n私钥  " + (signKeySource == null ? "本机当前密钥" : "保险箱 · " + signKeySource);
+                            + "\n私钥  " + (signKeySource == null ? "本机当前密钥" : "保险箱 · " + signKeySource)
+                            + mline;
                     ui.post(new Runnable() {
                         @Override public void run() {
                             busy.dismiss();
@@ -2429,9 +2434,177 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    /** v3.8.1：签名包写进 cache/out，交给壳内 OutProvider（targetSdk 34 不能用 file://） */
+    // ================= v3.8.3：安装前冲突预检 =================
+
+    /** APK 头里的身份信息（包名 / 版本 / 签名证书 SHA-256 前 8 字节） */
+    static final class ApkMeta {
+        String pkg;
+        long vc = -1;
+        String ver;
+        String cert;
+        String err;
+    }
+
+    static String sha256Hex(byte[] b) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(b);
+            StringBuilder sb = new StringBuilder();
+            for (byte x : d) sb.append(String.format("%02x", x));
+            return sb.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 读待装 APK 的包名/版本/证书 */
+    ApkMeta metaOf(byte[] data) {
+        ApkMeta m = new ApkMeta();
+        try {
+            File f = new File(getCacheDir(), "meta-chk.apk");
+            writeAll(f, data);
+            PackageInfo pi = getPackageManager()
+                    .getPackageArchiveInfo(f.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+            f.delete();
+            if (pi == null) { m.err = "系统读不出这个 APK 的包信息（不是完整 APK，或已损坏）"; return m; }
+            m.pkg = pi.packageName;
+            m.vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            m.ver = pi.versionName;
+            StringBuilder hx = new StringBuilder();
+            if (pi.signingInfo != null) {
+                android.content.pm.Signature[] sa = pi.signingInfo.getApkContentsSigners();
+                if (sa != null && sa.length > 0) hx.append(sha256Hex(sa[0].toByteArray()));
+            }
+            m.cert = shortFp(hx.toString());
+        } catch (Throwable t) {
+            m.err = "解析失败：" + t;
+        }
+        return m;
+    }
+
+    /** 本机已装同名包的版本与证书；未安装返回 null */
+    ApkMeta installedOf(String pkg) {
+        if (pkg == null) return null;
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+            ApkMeta m = new ApkMeta();
+            m.pkg = pi.packageName;
+            m.vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            m.ver = pi.versionName;
+            StringBuilder hx = new StringBuilder();
+            if (pi.signingInfo != null) {
+                android.content.pm.Signature[] sa = pi.signingInfo.getApkContentsSigners();
+                if (sa != null && sa.length > 0) hx.append(sha256Hex(sa[0].toByteArray()));
+            }
+            m.cert = shortFp(hx.toString());
+            return m;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 指纹缩成 xx:xx:xx:xx 便于肉眼比 */
+    static String shortFp(String hex) {
+        if (hex == null || hex.length() < 8) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 8; i += 2) {
+            if (sb.length() > 0) sb.append(':');
+            sb.append(hex.substring(i, i + 2).toUpperCase(Locale.US));
+        }
+        return sb.toString();
+    }
+
+    /** 判定：'ok' 可直接装 / 'conflict' 签名不一致 / 'downgrade' 版本回退 / 'unknown' */
+    String judgeInstall(ApkMeta target, ApkMeta installed) {
+        if (target == null || target.err != null) return "unknown";
+        if (installed == null) return "ok";
+        if (target.cert != null && target.cert.length() > 0
+                && installed.cert != null && installed.cert.length() > 0
+                && !target.cert.equalsIgnoreCase(installed.cert)) return "conflict";
+        if (target.vc >= 0 && installed.vc >= 0 && target.vc < installed.vc) return "downgrade";
+        return "ok";
+    }
+
+    /** 签名完成卡上多给一行：这份包装上去会遇到什么 */
+    String metaLine(byte[] apk) {
+        ApkMeta t = metaOf(apk);
+        if (t == null || t.err != null) return "目标包  读取失败（可能不是标准 APK）";
+        ApkMeta in = installedOf(t.pkg);
+        String r = judgeInstall(t, in);
+        StringBuilder sb = new StringBuilder();
+        sb.append("目标包  ").append(t.pkg).append(" · ").append(t.ver).append("（").append(t.vc).append("）");
+        if (in == null) {
+            sb.append("\n预检  本机没装这个包，可直接安装");
+        } else if ("conflict".equals(r)) {
+            sb.append("\n预检  ⚠ 本机已装同名包，签名不一致（本包 ").append(t.cert)
+                    .append(" / 已装 ").append(in.cert).append("）")
+                    .append("\n      系统一定拒绝覆盖安装，只能先卸载已装应用再装（会清掉它的数据）");
+        } else if ("downgrade".equals(r)) {
+            sb.append("\n预检  ⚠ 本机已装更高版本 ").append(in.ver).append("（").append(in.vc)
+                    .append("），装这份会被拦「已安装更高版本」，需先卸载旧版");
+        } else {
+            sb.append("\n预检  本机已装同名包且签名一致，可以直接覆盖安装");
+        }
+        return sb.toString();
+    }
+
+    /** v3.8.3：点「直接安装」先跑预检，冲突时把原因说清楚，并给一键去卸载 */
     void installSigned() {
         if (signOutBytes == null) { toast("还没有签名结果"); return; }
+        final ApkMeta t = metaOf(signOutBytes);
+        if (t == null || t.err != null) {
+            errDialog("这份包可能装不上", (t == null ? "解析失败" : t.err)
+                    + "\n\n不是标准单 APK（例如只有拆分包、或文件被截断）时，系统安装器只会笼统报「安装失败」。");
+            return;
+        }
+        final ApkMeta in = installedOf(t.pkg);
+        final String r = judgeInstall(t, in);
+        if ("ok".equals(r)) { installNow(); return; }
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        TextView why = tv("目标包  " + t.pkg + " · " + t.ver + "（" + t.vc + "）"
+                + "\n本机已装  " + in.ver + "（" + in.vc + "）"
+                + "\n本包签名  " + t.cert
+                + "\n已装签名  " + in.cert
+                + "\n\n"
+                + ("conflict".equals(r)
+                    ? "签名不一致 = 系统认定这是「另一个应用」，覆盖安装一定失败（小米安装器只会显示「安装失败」，不给原因）。"
+                    : "这是版本回退，系统默认拦截「已安装更高版本」。")
+                + "\n只能先卸载本机已装的「" + appLabelOf(t.pkg) + "」，再装这份（卸载会清掉它的数据与登录状态）。",
+                12, C_TEXT);
+        why.setLineSpacing(dp(3), 1f);
+        body.addView(why);
+
+        TextView go = pill("🧹 去卸载已装的「" + appLabelOf(t.pkg) + "」", false,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            Intent s = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + t.pkg));
+                            s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(s);
+                        } catch (Throwable e) {
+                            toast("打不开应用信息页：" + e);
+                        }
+                    }
+                });
+        go.setPadding(dp(10), dp(10), dp(10), dp(10));
+        body.addView(go, blockLp());
+
+        shell("⚠ 这份包装不上的原因", null, body, "仍然尝试安装", 0, new Act() {
+            @Override public void run() { installNow(); }
+        }, "取消").show();
+    }
+
+    String appLabelOf(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (Throwable t) { return pkg; }
+    }
+
+    /** v3.8.1：签名包写进 cache/out，交给壳内 OutProvider（targetSdk 34 不能用 file://） */
+    void installNow() {
         String base = signSrcName == null ? "app" : signSrcName;
         if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
         final String fn = safeName(base) + "-signed.apk";
