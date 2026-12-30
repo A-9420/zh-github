@@ -29,6 +29,10 @@ public class ReleasesPage extends Page {
     private List<Map<String, Object>> list;
     private boolean loading = false;
 
+    /** v6.10.0：apk 名 → 同版本 `.apk.sha256` 附件里读到的指纹，进页面就补，附件行直接显示短码 */
+    private static final java.util.HashMap<String, String> shaOfApk = new java.util.HashMap<String, String>();
+    private static boolean shaLoaded = false;
+
     public ReleasesPage(NativeActivity h, String full) {
         super(h);
         this.full = full;
@@ -131,9 +135,15 @@ public class ReleasesPage extends Page {
                     final String url = Json.str(a, "browser_download_url");
                     RowItem ar = new RowItem(c);
                     boolean apk = nm.toLowerCase().endsWith(".apk");
-                    ar.set("", nm, kb(Json.l(a, "size", 0)));
+                    String sub = kb(Json.l(a, "size", 0));
+                    if (apk) {
+                        String sh = shaOfApk.get(nm);
+                        if (sh != null && sh.length() >= 8) sub += " · sha " + sh.substring(0, 8);
+                    }
+                    ar.set("", nm, sub);
                     ar.setIcon(apk ? "box" : "zip");
-                    ar.right = apk ? "安装" : "复制";
+                    boolean using = apk && nm.toLowerCase().endsWith("v" + curVer + ".apk") && curVer.length() > 0;
+                    ar.right = !apk ? "复制" : (using ? "正在用" : "安装");
                     final long size = Json.l(a, "size", 0);
                     ar.onRow = new RowItem.OnRow() {
                         public void onRow(RowItem it) {
@@ -274,6 +284,81 @@ public class ReleasesPage extends Page {
     }
 
     /** 一行一个附件：名称 | 字节数 | SHA-256（Release API 不给，留空由钥匙箱按本机文件补） | 下载地址 */
+    /** v6.10.0：进发布页就补指纹。先读仓库根 release-index.json（走 api.github.com，国内手机也通），
+     * 再对索引里没有的版本退回读同版本 `.sha256` 附件。附件行直接显示 sha 短码。 */
+    private void startShaLoad() {
+        if (shaLoaded || list == null) return;
+        shaLoaded = true;
+        loadIndex();
+    }
+
+    private void loadIndex() {
+        String url = GhApi.API + "/repos/" + full + "/contents/release-index.json?ref=main";
+        com.macang.app.core.Http.get(url, Store.get(com.macang.app.core.AppCtx.get()).token(), 15000,
+                new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                int got = 0;
+                if (r.ok() && r.body != null) {
+                    try {
+                        String b64 = Json.str(Json.parse(r.body), "content").replace("\n", "").replace("\r", "");
+                        String txt = new String(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), "UTF-8");
+                        Object root = Json.parse(txt);
+                        for (Object it : Json.arr(Json.obj(root).get("items"))) {
+                            String nm = Json.str(it, "name");
+                            String sh = Json.str(it, "sha256").toLowerCase(java.util.Locale.US);
+                            if (nm.length() > 0 && sh.matches("[0-9a-f]{64}")) { shaOfApk.put(nm, sh); got++; }
+                        }
+                    } catch (Throwable ignored) { }
+                }
+                if (got > 0) host.rebuild();
+                startShaAssets();
+            }
+        });
+    }
+
+    private void startShaAssets() {
+        final java.util.List<String[]> jobs = new java.util.ArrayList<String[]>();
+        for (Map<String, Object> rel : list) {
+            java.util.Map<String, String> m = new java.util.HashMap<String, String>();
+            for (Object a : Json.arr(rel.get("assets"))) {
+                String n2 = Json.str(a, "name");
+                if (n2 == null) continue;
+                String low = n2.toLowerCase(java.util.Locale.US);
+                if (low.endsWith(".sha256")) m.put(low.substring(0, low.lastIndexOf(".sha256")), Json.str(a, "browser_download_url"));
+            }
+            for (Object a : Json.arr(rel.get("assets"))) {
+                String n2 = Json.str(a, "name");
+                if (n2 == null) continue;
+                if (!n2.toLowerCase(java.util.Locale.US).endsWith(".apk")) continue;
+                if (shaOfApk.containsKey(n2)) continue;
+                String u = m.get(n2.toLowerCase(java.util.Locale.US));
+                if (u != null) jobs.add(new String[]{n2, u});
+            }
+        }
+        if (jobs.isEmpty()) return;
+        fetchShaOne(jobs, 0);
+    }
+
+    private int added = 0;
+
+    private void fetchShaOne(final java.util.List<String[]> jobs, final int i) {
+        if (i >= jobs.size()) { if (added > 0) host.rebuild(); return; }
+        com.macang.app.core.Http.get(jobs.get(i)[1], Store.get(com.macang.app.core.AppCtx.get()).token(), 12000,
+                new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                if (r.ok()) {
+                    String t = r.body == null ? "" : r.body.trim().toLowerCase(java.util.Locale.US);
+                    if (t.length() > 64) t = t.substring(0, 64);
+                    if (t.matches("[0-9a-f]{64}") && !shaOfApk.containsKey(jobs.get(i)[0])) {
+                        shaOfApk.put(jobs.get(i)[0], t);
+                        added++;
+                    }
+                }
+                fetchShaOne(jobs, i + 1);
+            }
+        });
+    }
+
     /**
      * v6.9.0：只导出 APK（zip/说明不再混进来），并且顺着同版本的 `xxx.apk.sha256` 附件
      * 把指纹补上——清单落到钥匙箱里才是「能核对的包」，而不是只有名字和链接。
@@ -310,6 +395,8 @@ public class ReleasesPage extends Page {
     private void fetchSha(final java.util.List<String[]> rows, final java.util.List<String> shaUrls,
                           final String[] shas, final int i) {
         if (i >= rows.size()) { emitInventory(rows, shas); return; }
+        String cached = shaOfApk.get(rows.get(i)[0]);
+        if (cached != null && cached.length() == 64) { shas[i] = cached; fetchSha(rows, shaUrls, shas, i + 1); return; }
         String u = shaUrls.get(i);
         if (u.length() == 0) { fetchSha(rows, shaUrls, shas, i + 1); return; }
         com.macang.app.core.Http.get(u, Store.get(com.macang.app.core.AppCtx.get()).token(), 15000, new com.macang.app.core.Http.Cb() {
@@ -317,7 +404,7 @@ public class ReleasesPage extends Page {
                 if (r.ok()) {
                     String t = r.body == null ? "" : r.body.trim().toLowerCase(java.util.Locale.US);
                     if (t.length() > 64) t = t.substring(0, 64);
-                    if (t.matches("[0-9a-f]{64}")) shas[i] = t;
+                    if (t.matches("[0-9a-f]{64}")) { shas[i] = t; shaOfApk.put(rows.get(i)[0], t); }
                 }
                 fetchSha(rows, shaUrls, shas, i + 1);
             }
@@ -348,6 +435,7 @@ public class ReleasesPage extends Page {
                 list = items;
                 loading = false;
                 if (!fromCache) host.rebuild();
+                startShaLoad();
             }
 
             public void fail(int code, String msg) {
