@@ -110,13 +110,13 @@ jobs:
           TAG="$GITHUB_REF_NAME"
           gh release view "$TAG" >/dev/null 2>&1 \
             || gh release create "$TAG" --title "码仓 $TAG" --generate-notes
-          # v6.9.0：同时挂 <apk>.sha256，码仓「复制发布清单」会把指纹一起带进钥匙箱
-          for f in dist/macang-v*.apk; do
-            sha256sum "$f" | awk '{print $1}' > "$f.sha256"
-            echo "$(cat "$f.sha256")  $(basename "$f")" > "$f.sha256.txt"
-            mv "$f.sha256.txt" "$f.sha256"
-          done
-          gh release upload "$TAG" dist/macang-v*.apk dist/macang-v*.apk.sha256 --clobber
+          # v6.11.0：只挂本次 tag 的包 —— 以前用 dist/macang-v*.apk 通配，把 dist/ 里遗留的
+          # 旧包（如 macang-v5.40.11.apk）每个 Release 都重复挂一遍，污染发布清单
+          V="${TAG#v}"
+          F="dist/macang-v$V.apk"
+          [ -f "$F" ] || { echo "没找到 $F"; ls -l dist; exit 1; }
+          sha256sum "$F" | awk '{print $1}' > "$F.sha256"
+          gh release upload "$TAG" "$F" "$F.sha256" --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size) B"' 
 
       - name: 追加 release-index.json（名称 | 字节数 | 指纹，码仓/钥匙箱直接读）
@@ -126,7 +126,7 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -e
-          python3 tools/merge-release-index.py dist/macang-v*.apk "$TAG_NAME"
+          python3 tools/merge-release-index.py "dist/macang-v${TAG_NAME#v}.apk" "$TAG_NAME"
 
 
         if: failure() || cancelled()
