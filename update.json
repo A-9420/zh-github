@@ -1,15 +1,15 @@
 {
-  "version": "6.3.0",
-  "code": 100,
+  "version": "6.4.0",
+  "code": 101,
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "体验版。发布页 APK 附件可直接装（App 内下载 → 系统安装器），上传发布显示字节级进度百分比，tag 已存在时自动改为向已有 Release 追加附件。",
+  "note": "刷新即清缓存：主动刷新不再先吐旧快照。发布页 APK 附件继续支持一键安装。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/BvFXAHuHnS",
-  "apk_name": "macang-v6.3.0.apk",
+  "apk": "https://aka.doubaocdn.com/s/9t5JAGoJkS",
+  "apk_name": "macang-v6.4.0.apk",
   "size": 431225,
-  "sha256": "a3bea9b10a53887de36977fdf8361e4ffd9ec50557c034175d20371408ea0233",
+  "sha256": "8480864863eab513c1bfe28ec139446ae2a3c32398469d72c4c0e3b564d22b5c",
   "pc": "https://aka.doubaocdn.com/s/NUqNtuznCp",
   "pc_name": "码仓-电脑版-v5.40.11.zip",
   "pc_size": 248271,
@@ -17,12 +17,9 @@
   "lanzou": "https://wwbmq.lanzouv.com/b01bjz0mni",
   "lanzou_password": "5r7k",
   "notes": [
-    "发布页：APK 附件右侧改为「安装」，点开可选「下载并安装」或「复制直链」——官方包不再需要先复制链接再去浏览器",
-    "发布页：状态栏直接标注「APK 可直接装」",
-    "上传发布：上传过程显示字节级百分比（Http 增加 Prog 进度回调）",
-    "上传发布：tag 已存在（422）不再报错死路，自动改为向已有 Release 追加附件",
-    "上传发布：完成提示补充「回发布页可复制直链/直接安装」",
-    "UA 统一为 MaCang/6.3 native"
+    "下拉刷新 / 点「刷新」会先清掉本地列表快照，再走网络（首页、云端、组织、趋势）",
+    "首次进入与切页仍用缓存秒开，不会白屏",
+    "发布页 APK 附件可直接装（点附件 → 下载并安装）"
   ],
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.3.0"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.4.0"
 }
