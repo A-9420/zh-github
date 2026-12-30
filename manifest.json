@@ -18,18 +18,18 @@
     "versionCode": 110
   },
   "keyvault": {
-    "version": "v3.8.6",
-    "versionCode": 43,
-    "file": "macang-keyvault-v3.8.6.apk",
-    "size": 127531,
-    "sha256": "41dfd3995449803028d6dacd7b84c06595b33004044656ca8ec9038176529c09",
-    "url": "https://aka.doubaocdn.com/s/LSGZRKsOqJ",
-    "uploadedAt": "2026-12-30T16:40:00+08:00"
+    "version": "v3.8.10",
+    "versionCode": 47,
+    "file": "macang-keyvault-v3.8.10.apk",
+    "size": 131627,
+    "sha256": "1405d3a4b16c49a12c43335bdd869e01735bb9e61dfd434441f8c888ec0bf529",
+    "url": "https://aka.doubaocdn.com/s/YZLYsxYq0V",
+    "uploadedAt": "2026-12-30T20:43:00+08:00"
   },
   "assets": {
     "apk": "macang-v6.11.1.apk",
     "size": 435321,
     "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498"
   },
-  "keyvaultNote": "v3.8.6：签名时若原包已有 v1/v2/v3 签名直接覆盖重签（旧 META-INF 签名条目一并剥离）；签名包一键固定存「下载/码仓/私钥」（授权一次，目录自动创建）；安装前预检签名冲突与版本回退。"
+  "keyvaultNote": "v3.8.10：签名包落盘到「下载/码仓/私钥」时同一文件名直接覆盖（不再生成 -signed (1)(2)）；预检文案落成字段，装好后结果卡即时显示「本机已装的就是这一份」；待装/待授权状态落盘，进程被杀仍能续装；授权页返回后自动接着装，不再需要再点一次「直接安装」。"
 }
