@@ -1,34 +1,34 @@
 {
   "project": "码仓",
-  "version": "v6.10.0",
-  "versionCode": 107,
-  "path": "根目录/码仓/v6.10.0/",
+  "version": "v6.10.1",
+  "versionCode": 108,
+  "path": "根目录/码仓/v6.10.1/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-30T11:25:00+08:00",
+  "uploadedAt": "2026-12-30T11:40:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.10.0/",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.10.0"
+    "dir": "项目工程/码仓/版本迭代记录/v6.10.1/",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.10.1"
   },
   "apk": {
-    "name": "macang-v6.10.0-native.apk",
+    "name": "macang-v6.10.1-native.apk",
     "size": 435321,
-    "sha256": "840c11e82762b03cb5028535c8793cb40f9ce5378b6b1c67dcd2236c0a7267d5",
-    "url": "https://aka.doubaocdn.com/s/jUDON2f0PM",
-    "versionCode": 107
+    "sha256": "5a3fea13f7d3774c02d054f27eda98649ff7513f794a57c03dcf174b30f3010f",
+    "url": "https://aka.doubaocdn.com/s/5PHn9dgnIM",
+    "versionCode": 108
   },
   "keyvault": {
-    "version": "v3.6.0",
-    "versionCode": 34,
-    "apk": "macang-keyvault-v3.6.0.apk",
+    "version": "v3.6.1",
+    "versionCode": 35,
+    "apk": "macang-keyvault-v3.6.1.apk",
     "size": 115243,
-    "sha256": "3296f53d0893925582d61a6b9e6e18fffb446dd624e63a387f5b391fbc3ff820",
-    "uploadedAt": "2026-12-30T11:25:00+08:00",
-    "url": "https://aka.doubaocdn.com/s/Zz9SVzCYKa"
+    "sha256": "ca605c1f3fc4f59e559bb20fe54da1a6c4af9d065d2565fd8202e6033d7f27e3",
+    "uploadedAt": "2026-12-30T11:40:00+08:00",
+    "url": "https://aka.doubaocdn.com/s/NpGOOXLbez"
   },
   "assets": {
-    "apk": "macang-v6.10.0.apk",
+    "apk": "macang-v6.10.1.apk",
     "size": 435321,
-    "sha256": "840c11e82762b03cb5028535c8793cb40f9ce5378b6b1c67dcd2236c0a7267d5"
+    "sha256": "5a3fea13f7d3774c02d054f27eda98649ff7513f794a57c03dcf174b30f3010f"
   }
 }
