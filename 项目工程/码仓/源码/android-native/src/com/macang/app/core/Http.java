@@ -15,6 +15,9 @@ public final class Http {
 
     public interface Cb { void done(Resp r); }
 
+    /** 上传进度回调（工作线程调用，UI 需自行切主线程）；sent/total 为字节 */
+    public interface Prog { void p(long sent, long total); }
+
     public static final class Resp {
         public int code;
         public String body = "";
@@ -58,9 +61,15 @@ public final class Http {
     /** 上传本地文件（GitHub assets 接口：请求体就是文件本体，raw 流式，不整包进内存） */
     public static void postFile(final String url, final String token, final java.io.File f,
                                 final String mime, final Cb cb) {
+        postFile(url, token, f, mime, null, cb);
+    }
+
+    /** 带字节进度的上传（v6.3.0：发布表单显示百分比） */
+    public static void postFile(final String url, final String token, final java.io.File f,
+                                final String mime, final Prog prog, final Cb cb) {
         POOL.execute(new Runnable() {
             public void run() {
-                final Resp r = doPostFile(url, token, f, mime);
+                final Resp r = doPostFile(url, token, f, mime, prog);
                 back(cb, r);
             }
         });
@@ -95,7 +104,7 @@ public final class Http {
         return new String(bo.toByteArray(), "UTF-8");
     }
 
-    private static Resp doPostFile(String url, String token, java.io.File f, String mime) {
+    private static Resp doPostFile(String url, String token, java.io.File f, String mime, Prog prog) {
         Resp r = new Resp();
         HttpURLConnection c = null;
         java.io.FileInputStream in = null;
@@ -105,7 +114,7 @@ public final class Http {
             c.setConnectTimeout(15000);
             c.setReadTimeout(180000);
             c.setDoOutput(true);
-            c.setRequestProperty("User-Agent", "MaCang/6.1 native");
+            c.setRequestProperty("User-Agent", "MaCang/6.3 native");
             c.setRequestProperty("Accept", "application/vnd.github+json");
             c.setRequestProperty("Content-Type", mime == null || mime.length() == 0
                     ? "application/octet-stream" : mime);
@@ -115,7 +124,15 @@ public final class Http {
             in = new java.io.FileInputStream(f);
             byte[] buf = new byte[65536];
             int n;
-            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            long sent = 0, total = f.length(), last = 0;
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+                sent += n;
+                if (prog != null && (sent - last >= 262144 || sent >= total)) {
+                    last = sent;
+                    try { prog.p(sent, total); } catch (Throwable ignored) { }
+                }
+            }
             os.flush();
             os.close();
             r.code = c.getResponseCode();
@@ -139,7 +156,7 @@ public final class Http {
             c.setConnectTimeout(15000);
             c.setReadTimeout((int) Math.max(20000, timeoutMs));
             c.setInstanceFollowRedirects(true);
-            c.setRequestProperty("User-Agent", "MaCang/6.1 native");
+            c.setRequestProperty("User-Agent", "MaCang/6.3 native");
             if (token != null && token.length() > 0 && url.contains("api.github.com")) {
                 c.setRequestProperty("Authorization", "Bearer " + token);
             }
@@ -187,7 +204,7 @@ public final class Http {
             c.setConnectTimeout((int) Math.min(15000, timeoutMs));
             c.setReadTimeout((int) timeoutMs);
             c.setInstanceFollowRedirects(true);
-            c.setRequestProperty("User-Agent", "MaCang/6.0 native");
+            c.setRequestProperty("User-Agent", "MaCang/6.3 native");
             c.setRequestProperty("Accept", accept == null ? "application/vnd.github+json" : accept);
             c.setRequestProperty("Accept-Encoding", "gzip");
             if (token != null && token.length() > 0) {
