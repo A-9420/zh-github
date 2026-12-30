@@ -391,7 +391,9 @@ public class MainActivity extends Activity {
             if (signOutBytes == null) { toast("没有可保存的签名结果"); return; }
             try {
                 writeAll(uri, signOutBytes);
-                toast("\u2705 已保存签名后的 APK");
+                String sn = "signed.apk";
+                try { sn = android.provider.DocumentsContract.getDocumentId(uri); } catch (Throwable ignored) { }
+                toast("\u2705 已保存；在文件管理的「下载 / Download」里找 *-signed.apk，点开即可安装");
             } catch (final Throwable t) {
                 errDialog("保存失败", String.valueOf(t.getMessage()));
             }
@@ -1605,7 +1607,14 @@ public class MainActivity extends Activity {
         String p = uri.getLastPathSegment();
         if (p == null) return null;
         int slash = p.lastIndexOf('/');
-        return slash >= 0 ? p.substring(slash + 1) : p;
+        if (slash >= 0) p = p.substring(slash + 1);
+        // v3.8.0：SAF 常常只给 "document:84296"，以前直接当文件名，显示与保存都成了怪名字
+        if (p.startsWith("document:")) p = p.substring("document:".length());
+        if (p.startsWith("raw:")) p = p.substring("raw:".length());
+        int colon = p.lastIndexOf(':');
+        if (colon >= 0) p = p.substring(colon + 1);
+        if (!p.toLowerCase(Locale.US).endsWith(".apk")) p = p + ".apk";
+        return p;
     }
 
     /** 自动读到的三项摆出来给人过目，只需要决定要不要补一条下载地址 */
@@ -2249,11 +2258,22 @@ public class MainActivity extends Activity {
             res.addView(subHeadLocal("证书 SHA-256"));
             res.addView(monoText(signOutFp));
 
-            TextView save = pill("💾 保存签名包", true, new View.OnClickListener() {
+            // v3.8.0：先给「直接安装」——不用去文件管理器翻，装完的包就在这
+            TextView inst = pill("📲 直接安装这份签名包", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { installSigned(); }
+            });
+            inst.setPadding(dp(10), dp(10), dp(10), dp(10));
+            res.addView(inst, blockLp());
+
+            TextView save = pill("💾 另存为文件（可拷到别的手机）", false, new View.OnClickListener() {
                 @Override public void onClick(View v) { startSaveSigned(); }
             });
             save.setPadding(dp(10), dp(10), dp(10), dp(10));
             res.addView(save, blockLp());
+
+            res.addView(tv("点「直接安装」会用系统安装器打开；如果被拦「已安装更高版本」或签名不同，"
+                    + "先卸载旧版再装。另存为文件默认落在你选的目录（一般是「下载 / Download」）。",
+                    11, C_MUTED));
             p.addView(res, cardLp());
         }
 
@@ -2268,19 +2288,24 @@ public class MainActivity extends Activity {
         catch (Throwable t) { errDialog("无法打开文件选择器", String.valueOf(t.getMessage())); }
     }
 
+    /** v3.8.0：文件名清洗（冒号等字符在 Android/SAF 里会报错或被截断） */
+    static String safeName(String n) {
+        if (n == null || n.length() == 0) n = "signed.apk";
+        n = n.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (n.length() == 0) n = "signed.apk";
+        return n;
+    }
+
     void onSignSrcPicked(Uri uri) {
         try {
             byte[] all = readAll(uri);
-            String name = uri.getLastPathSegment();
-            if (name == null) name = "input.apk";
-            int slash = name.lastIndexOf('/');
-            if (slash >= 0) name = name.substring(slash + 1);
+            String name = displayNameOf(uri);
             if (all.length < 1024) throw new IllegalArgumentException("文件只有 " + all.length + " B，不像 APK");
             if (!(all[0] == 'P' && all[1] == 'K')) {
                 throw new IllegalArgumentException("开头不是 PK，这不是 ZIP/APK 结构");
             }
             signSrcBytes = all;
-            signSrcName = name;
+            signSrcName = safeName(name);
             signOutBytes = null;
             signOutFp = null;
             signOutInfo = null;
@@ -2404,6 +2429,50 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    /** v3.8.1：签名包写进 cache/out，交给壳内 OutProvider（targetSdk 34 不能用 file://） */
+    void installSigned() {
+        if (signOutBytes == null) { toast("还没有签名结果"); return; }
+        String base = signSrcName == null ? "app" : signSrcName;
+        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
+        final String fn = safeName(base) + "-signed.apk";
+        // v3.8.2：没开「安装未知应用」时先去授权，再回来点一次即可
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                errDialog("还差一步授权：允许本应用安装应用",
+                        "系统要求「安装未知应用」权限才能拉起安装器。\n"
+                                + "点确定后把「允许来自此来源的应用」打开，再回来点「直接安装」。\n"
+                                + "（也可先点「另存为文件」，在文件管理的「下载 / Download」里点开安装）");
+                try {
+                    Intent s = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()));
+                    s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(s);
+                } catch (Throwable ignored2) { }
+                return;
+            }
+        } catch (Throwable ignored) { }
+        try {
+            // v3.8.1：Provider 已移入壳 dex（壳在 createProvider 之前就加载），业务侧只按 URI 字符串引用
+            java.io.File dir = new java.io.File(getCacheDir(), "out");
+            if (!dir.exists()) dir.mkdirs();
+            for (java.io.File old : dir.listFiles()) {
+                if (old.getName().toLowerCase(Locale.US).endsWith(".apk")) old.delete();
+            }
+            final java.io.File f = new java.io.File(dir, fn);
+            writeAll(f, signOutBytes);
+            Uri u = Uri.parse("content://com.macang.keyvault.out/out/" + Uri.encode(fn));
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            toast("已交给系统安装器：" + fn);
+        } catch (final Throwable t) {
+            errDialog("拉起安装器失败",
+                    "本机可能没开启「安装未知应用」权限，或系统安装器不接受该文件。\n"
+                            + "可点「另存为文件」保存到下载目录，再用文件管理器点开安装。\n原始信息：" + t);
+        }
+    }
+
     void startSaveSigned() {
         if (signOutBytes == null) return;
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -2411,7 +2480,12 @@ public class MainActivity extends Activity {
         i.setType("application/vnd.android.package-archive");
         String base = signSrcName == null ? "app" : signSrcName;
         if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
-        i.putExtra(Intent.EXTRA_TITLE, base + "-signed.apk");
+        i.putExtra(Intent.EXTRA_TITLE, safeName(base) + "-signed.apk");
+        // v3.8.2：保存对话框默认落在「下载 / Download」，和提示文案一致，省得用户到处找
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            i.putExtra("android.provider.extra.INITIAL_URI",
+                    Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload"));
+        }
         try { startActivityForResult(i, REQ_SIGN_SAVE); }
         catch (Throwable t) { errDialog("无法打开保存对话框", String.valueOf(t.getMessage())); }
     }
@@ -2792,6 +2866,18 @@ public class MainActivity extends Activity {
             os.flush();
         } finally {
             os.close();
+        }
+    }
+
+    /** v3.8.0：按真实文件写盘（安装签名包用） */
+    void writeAll(File f, byte[] data) throws Exception {
+        if (f.getParentFile() != null && !f.getParentFile().exists()) f.getParentFile().mkdirs();
+        FileOutputStream fos = new FileOutputStream(f);
+        try {
+            fos.write(data);
+            fos.flush();
+        } finally {
+            fos.close();
         }
     }
 
