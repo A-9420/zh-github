@@ -37,7 +37,7 @@ public class RepoPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { store.clearCache(); load(); }   // v6.5.0：详情页刷新也先清快照
+        if ("refresh".equals(key)) load();
     }
 
     public View build() {
