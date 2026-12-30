@@ -1,3 +1,17 @@
+## v6.3.0 · 2026-12-30 · 发布体验版（code 100）
+
+### 新增
+- **发布页 APK 附件可直接装**：附件行右侧由「复制直链」改为「安装」，点开弹窗二选一——「下载并安装」（App 内 `Http.download` 落到 share 目录 → `Updater.install` 交系统安装器）或「复制直链」。发布页状态栏同步标注「APK 可直接装」。
+- **上传进度百分比**：`Http` 新增 `Prog` 回调（`postFile` 带 256KB 节流上报 `sent/total`），发布表单按钮显示「上传 1/2 62%」。
+- **tag 冲突自愈**：建 Release 返回 422（tag 已存在）时不再死路报错，改走 `GhApi.getReleaseByTag` 拿到既有 Release id 后继续上传附件。
+
+### 改
+- `Http` UA 统一为 `MaCang/6.3 native`；`GhApi.uploadAsset` 增加带进度重载。
+
+### 真机验收（Redmi Note 12 Turbo / Android 15）
+- 原生上传链路首次真实跑通：tag `t-upload-1` + `kv-test.apk`（98 859 B）→ App 内建 Release 并上传 → GitHub 侧 `assets[0].state=uploaded`（随后已清理该测试 Release 与 tag）。
+- 发布页 APK 行显示「安装」，弹窗标题/大小/两键均正确。
+
 ## v6.2.0 · 2026-12-30 · 稳定性版（code 99）
 
 ### 修（真机必现缺陷）
