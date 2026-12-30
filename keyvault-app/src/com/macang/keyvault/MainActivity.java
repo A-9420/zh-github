@@ -129,6 +129,8 @@ public class MainActivity extends Activity {
     final HashMap<String, X509Gen.Result> detailCache = new HashMap<String, X509Gen.Result>();
     // v3.5.0：「已发布的包」默认只列最近 6 条，展开态只写内存（不持久化——用户明确不要记忆展开）
     boolean relExpanded = false;
+    // v3.6.0：给「缺指纹」的老记录补指纹时，强制写到这个包名下（同名覆盖，不新增一条）
+    String fixReleaseName = null;
     String entryTarget = null;     // 保险箱条目详情看的是哪一条
     EditText fSignPw;
 
@@ -866,6 +868,17 @@ public class MainActivity extends Activity {
                         toast("清单已复制（" + releaseRecords(keySha).size() + " 条）");
                     }
                 }));
+                // v3.6.0：缺指纹的老包能补，装了哪个版本能核对
+                String missName = firstMissingSha(keySha);
+                if (missName != null) {
+                    final String mn = missName;
+                    rc.addView(linkBtn("🔎 给「" + mn + "」补指纹（选 APK 自动读）", new View.OnClickListener() {
+                        @Override public void onClick(View v) { fixMissingSha(keySha, mn); }
+                    }));
+                }
+                rc.addView(linkBtn("✓ 核对本机装的码仓是不是这把钥匙签的", new View.OnClickListener() {
+                    @Override public void onClick(View v) { checkInstalledApk(keySha); }
+                }));
             }
             p.addView(rc, cardLp());
         }
@@ -1328,7 +1341,132 @@ public class MainActivity extends Activity {
                 .setNegativeButton("取消", null).show();
     }
 
-    /** v3.5.0：解析并入库；只收 .apk（zip/说明贴进来也丢掉），其余字段可空 */
+    /**
+     * v3.6.0：缺指纹的老记录（老版本 Release 没挂 .sha256，清单里那一段就是空的）。
+     * 返回第一条缺指纹的包名，没有就 null。
+     */
+    String firstMissingSha(String keySha) {
+        for (String line : releaseRecords(keySha)) {
+            String[] f = line.split("\\|", 6);
+            if (f.length < 4) continue;
+            if (f[3].length() != 64) return f[1];
+        }
+        return null;
+    }
+
+    /** 选一次同一份 APK，读指纹写回原有那条（同名覆盖），不新增记录 */
+    void fixMissingSha(String keySha, String name) {
+        fixReleaseName = name;
+        regKeySha = keySha;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, REQ_REG_APK); }
+        catch (Throwable t) { errDialog("无法打开文件选择器", String.valueOf(t.getMessage())); }
+    }
+
+    /**
+     * v3.6.0：核对「本机装着的码仓」是不是这把钥匙签出来的。
+     * 读已安装包的 versionName + 它自己的 base.apk，现算 SHA-256，和已登记记录比对。
+     */
+    void checkInstalledApk(final String keySha) {
+        final Dialog busy = busyDialog("正在读取本机已安装的码仓…");
+        busy.show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String pkg = "com.macang.app";
+                String ver = "";
+                String path = null;
+                String sha = "";
+                String err = null;
+                try {
+                    android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(pkg, 0);
+                    ver = pi.versionName == null ? "" : pi.versionName;
+                    path = pi.applicationInfo == null ? null : pi.applicationInfo.publicSourceDir;
+                    if (path == null) throw new Throwable("系统没给出安装包路径");
+                    java.io.File f = new java.io.File(path);
+                    if (!f.canRead()) throw new Throwable("安装包不可读（系统限制）");
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    java.io.FileInputStream fis = new java.io.FileInputStream(f);
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = fis.read(buf)) > 0) md.update(buf, 0, n);
+                    fis.close();
+                    byte[] d = md.digest();
+                    StringBuilder hx = new StringBuilder();
+                    for (byte b : d) hx.append(String.format("%02x", b));
+                    sha = hx.toString();
+                } catch (Throwable t) {
+                    err = t.getClass().getSimpleName().equals("NameNotFoundException")
+                            ? "本机没装码仓" : String.valueOf(t.getMessage());
+                }
+                final String fVer = ver, fSha = sha, fPath = path, fErr = err;
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        busy.dismiss();
+                        showInstalledResult(keySha, fVer, fSha, fPath, fErr);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    void showInstalledResult(String keySha, String ver, String sha, String path, String err) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        if (err != null) {
+            box.addView(kvLine("结果", err, C_TEXT, 13));
+            shell("核对本机已装的码仓", null, box, "关闭", 0, null, null);
+            return;
+        }
+        // 找记录：文件名里带这个版本号的第一条
+        String hitName = null, hitSha = "";
+        for (String line : releaseRecords(keySha)) {
+            String[] f = line.split("\\|", 6);
+            if (f.length < 4) continue;
+            if (ver.length() > 0 && f[1].contains(ver)) { hitName = f[1]; hitSha = f[3]; break; }
+        }
+        box.addView(kvLine("本机装着", "macang v" + ver, C_TEXT, 13));
+        box.addView(kvLine("安装包", path == null ? "-" : path, C_MUTED, 10));
+        LinearLayout h1 = new LinearLayout(this);
+        h1.setOrientation(LinearLayout.VERTICAL);
+        h1.setPadding(0, dp(10), 0, 0);
+        h1.addView(tv("本机现算的 SHA-256", 11, C_MUTED));
+        TextView a = monoText(sha); a.setTextSize(10); h1.addView(a);
+        box.addView(h1);
+
+        String verdict;
+        int color;
+        if (hitName == null) {
+            verdict = "钥匙箱里没有 v" + ver + " 这条记录 —— 到「粘贴清单批量登记」把这一版登记进来再核。";
+            color = C_MUTED;
+        } else if (hitSha.length() != 64) {
+            verdict = "找到记录「" + hitName + "」，但它没有指纹，没法比。用上面的「补指纹」选一份同一版 APK 存进去。";
+            color = C_MUTED;
+        } else if (hitSha.equalsIgnoreCase(sha)) {
+            verdict = "指纹一致 —— 本机这个包就是记录里的「" + hitName + "」，没被换过。";
+            color = 0xFF35C759;
+        } else {
+            verdict = "指纹不一致 —— 本机这个包不是记录里「" + hitName + "」该是的那一份，别当官方包用。";
+            color = 0xFFFF3B30;
+        }
+        if (hitName != null) {
+            box.addView(kvLine("记录里的包", hitName, C_TEXT, 12));
+            LinearLayout h2 = new LinearLayout(this);
+            h2.setOrientation(LinearLayout.VERTICAL);
+            h2.setPadding(0, dp(6), 0, 0);
+            h2.addView(tv("记录里的 SHA-256", 11, C_MUTED));
+            TextView b2 = monoText(hitSha.length() == 64 ? hitSha : "（空）"); b2.setTextSize(10); h2.addView(b2);
+            box.addView(h2);
+        }
+        TextView vv = tv(verdict, 12, color);
+        vv.setLineSpacing(dp(4), 1f);
+        vv.setPadding(0, dp(12), 0, 0);
+        box.addView(vv);
+        shell("核对本机已装的码仓", null, box, "关闭", 0, null, null);
+    }
+
+    /** 逐行解析并入库，返回成功条数；同名覆盖靠 addReleaseRecord 保证 */
     int parseReleaseLines(String keySha, String text) {
         if (text == null) return 0;
         int n = 0;
@@ -1457,7 +1595,10 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
 
-        box.addView(kvLine("包文件名", name, C_TEXT, 13));
+        box.addView(kvLine("包文件名", fixReleaseName != null ? fixReleaseName : name, C_TEXT, 13));
+        if (fixReleaseName != null) {
+            box.addView(kvLine("补指纹", "写回原有记录「" + fixReleaseName + "」，不新增条目", 0xFF35C759, 11));
+        }
         box.addView(kvLine("大小", fmtSize(size), C_MUTED, 12));
         LinearLayout hb = new LinearLayout(this);
         hb.setOrientation(LinearLayout.VERTICAL);
@@ -1472,11 +1613,14 @@ public class MainActivity extends Activity {
         final EditText uE = input("https://…（留空就只存包本身）", "");
         box.addView(uE);
 
-        shell("登记已发布的包", "确认这是用这把钥匙签出来的官方包。", box, "保存", 0, new Act() {
+        final String finalName = fixReleaseName != null ? fixReleaseName : name;
+        shell(fixReleaseName != null ? "补指纹" : "登记已发布的包",
+                "确认这是用这把钥匙签出来的官方包。", box, "保存", 0, new Act() {
             @Override public void run() {
                 String u = uE.getText().toString().trim();
-                addReleaseRecord(keySha, name, size, apkSha, u);
-                toast("已登记：" + name);
+                addReleaseRecord(keySha, finalName, size, apkSha, u);
+                fixReleaseName = null;
+                toast("已登记：" + finalName);
                 render(PAGE_DETAIL);
             }
         }, "取消").show();
