@@ -147,6 +147,24 @@ public final class GhApi {
         });
     }
 
+    /** 按 tag 查已有 Release（v6.3.0：tag 冲突时改为追加附件，而不是让用户改 tag） */
+    public static void getReleaseByTag(String full, String tag, final ObjCb cb) {
+        Http.get(API + "/repos/" + full + "/releases/tags/" + q(tag), tok(), 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, r.msg());
+            }
+        });
+    }
+
+    /** 上传附件（带字节进度，v6.3.0） */
+    public static void uploadAsset(String full, long releaseId, java.io.File f, String label,
+                                   Http.Prog prog, final Http.Cb cb) {
+        String url = "https://uploads.github.com/repos/" + full + "/releases/" + releaseId
+                + "/assets?name=" + q(f.getName()) + (label != null && label.length() > 0 ? "&label=" + q(label) : "");
+        Http.postFile(url, tok(), f, "application/octet-stream", prog, cb);
+    }
+
     /** 上传附件：走 uploads.github.com 的 media 类型（大文件也稳） */
     public static void uploadAsset(String full, long releaseId, java.io.File f, String label, final Http.Cb cb) {
         String url = "https://uploads.github.com/repos/" + full + "/releases/" + releaseId
