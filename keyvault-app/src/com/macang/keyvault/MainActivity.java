@@ -1319,6 +1319,20 @@ public class MainActivity extends Activity {
         in.setGravity(Gravity.TOP | Gravity.START);
         in.setPadding(dp(12), dp(10), dp(12), dp(10));
         in.setBackground(bg(0xFF0B0F14, dp(10), C_BORDER, 1));
+        // v3.6.1：弹窗一打开就把系统剪贴板里的清单填进来（以前只给 hint，用户得长按手动粘贴，
+        // 手机上这一步特别费劲）。剪贴板为空才留空让用户自己贴。
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
+                    && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                String clip = cs == null ? "" : cs.toString().trim();
+                if (clip.length() > 0) {
+                    in.setText(clip);
+                    in.setSelection(clip.length());
+                }
+            }
+        } catch (Throwable ignored) { }
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
