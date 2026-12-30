@@ -1,0 +1,107 @@
+package com.macang.app.router;
+
+import android.net.Uri;
+
+/**
+ * 路由解析（单点）。
+ * 只由 DeepLinkGate（NativeActivity 的 handleIntent）调用，H5 侧不再自行解析 hash。
+ * 语义对齐 route-map.json：macang://repo/{owner}/{name}[/releases] ≙ #/ghx/repo/{owner}/{name}[/releases]
+ */
+public final class NativeRouter {
+
+    public static final int HOME = 0;
+    public static final int REPO = 1;
+    public static final int RELEASES = 2;
+    public static final int MINE = 3;
+    public static final int SETTINGS = 4;
+    public static final int LOGIN = 5;
+    public static final int CLOUD = 6;
+    public static final int TREND = 7;
+    public static final int NEWREPO = 8;
+    public static final int WEB = 9;       // 未原生化域 → 交回 H5（hash 原样透传）
+
+    public static final class Route {
+        public int kind = HOME;
+        public String owner = "";
+        public String name = "";
+        public String full = "";
+        public String tail = "";           // 子页（releases / issues / code …）
+        public String hash = "";           // 交回 H5 的原始 hash
+        public String raw = "";
+
+        public String toString() {
+            return "Route{kind=" + kind + ", full=" + full + ", tail=" + tail + ", hash=" + hash + "}";
+        }
+    }
+
+    /** 解析 macang:// 深链 */
+    public static Route parse(Uri u) {
+        Route r = new Route();
+        if (u == null) return r;
+        r.raw = u.toString();
+        StringBuilder b = new StringBuilder();
+        if (u.getHost() != null) b.append(u.getHost());
+        if (u.getPath() != null) b.append(u.getPath());
+        String path = b.toString().replaceAll("^/+", "").replaceAll("/+$", "");
+        String q = u.getQuery();
+        String hash = "#/" + path + (q != null && q.length() > 0 ? "?" + q : "");
+        return parseHash(hash, path);
+    }
+
+    /** 解析 hash（H5 兜底跳转时也用同一套，保证两端语义一致） */
+    public static Route parseHash(String hash, String path) {
+        Route r = new Route();
+        r.hash = hash == null ? "" : hash;
+        String p = path;
+        if (p == null) {
+            p = (hash == null ? "" : hash);
+            if (p.startsWith("#")) p = p.substring(1);
+            p = p.replaceAll("^/+", "").replaceAll("/+$", "");
+        }
+        String[] seg = p.split("/");
+        String head = seg.length > 0 ? seg[0] : "";
+
+        if (p.length() == 0) { r.kind = HOME; return r; }
+        if ("mine".equals(head)) { r.kind = MINE; return r; }
+        if ("settings".equals(head)) { r.kind = SETTINGS; return r; }
+        if ("login".equals(head)) { r.kind = LOGIN; return r; }
+        if ("home".equals(head)) { r.kind = HOME; return r; }
+        if ("cloud".equals(head)) { r.kind = CLOUD; return r; }
+        if ("trend".equals(head) || "hot".equals(head)) { r.kind = TREND; return r; }
+        if ("new".equals(head)) { r.kind = NEWREPO; return r; }
+
+        // ghx | repo：{owner}/{name}[ /releases | /issues | /code … ]
+        int base = ("ghx".equals(head) || "repo".equals(head)) ? 1 : 0;
+        if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3) {
+            r.owner = seg[1];
+            r.name = seg[2];
+            r.full = r.owner + "/" + r.name;
+            r.tail = seg.length >= 4 ? seg[3] : "";
+            if ("releases".equals(r.tail)) r.kind = RELEASES;
+            else if (r.tail.length() == 0) r.kind = REPO;
+            else { r.kind = WEB; r.hash = "#/ghx/" + r.full + "/" + r.tail + suffixTail(seg, 4, hash); }
+            return r;
+        }
+        // 其它 → H5
+        r.kind = WEB;
+        r.hash = hash != null && hash.length() > 0 ? hash : "#/" + p;
+        return r;
+    }
+
+    private static String suffixTail(String[] seg, int from, String hash) {
+        StringBuilder b = new StringBuilder();
+        for (int i = from; i < seg.length; i++) b.append('/').append(seg[i]);
+        if (hash != null) {
+            int qi = hash.indexOf('?');
+            if (qi >= 0) b.append(hash.substring(qi));
+        }
+        return b.toString();
+    }
+
+    /** 给 H5 的深链串 */
+    public static String toMacang(String hash) {
+        String h = hash == null ? "" : hash;
+        if (h.startsWith("#/")) h = h.substring(2);
+        return "macang://" + h.replaceAll("^/+", "");
+    }
+}
