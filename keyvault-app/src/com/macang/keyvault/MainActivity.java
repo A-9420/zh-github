@@ -1406,7 +1406,7 @@ public class MainActivity extends Activity {
     View buildVaultPage() {
         LinearLayout p = pageBox();
 
-        TextView d = tv("点一行的别名进去看它的内容；🔑 密钥条目点进去就是这把私钥的全部信息。别名可以用中文。", 11, C_MUTED);
+        TextView d = tv("列表只显示别名；点别名进下一层看内容。🔑 条目点进去是这把私钥的全部信息（含已发布的包）。别名可用中文。", 11, C_MUTED);
         d.setPadding(dp(4), 0, dp(4), dp(2));
         d.setLineSpacing(dp(3), 1f);
         p.addView(d);
@@ -1440,13 +1440,9 @@ public class MainActivity extends Activity {
                             render(PAGE_DETAIL);
                         } else {
                             entryTarget = en.name;
+                            detailFrom = PAGE_VAULT;
                             render(PAGE_ENTRY);
                         }
-                    }
-                }, isKs ? null : new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        copy(en.value);
-                        toast("已复制：" + en.name);
                     }
                 }), lp);
             }
