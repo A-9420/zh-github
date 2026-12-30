@@ -1,3 +1,10 @@
+## 钥匙箱 v3.8.2 · 2026-12-30 · （code 39）签名完成的包可直接安装
+
+- **3.8.0 启动即崩（已修）**：`OutProvider` 原本在业务 dex 里，系统实例化 ContentProvider 的时机拿不到内存加载的业务 dex → `ClassNotFoundException` 秒退。改为放进壳 `classes.dex`（`shellsrc/com/macang/keyvault/OutProvider.java`），业务侧只用 URI 字符串。
+- **点「直接安装」只回「没有权限安装」（已修）**：补 `REQUEST_INSTALL_PACKAGES`；未授权时前置检查并跳「安装未知应用」授权页，回来再点即拉起系统安装器（真机实测安装器显示「3.8.2 -> 3.7.0，安装来源：码仓钥匙箱」）。
+- 待签 APK 显示名改真实文件名（不再 `document:84296`），文件名清洗非法字符；「另存为」默认落 `下载 / Download`。
+- 产物 119 339 B，sha256 `7b70dc80…c843`，直链 https://aka.doubaocdn.com/s/LVWaUmQ34X
+
 ## v6.2.0 · 2026-12-30 · 稳定性版（code 99）
 
 ### 修（真机必现缺陷）
