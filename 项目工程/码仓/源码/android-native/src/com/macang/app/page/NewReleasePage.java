@@ -197,6 +197,28 @@ public class NewReleasePage extends Page {
                     }
 
                     public void fail(int code, String msg) {
+                        if (code == 422) {
+                            status.setText("tag " + tag + " 已存在，改为向已有发布追加附件 …");
+                            GhApi.getReleaseByTag(full, tag, new GhApi.ObjCb() {
+                                public void ok(Map<String, Object> item, boolean fromCache) {
+                                    long id = Json.l(item, "id", 0);
+                                    if (id == 0) {
+                                        busy = false;
+                                        submit.setText("创建发布并上传");
+                                        status.setText("没查到 tag " + tag + " 对应的发布");
+                                        return;
+                                    }
+                                    uploadAll(id, 0);
+                                }
+
+                                public void fail(int c2, String m2) {
+                                    busy = false;
+                                    submit.setText("创建发布并上传");
+                                    status.setText("按 tag 查发布失败：" + m2);
+                                }
+                            });
+                            return;
+                        }
                         busy = false;
                         submit.setText("创建发布并上传");
                         String m = msg != null && msg.length() > 0 ? msg : ("HTTP " + code);
@@ -210,16 +232,27 @@ public class NewReleasePage extends Page {
         if (i >= files.size()) {
             busy = false;
             submit.setText("创建发布并上传");
-            status.setText("发布完成 · 附件 " + files.size() + " 个");
+            status.setText("发布完成 · 附件 " + files.size() + " 个 · 回发布页可复制直链/直接安装");
             host.toast("发布完成");
             host.goBack();
             host.rebuild();
             return;
         }
         final File f = files.get(i);
-        submit.setText("上传 " + (i + 1) + "/" + files.size() + "…");
+        final int order = i + 1, count = files.size();
+        final String head = "上传 " + order + "/" + count;
+        submit.setText(head + "…");
         status.setText("正在上传 " + f.getName() + "（" + kb(f.length()) + "）…");
-        GhApi.uploadAsset(full, releaseId, f, "", new com.macang.app.core.Http.Cb() {
+        GhApi.uploadAsset(full, releaseId, f, "", new com.macang.app.core.Http.Prog() {
+            public void p(final long sent, final long total) {
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        int pct = total > 0 ? (int) (sent * 100 / total) : 0;
+                        submit.setText(head + " " + pct + "%");
+                    }
+                });
+            }
+        }, new com.macang.app.core.Http.Cb() {
             public void done(com.macang.app.core.Http.Resp r) {
                 if (r.ok()) {
                     uploadAll(releaseId, i + 1);
