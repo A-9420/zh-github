@@ -141,6 +141,8 @@ public class MainActivity extends Activity {
     String srcPrecheck = null;
     /** 刚装好的目标包，用于结果卡「打开这个 App」 */
     String installedPkg = null;
+    /** v3.8.19：签名记录页的包名筛选词（空=全部） */
+    String histFilter = "";
     /** 保存目录授权已失效（系统回收），下次落盘前需重新授权 */
     boolean saveTreeBroken = false;
     String pendingPkg = null;
@@ -2533,7 +2535,8 @@ public class MainActivity extends Activity {
                         + "  · 预检显示「签名一致」→ 直接覆盖装，原应用数据保留\n"
                         + "  · 预检显示「签名不一致」→ 系统必然报「安装失败」，必须先卸载已装的那个，再装这份\n"
                         + "  · 被 MIUI「频繁安装应用」拦下 → 点「📂 打开 下载/码仓/私钥」，在文件管理器里点这个 APK 也能装\n\n"
-                        + "在电脑上装：adb install -r 「下载/码仓/私钥/原名-signed.apk」",
+                        + "在电脑上装：adb install -r 「下载/码仓/私钥/原名-signed.apk」\n\n"
+                        + "小提示：点「🚀 打开「X」」时 MIUI 第一次会问一次「想要打开 X，是否允许」，选「始终允许」之后就不再问。",
                         null, "📂 打开目录", 0, new Act() {
                             @Override public void run() { openSavedDir(); }
                         }, "知道了").show();
@@ -2848,6 +2851,8 @@ public class MainActivity extends Activity {
                                 for (byte b : d) hx.append(String.format("%02x", b));
                                 String base = signSrcName == null ? "signed.apk" : signSrcName;
                                 addReleaseRecord(fFp, base, fOut.length, hx.toString(), "");
+                                addSignLog(signKeySource == null ? "本机当前密钥" : "保险箱·" + signKeySource,
+                                        pkgNameOf(fOut), outNameFor(base));
                             } catch (Exception ignored) {}
                             // v3.8.18：签完当场就判「本机已装且一致」，结果卡才会出现「打开 App」
                             syncInstalledPill();
@@ -2910,6 +2915,189 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** v3.8.19：勾选行的统一文案——大小 + 将产出的文件名（重签覆盖关系一眼可见） */
+    String batchRowText(ApkItem it, boolean on) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(on ? "☑  " : "☐  ").append(it.name).append("\n     ").append(sizeText(it.size));
+        if (it.size <= 0) sb.append("   ⚠ 空文件（多半是上次写失败的残留）");
+        String prod = outNameFor(it.name);
+        boolean selfIsProduct = it.name.toLowerCase(Locale.US).endsWith("-signed.apk");
+        sb.append("\n     → ").append(prod);
+        if (selfIsProduct) sb.append("（本身已是产物，重签=同名覆盖）");
+        return sb.toString();
+    }
+
+    /**
+     * v3.8.19：批量签名前先预检——把「签完也装不上」和「已经是产物」的包先挑出来，
+     * 不再等签完才在结果里看到一串 ✗。
+     */
+    void startBatch(final java.util.List<Uri> uris) {
+        if (uris == null || uris.isEmpty()) { toast("没有要签的包"); return; }
+        final Dialog busy = busyDialog("正在预检 " + uris.size() + " 个包…");
+        busy.show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final java.util.List<Uri> okList = new java.util.ArrayList<Uri>();
+                final java.util.List<String> conflicts = new java.util.ArrayList<String>();
+                final java.util.List<String> skipped = new java.util.ArrayList<String>();
+                // v3.8.19：预检必须按「签完之后是谁」来判——产物一定是本机密钥签的，
+                // 所以拿本机密钥证书短指纹去比已装，而不是拿源包自己的证书（那会把能签的包误判成装不上）
+                String myShort = null;
+                try {
+                    byte[] ks2 = null;
+                    String pw2 = null;
+                    String typed2 = fSignPw == null ? "" : fSignPw.getText().toString().trim();
+                    if (signKeySource == null) {
+                        if (vault.hasKeystore()) {
+                            ks2 = vault.readKeystore();
+                            pw2 = typed2.length() > 0 ? typed2 : vault.password();
+                        }
+                    } else {
+                        String[] kp2 = vault.readKeystoreEntry(signKeySource);
+                        if (kp2 != null) {
+                            ks2 = Base64.decode(kp2[0], Base64.NO_WRAP);
+                            pw2 = typed2.length() > 0 ? typed2 : kp2[1];
+                        }
+                    }
+                    if (ks2 != null && pw2 != null && pw2.length() > 0) {
+                        X509Gen.Result rr = X509Gen.inspect(ks2, pw2, signKeySource == null ? vault.alias() : null);
+                        myShort = shortFp(rr.fingerprintSha256().replace(":", ""));
+                    }
+                } catch (Throwable ignoredFp) { }
+                for (Uri u : uris) {
+                    String nm = "?";
+                    try {
+                        nm = safeName(displayNameOf(u));
+                        byte[] b = readAll(u);
+                        if (b == null || b.length < 1024 || !(b[0] == 'P' && b[1] == 'K')) {
+                            conflicts.add(nm + "：读不出 APK 结构");
+                            continue;
+                        }
+                        if (nm.toLowerCase(Locale.US).endsWith("-signed.apk")) {
+                            skipped.add(nm);
+                            continue;
+                        }
+                        ApkMeta pm = metaOf(b);
+                        if (pm == null || pm.err != null) {
+                            conflicts.add(nm + "：读不出包信息（不是标准 APK）");
+                            continue;
+                        }
+                        ApkMeta in = installedOf(pm.pkg);
+                        boolean conflict = false, downgrade = false;
+                        if (in != null) {
+                            if (myShort != null && in.cert != null && in.cert.length() > 0) {
+                                conflict = !in.cert.equalsIgnoreCase(myShort);
+                            } else {
+                                String r0 = judgeInstall(pm, in);
+                                conflict = "conflict".equals(r0);
+                                downgrade = "downgrade".equals(r0);
+                            }
+                            if (!conflict && pm.vc >= 0 && in.vc >= 0 && pm.vc < in.vc) downgrade = true;
+                        }
+                        if (conflict) {
+                            conflicts.add(nm + "：本机已装的「" + appLabelOf(pm.pkg) + "」是别的证书（" + in.cert
+                                    + "），用本机密钥签完（" + (myShort == null ? "?" : myShort) + "）仍不一致，只能先卸载再装");
+                        } else if (downgrade) {
+                            conflicts.add(nm + "：版本低于已装的 " + in.ver + "，系统会拦版本回退");
+                        } else {
+                            okList.add(u);
+                        }
+                    } catch (Throwable e) {
+                        conflicts.add(nm + "：" + diagOf(e));
+                    }
+                }
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        busy.dismiss();
+                        if (conflicts.isEmpty() && skipped.isEmpty()) { signBatch(uris); return; }
+                        showBatchPlan(okList, conflicts, skipped, uris);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** v3.8.19：批量预检结果——只签能装的 / 全部照签 / 取消 */
+    void showBatchPlan(final java.util.List<Uri> okList, final java.util.List<String> conflicts,
+                       final java.util.List<String> skipped, final java.util.List<Uri> all) {
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(18), dp(18), dp(16));
+        box.setBackground(bg(C_CARD2, dp(18), C_BORDER, dp(1)));
+        TextView ttl = tv("批量预检 · 签之前先看清楚", 15, C_TEXT);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(ttl);
+
+        TextView basis = tv("判定依据：签出来的包一定用本机密钥，所以拿「本机密钥证书」比本机已装证书。", 10, C_MUTED);
+        basis.setPadding(0, dp(6), 0, 0);
+        box.addView(basis);
+        TextView cnt = tv("能装 " + okList.size() + " 个 · 装不上 " + conflicts.size()
+                + " 个 · 已是产物 " + skipped.size() + " 个", 12,
+                conflicts.isEmpty() && skipped.isEmpty() ? C_GREEN_LT : C_AMBER);
+        cnt.setPadding(0, dp(8), 0, 0);
+        box.addView(cnt);
+
+        if (!conflicts.isEmpty()) {
+            StringBuilder sb = new StringBuilder("会失败（签名冲突 / 版本回退 / 文件不对）：\n");
+            for (String c : conflicts) sb.append("⚠ ").append(c).append("\n");
+            TextView t = tv(sb.toString(), 11, C_RED);
+            t.setPadding(0, dp(8), 0, 0);
+            t.setLineSpacing(dp(3), 1f);
+            box.addView(t);
+        }
+        if (!skipped.isEmpty()) {
+            StringBuilder sb = new StringBuilder("已经是产物，再签只是同名覆盖：\n");
+            for (String sk : skipped) sb.append("⏭ ").append(sk).append("\n");
+            TextView t = tv(sb.toString(), 11, C_AMBER);
+            t.setPadding(0, dp(8), 0, 0);
+            t.setLineSpacing(dp(3), 1f);
+            box.addView(t);
+        }
+
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setPadding(0, dp(14), 0, 0);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        TextView only = pill("只签能装的 " + okList.size() + " 个", true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                if (okList.isEmpty()) { toast("能装的是 0 个：先卸载冲突应用，或换一个包"); return; }
+                signBatch(okList);
+            }
+        });
+        btns.addView(only, blp);
+        btns.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(44)));
+        TextView allGo = pill("全部照签", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); signBatch(all); }
+        });
+        btns.addView(allGo, blp);
+        box.addView(btns);
+
+        TextView cancel = linkBtn("取消，回去调整勾选", new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        box.addView(cancel);
+
+        int width = (int) (getResources().getDisplayMetrics().widthPixels - dp(40));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setBackgroundColor(0xAA000000);
+        wrap.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(width, WRAP, Gravity.CENTER);
+        wrap.addView(box, clp);
+        d.setContentView(wrap);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout(MATCH, MATCH);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        d.show();
+    }
+
     /** v3.8.14：不依赖系统选择器多选，直接在已授权目录里勾 */
     void showBatchPicker() {
         if (savedTree() == null) {
@@ -2963,9 +3151,7 @@ public class MainActivity extends Activity {
         listBox.setPadding(0, dp(10), 0, 0);
         for (int i = 0; i < items.size(); i++) {
             final int idx = i;
-            String szLine = sizeText(items.get(i).size);
-            if (items.get(i).size <= 0) szLine = szLine + "   ⚠ 空文件（多半是上次写失败的残留）";
-            final TextView row = tv("☐  " + items.get(i).name + "\n     " + szLine, 13, C_TEXT);
+            final TextView row = tv(batchRowText(items.get(i), false), 13, C_TEXT);
             row.setPadding(dp(12), dp(10), dp(12), dp(10));
             row.setLineSpacing(dp(5), 1f);
             row.setBackground(bg(C_CARD, dp(10), C_BORDER, dp(1)));
@@ -2977,9 +3163,7 @@ public class MainActivity extends Activity {
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     sel[idx] = !sel[idx];
-                    String s2 = sizeText(items.get(idx).size);
-                    if (items.get(idx).size <= 0) s2 = s2 + "   ⚠ 空文件（多半是上次写失败的残留）";
-                    row.setText((sel[idx] ? "☑  " : "☐  ") + items.get(idx).name + "\n     " + s2);
+                    row.setText(batchRowText(items.get(idx), sel[idx]));
                     row.setTextColor(sel[idx] ? C_GREEN_LT : C_TEXT);
                     row.setBackground(sel[idx]
                             ? bg(0x1F3FBF6F, dp(10), C_GREEN, dp(1))
@@ -3022,7 +3206,8 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < sel.length; i++) if (sel[i]) pick.add(items.get(i).uri);
                 if (pick.isEmpty()) { toast("先勾至少一个包"); return; }
                 d.dismiss();
-                signBatch(pick);
+                // v3.8.19：先进预检，再决定签哪些
+                startBatch(pick);
             }
         });
         btns.addView(goBtn, blp);
@@ -3115,7 +3300,7 @@ public class MainActivity extends Activity {
             if (it != null && it.getUri() != null) uris.add(it.getUri());
         }
         if (uris.isEmpty()) { toast("没有选中文件"); return; }
-        signBatch(uris);
+        startBatch(uris);
     }
 
     /** v3.8.14：把一批 Uri 依次签完并覆盖写到 下载/码仓/私钥 */
@@ -3170,6 +3355,8 @@ public class MainActivity extends Activity {
                                 StringBuilder hx = new StringBuilder();
                                 for (byte b : d) hx.append(String.format("%02x", b));
                                 addReleaseRecord(r.fingerprintSha256(), nm, out.length, hx.toString(), "");
+                                addSignLog(signKeySource == null ? "本机当前密钥" : "保险箱·" + signKeySource,
+                                        pm.pkg, fn);
                                 prefs().edit().putString("keyOf:" + pm.pkg,
                                         signKeySource == null ? "__local__" : signKeySource).apply();
                             } catch (Exception ignored) { }
@@ -3250,30 +3437,69 @@ public class MainActivity extends Activity {
         LinearLayout p = pageBox();
         p.addView(tv("记录只存本机：文件名、大小、SHA-256 与时间；点一条看详情，可删记录（不删文件）。", 11, C_MUTED));
         String all = vault.meta("releases", "");
-        final java.util.List<String> lines = new java.util.ArrayList<String>();
-        for (String l : all.split("\n")) if (l.trim().length() > 0) lines.add(l);
-        if (lines.isEmpty()) {
+        final java.util.List<String> allLines = new java.util.ArrayList<String>();
+        for (String l : all.split("\n")) if (l.trim().length() > 0) allLines.add(l);
+        if (allLines.isEmpty()) {
             LinearLayout c = card();
             c.addView(tv("还没有签名记录。签过任意一个 APK 之后，这里会自动留一条。", 12, C_MUTED));
             p.addView(c, cardLp());
             return p;
         }
-        java.util.Collections.sort(lines, new java.util.Comparator<String>() {
+        java.util.Collections.sort(allLines, new java.util.Comparator<String>() {
             @Override public int compare(String a, String b) {
                 long x = tsOf(b), y = tsOf(a);
                 return x < y ? -1 : (x > y ? 1 : 0);
             }
         });
+
+        // v3.8.19：按包名/文件名筛选——只影响本页展示与 CSV 导出的范围
+        final java.util.List<String> lines = new java.util.ArrayList<String>();
+        final String qf = histFilter == null ? "" : histFilter.trim().toLowerCase(Locale.US);
+        for (String l : allLines) {
+            String[] c0 = l.split("\\|", 6);
+            String nm0 = c0.length > 1 ? c0[1].toLowerCase(Locale.US) : "";
+            if (qf.length() == 0 || nm0.contains(qf)) lines.add(l);
+        }
+
+        LinearLayout filterBar = card();
+        final EditText fFilter = input("按包名筛选（如 macang、mc）；留空=全部", histFilter == null ? "" : histFilter);
+        filterBar.addView(fFilter);
+        LinearLayout fbtns = new LinearLayout(this);
+        fbtns.setOrientation(LinearLayout.HORIZONTAL);
+        fbtns.setPadding(0, dp(8), 0, 0);
+        TextView fGo = pill("筛选", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                histFilter = fFilter.getText().toString().trim();
+                render(PAGE_HISTORY);
+            }
+        });
+        fbtns.addView(fGo, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        fbtns.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView fClr = pill("清除", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                histFilter = "";
+                fFilter.setText("");
+                render(PAGE_HISTORY);
+            }
+        });
+        fbtns.addView(fClr, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        filterBar.addView(fbtns);
+        p.addView(filterBar, cardLp());
+
         // v3.8.14：条数统计 + 一键导出清单
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, dp(8), 0, dp(6));
-        TextView cnt = tv("共 " + lines.size() + " 条（只留最近 200）", 11, C_MUTED);
+        TextView cnt = tv((qf.length() == 0
+                        ? "共 " + lines.size() + " 条（只留最近 200）"
+                        : "筛选命中 " + lines.size() + " / " + allLines.size() + " 条"),
+                11, qf.length() == 0 ? C_MUTED : C_GREEN_LT);
         bar.addView(cnt, new LinearLayout.LayoutParams(0, WRAP, 1f));
         TextView exp = linkBtn("导出清单 CSV", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (savedTree() == null) { toast("先授权保存目录，再导出"); return; }
+                // v3.8.19：导出的就是当前筛选结果，不再永远全量
                 StringBuilder sb = new StringBuilder("文件名,大小(B),SHA-256,时间,保存位置\n");
                 for (String l : lines) {
                     String[] c = l.split("\\|", 6);
@@ -3331,10 +3557,13 @@ public class MainActivity extends Activity {
             act.setPadding(0, dp(8), 0, 0);
             // v3.8.18：每行都开同一个目录太冗余，这里改成「复制这个包的完整路径」
             final String rowPath = "/sdcard/Download/码仓/私钥/" + outNameFor(nm);
-            TextView open = linkBtn("📋 复制完整路径", new View.OnClickListener() {
+            // v3.8.19：从文字链接升成按钮，点起来更明确
+            TextView open = pill("📋 复制完整路径", false, new View.OnClickListener() {
                 @Override public void onClick(View v) { copyText(rowPath); }
             });
-            act.addView(open);
+            open.setTextSize(12);
+            act.addView(open, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            act.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
             TextView del = linkDanger("删除记录", new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     shell("删除这条记录？", nm + "\n只删本机记录，不删已落盘的文件。", null, "删除", 0, new Act() {
@@ -3351,6 +3580,7 @@ public class MainActivity extends Activity {
                 @Override public void onClick(View v) {
                     shell(nameOfRecord(nm), "大小  " + sizeText(size) + "\n时间  " + timeText(tsOf(line))
                                     + "\n\nSHA-256\n" + apkSha
+                                    + "\n\n保存位置  " + rowPath
                                     + (url.length() > 0 ? "\n\n下载地址  " + url : ""),
                             null, "复制 SHA-256", 0, new Act() {
                                 @Override public void run() { copyText(apkSha); }
@@ -3360,10 +3590,106 @@ public class MainActivity extends Activity {
             p.addView(c, cardLp());
             if (++n >= 60) break;
         }
+
+        // v3.8.19：密钥使用日志——哪把密钥什么时候签了哪个包（纯本机，可导出）
+        p.addView(buildSignLogCard(), cardLp());
         return p;
     }
 
+    /** v3.8.19：追加一条密钥使用日志（最多留 300 条） */
+    void addSignLog(String alias, String pkg, String outName) {
+        try {
+            String old = prefs().getString("signlog", "");
+            StringBuilder sb = new StringBuilder();
+            sb.append(System.currentTimeMillis()).append("|")
+              .append(alias == null ? "本机当前密钥" : alias).append("|")
+              .append(pkg == null ? "?" : pkg).append("|")
+              .append(outName == null ? "?" : outName);
+            String add = sb.toString();
+            String merged = add + (old.length() > 0 ? "\n" + old : "");
+            String[] rows = merged.split("\n");
+            StringBuilder cut = new StringBuilder();
+            int keep = rows.length > 300 ? 300 : rows.length;
+            for (int i = 0; i < keep; i++) {
+                if (rows[i].trim().length() == 0) continue;
+                if (cut.length() > 0) cut.append("\n");
+                cut.append(rows[i]);
+            }
+            prefs().edit().putString("signlog", cut.toString()).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    LinearLayout buildSignLogCard() {
+        LinearLayout c = card();
+        TextView h = tv("🔑 密钥使用日志（最近 8 条）", 13, C_TEXT);
+        h.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(h);
+        String raw = prefs().getString("signlog", "");
+        java.util.List<String> rows = new java.util.ArrayList<String>();
+        for (String l : raw.split("\n")) if (l.trim().length() > 0) rows.add(l);
+        if (rows.isEmpty()) {
+            TextView e = tv("还没有记录。签过一次就会在这里留一行：时间 · 密钥 · 包名 · 产物。", 11, C_MUTED);
+            e.setPadding(0, dp(6), 0, 0);
+            c.addView(e);
+            return c;
+        }
+        StringBuilder allSb = new StringBuilder();
+        int shown = 0;
+        for (String l : rows) {
+            String[] f = l.split("\\|", 4);
+            if (f.length < 4) continue;
+            if (shown >= 8) break;
+            long ts0 = 0;
+            try { ts0 = Long.parseLong(f[0]); } catch (Throwable ignoredTs) { }
+            StringBuilder one = new StringBuilder();
+            one.append(timeText(ts0)).append("  ·  ").append(f[1])
+               .append("\n     ").append(f[2]).append("  →  ").append(f[3]);
+            TextView r = tv(one.toString(), 11, C_MUTED);
+            r.setPadding(0, dp(6), 0, 0);
+            r.setLineSpacing(dp(2), 1f);
+            c.addView(r);
+            shown++;
+        }
+        for (String l : rows) {
+            String[] f = l.split("\\|", 4);
+            if (f.length < 4) continue;
+            long ts1 = 0;
+            try { ts1 = Long.parseLong(f[0]); } catch (Throwable ignoredTs1) { }
+            allSb.append(timeText(ts1)).append("\t").append(f[1]).append("\t")
+                 .append(f[2]).append("\t").append(f[3]).append("\n");
+        }
+        final String allText = allSb.toString();
+        LinearLayout act = new LinearLayout(this);
+        act.setOrientation(LinearLayout.HORIZONTAL);
+        act.setPadding(0, dp(10), 0, 0);
+        TextView cp = pill("📋 复制全部日志", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { copyText(allText); }
+        });
+        cp.setTextSize(12);
+        act.addView(cp, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        act.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView clr = pill("清空日志", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs().edit().remove("signlog").apply();
+                toast("日志已清空（不影响签名记录与文件）");
+                render(PAGE_HISTORY);
+            }
+        });
+        clr.setTextSize(12);
+        act.addView(clr, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        c.addView(act);
+        return c;
+    }
+
     String nameOfRecord(String nm) { return nm == null ? "签名记录" : nm; }
+
+    /** v3.8.19：从已签产物里取包名（日志用），失败返回 "?" */
+    String pkgNameOf(byte[] apk) {
+        try {
+            ApkMeta m = metaOf(apk);
+            return m == null || m.pkg == null ? "?" : m.pkg;
+        } catch (Throwable t) { return "?"; }
+    }
 
     // ================= v3.8.3：安装前冲突预检 =================
 
