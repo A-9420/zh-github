@@ -41,7 +41,7 @@ public class ReleasesPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { store.clearCache(); load(); }   // v6.5.0：刷新先清本地快照
+        if ("refresh".equals(key)) load();
     }
 
     public View build() {
