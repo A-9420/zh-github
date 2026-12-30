@@ -1,7 +1,14 @@
 {
   "updated": "2026-12-30",
-  "note": "码仓官方安装包索引：名称 | 字节数 | SHA-256。码仓发布页与钥匙箱据此直接显示指纹，不再依赖 GitHub 下载域名（国内手机常连不上）。新版本由 CI 与本机发布脚本自动追加。",
+  "note": "v6.10.1：发布清单改为纯离线拼装（点一下即出）；钥匙箱 3.6.1 粘贴弹窗自动读剪贴板。",
   "items": [
+    {
+      "tag": "v6.10.1",
+      "name": "macang-v6.10.1.apk",
+      "size": 435321,
+      "sha256": "5a3fea13f7d3774c02d054f27eda98649ff7513f794a57c03dcf174b30f3010f",
+      "url": "https://github.com/A-9420/zh-github/releases/download/v6.10.1/macang-v6.10.1.apk"
+    },
     {
       "tag": "v6.9.0",
       "name": "macang-v6.9.0.apk",
