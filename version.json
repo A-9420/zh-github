@@ -1,15 +1,15 @@
 {
-  "version": "6.9.0",
-  "code": 106,
+  "version": "6.10.0",
+  "code": 107,
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "v6.9.0：「复制发布清单」只导 APK，并顺着 xxx.apk.sha256 附件把指纹补进钥匙箱，CI 打 tag 同时挂 sha256；钥匙箱 3.5.0：粘贴只收 .apk、已发布的包按版本新的在上、默认 6 条可展开、无指纹不再挂「缺指纹」。",
+  "note": "v6.10.0：发布页附件行显示 sha 短码、正在用的包标「正在用」，指纹改从仓库根 release-index.json 读（走 api.github.com，国内手机也通）；钥匙箱 3.6.0：已发布的包只显示包名+指纹短码，新增「补指纹（选 APK 自动读）」与「核对本机装的码仓是不是这把钥匙签的」。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/2MM0EDzDAN",
-  "apk_name": "macang-v6.9.0-native.apk",
+  "apk": "https://aka.doubaocdn.com/s/jUDON2f0PM",
+  "apk_name": "macang-v6.10.0-native.apk",
   "size": 435321,
-  "sha256": "2f8bd2d58f46e1bb67e1ae88a8f9fb12339caf0a103501dd569bf53184b72183",
+  "sha256": "840c11e82762b03cb5028535c8793cb40f9ce5378b6b1c67dcd2236c0a7267d5",
   "pc": "https://aka.doubaocdn.com/s/NUqNtuznCp",
   "pc_name": "码仓-电脑版-v5.40.11.zip",
   "pc_size": 248271,
@@ -18,11 +18,11 @@
   "lanzou_password": "5r7k",
   "notes": [
     "发布 tab → 仓库 → 发布页，「复制发布清单」只导 APK 且带 .sha256 指纹",
-    "钥匙箱「粘贴清单批量登记」只收 .apk，按版本新的在上，默认 6 条可展开",
+    "钥匙箱详情新增「补指纹」与「核对本机已装包」两个入口",
     "刷新即清本地缓存（首页/云端/热门/发布/详情页）",
     "上传失败自动回滚空 Release"
   ],
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.9.0",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.10.0",
   "native": true,
   "url": "https://github.com/A-9420/zh-github/releases/tag/v6.7.0"
 }
