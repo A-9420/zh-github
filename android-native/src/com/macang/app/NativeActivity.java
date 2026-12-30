@@ -1,0 +1,360 @@
+package com.macang.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+
+import com.macang.app.core.AppCtx;
+import com.macang.app.core.CrashGuard;
+import com.macang.app.core.Secret;
+import com.macang.app.core.Store;
+import com.macang.app.core.Theme;
+import com.macang.app.page.CloudPage;
+import com.macang.app.page.HomePage;
+import com.macang.app.page.LoginPage;
+import com.macang.app.page.MinePage;
+import com.macang.app.page.NewRepoPage;
+import com.macang.app.page.Page;
+import com.macang.app.page.ReleasesPage;
+import com.macang.app.page.RepoPage;
+import com.macang.app.page.SettingsPage;
+import com.macang.app.page.TabStubPage;
+import com.macang.app.page.TrendPage;
+import com.macang.app.router.NativeRouter;
+import com.macang.app.ui.BottomNav;
+import com.macang.app.ui.TopBar;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 码仓 v6.0.0 · 原生壳（宿主）
+ * 结构：自绘 TopBar / 内容区 / 自绘 BottomNav。页面由页面栈管理，底栏由本宿主在固定层承载，
+ * 页面栈的摘除/装回与根页入口一次性做对（不靠 setVisibility 猜测）。
+ * 深链唯一接收点 = 本 Activity（DeepLinkGate），H5 侧不再解析 hash。
+ */
+public class NativeActivity extends Activity {
+
+    private TopBar top;
+    private FrameLayout content;
+    private BottomNav nav;
+    private Theme theme;
+    private Store store;
+
+    private final List<Page> stack = new ArrayList<Page>();
+    private int curTab = 0;
+    private long lastBackAt = 0;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        AppCtx.set(this);
+        Secret.init(this);
+        CrashGuard.install(this);
+        theme = new Theme(this);
+        store = Store.get(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(theme.bg());
+        root.setFitsSystemWindows(true);
+
+        top = new TopBar(this);
+        top.onBack = new TopBar.OnBack() {
+            public void onBack() { goBack(); }
+        };
+        top.onAct = new TopBar.OnAct() {
+            public void onAction(String key) { dispatchAction(key); }
+        };
+
+        content = new FrameLayout(this);
+        nav = new BottomNav(this);
+        nav.onTab = new BottomNav.OnTab() {
+            public void onTab(int idx) { switchTab(idx); }
+        };
+
+        root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
+        paintSystemBars();
+
+        if (!store.logged()) {
+            open(new LoginPage(this), true);
+        } else {
+            switchTab(0);
+        }
+        handleIntent(getIntent());
+    }
+
+    public Theme theme() { return theme; }
+
+    public Store store() { return store; }
+
+    private void paintSystemBars() {
+        try {
+            getWindow().setStatusBarColor(theme.dark() ? 0xFF0D1117 : 0xFFF6F8FA);
+            getWindow().setNavigationBarColor(theme.card());
+            if (Build.VERSION.SDK_INT >= 23) {
+                int flag = theme.dark() ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(flag);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /* ================= 页面栈 ================= */
+
+    public void open(Page p, boolean asRoot) {
+        if (!asRoot && !stack.isEmpty()) {
+            try { stack.get(stack.size() - 1).onHidden(); } catch (Throwable ignored) { }
+        } else if (asRoot) {
+            for (Page q : stack) { try { q.onHidden(); } catch (Throwable ignored) { } }
+            stack.clear();
+        }
+        stack.add(p);
+        showTop();
+    }
+
+    private void showTop() {
+        if (stack.isEmpty()) return;
+        Page p = stack.get(stack.size() - 1);
+        content.removeAllViews();
+        View v = null;
+        try {
+            v = p.build();
+        } catch (Throwable e) {
+            Toast.makeText(this, "页面构建失败：" + e, Toast.LENGTH_LONG).show();
+        }
+        if (v != null) {
+            if (v.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) v.getParent()).removeView(v);   // 防御：已被挂载的 View 先摘下，绝不让 addView 抛
+            }
+            content.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        }
+        top.clearActs();
+        top.setTitle(p.title());
+        top.setSub(p.subtitle());
+        top.setBack(p.showBack() && !p.isTabRoot());
+        for (String a : p.actions()) top.act(a);
+        nav.setVisibility(p instanceof LoginPage ? View.GONE : View.VISIBLE);
+        nav.setCurrent(curTab);
+        try { p.onShown(); } catch (Throwable ignored) { }
+    }
+
+    public void refreshChrome() {
+        if (stack.isEmpty()) return;
+        Page p = stack.get(stack.size() - 1);
+        top.setTitle(p.title());
+        top.setSub(p.subtitle());
+        top.setBack(p.showBack() && !p.isTabRoot());
+        top.clearActs();
+        for (String a : p.actions()) top.act(a);
+        nav.invalidate();
+        top.invalidate();
+    }
+
+    public void rebuild() {
+        Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
+        if (p == null) return;
+        content.removeAllViews();
+        View v = p.build();
+        if (v == null) return;
+        if (v.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) v.getParent()).removeView(v);
+        }
+        content.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        top.clearActs();
+        top.setTitle(p.title());
+        top.setSub(p.subtitle());
+        top.setBack(p.showBack() && !p.isTabRoot());
+        for (String a : p.actions()) top.act(a);
+        top.invalidate();
+        nav.invalidate();
+    }
+
+    public boolean goBack() {
+        if (stack.size() > 1) {
+            Page p = stack.remove(stack.size() - 1);
+            try { p.onHidden(); } catch (Throwable ignored) { }
+            showTop();
+            return true;
+        }
+        Page root = stack.isEmpty() ? null : stack.get(0);
+        if (root != null && !root.isTabRoot()) {
+            // 根为子页（如登录、深链直达的仓库页）→ 回 tab 根
+            switchTab(curTab);
+            return true;
+        }
+        return false;
+    }
+
+    public void switchTab(int idx) {
+        curTab = idx;
+        nav.setCurrent(idx);
+        if (idx == 0) {
+            open(new HomePage(this), true);
+        } else if (idx == 3) {
+            open(new MinePage(this), true);
+        } else if (idx == 1) {
+            open(new CloudPage(this), true);
+        } else {
+            open(new TrendPage(this), true);
+        }
+    }
+
+    /* ================= 动作 ================= */
+
+    private void dispatchAction(String key) {
+        if ("theme".equals(key)) {
+            theme.setMode(theme.dark() ? "light" : "dark");
+            theme.bump();
+            paintSystemBars();
+            rebuild();
+            return;
+        }
+        // v6.6.0：刷新即清缓存统一在这里生效——以后新增页面不用各自再写一遍
+        if ("refresh".equals(key)) {
+            try { store.clearCache(); } catch (Throwable ignored) { }
+        }
+        if (!stack.isEmpty()) stack.get(stack.size() - 1).onAction(key);
+    }
+
+    /** 深链唯一入口 */
+    @Override
+    public void onNewIntent(Intent it) {
+        super.onNewIntent(it);
+        setIntent(it);
+        handleIntent(it);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        try {
+            Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
+            if (p != null) p.onShown();
+        } catch (Throwable ignored) { }
+    }
+
+    private void handleIntent(Intent it) {
+        if (it == null) return;
+        try {
+            if (!Intent.ACTION_VIEW.equals(it.getAction())) return;
+            Uri data = it.getData();
+            if (data == null) return;
+            if (!"macang".equals(data.getScheme())) {
+                openWeb(data.toString());
+                return;
+            }
+            NativeRouter.Route r = NativeRouter.parse(data);
+            dispatch(r);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void dispatch(NativeRouter.Route r) {
+        switch (r.kind) {
+            case NativeRouter.REPO:
+                open(new RepoPage(this, r.full), false);
+                break;
+            case NativeRouter.RELEASES:
+                open(new RepoPage(this, r.full), false);
+                open(new ReleasesPage(this, r.full), false);
+                break;
+            case NativeRouter.MINE:
+                switchTab(3);
+                break;
+            case NativeRouter.SETTINGS:
+                open(new SettingsPage(this), false);
+                break;
+            case NativeRouter.LOGIN:
+                open(new LoginPage(this), true);
+                break;
+            case NativeRouter.HOME:
+                switchTab(0);
+                break;
+            case NativeRouter.CLOUD:
+                switchTab(1);
+                break;
+            case NativeRouter.TREND:
+                switchTab(2);
+                break;
+            case NativeRouter.NEWREPO:
+                open(new NewRepoPage(this), false);
+                break;
+            default:
+                openWeb(r.hash);
+        }
+    }
+
+    /** 交回 H5 引擎（未原生化域 / 富文本 / 网页预览） */
+    public void openWeb(String hash) {
+        try {
+            Intent i = new Intent(this, MainActivity.class);
+            i.setAction(Intent.ACTION_VIEW);
+            i.setData(Uri.parse(NativeRouter.toMacang(hash)));
+            startActivity(i);
+        } catch (Throwable e) {
+            Toast.makeText(this, "打开网页版失败：" + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    public void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    /** 系统文件选择（原生上传附件用）；结果回传给栈顶页 */
+    public static final int REQ_PICK = 4101;
+
+    public void pickFile(String mime) {
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType(mime == null || mime.length() == 0 ? "*/*" : mime);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(i, REQ_PICK);
+        } catch (Throwable e) {
+            toast("打不开文件选择器：" + e);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
+        if (p != null) {
+            try { p.onActivityResult(req, res, data); } catch (Throwable e) { toast("处理选择结果失败：" + e); }
+        }
+    }
+
+    /** 当前栈顶页（页面间刷新用） */
+    public Page top() { return stack.isEmpty() ? null : stack.get(stack.size() - 1); }
+
+    @Override
+    public void onBackPressed() {
+        Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
+        if (p != null && p.onBack()) return;
+        if (goBack()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastBackAt < 1800) {
+            super.onBackPressed();
+        } else {
+            lastBackAt = now;
+            toast("再按一次退出");
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        for (Page p : stack) { try { p.onHidden(); } catch (Throwable ignored) { } }
+        stack.clear();
+        super.onDestroy();
+    }
+}
