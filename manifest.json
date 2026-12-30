@@ -18,18 +18,18 @@
     "versionCode": 110
   },
   "keyvault": {
-    "version": "v3.8.18",
-    "versionCode": 55,
-    "file": "macang-keyvault-v3.8.18.apk",
-    "size": 148011,
-    "sha256": "3627db941f5432f77727fda2f32d5cb11ffe3e211374bf2ea5a5f2ce4d0f9af6",
-    "url": "https://aka.doubaocdn.com/s/wfCtUWfDXd",
-    "uploadedAt": "2026-12-31T03:44:00+08:00"
+    "version": "v3.8.19",
+    "versionCode": 56,
+    "file": "macang-keyvault-v3.8.19.apk",
+    "size": 156203,
+    "sha256": "0bf3a8a2cc631f61823c62d471d93c1055c9b31083fc47dabe783dd329e3240c",
+    "url": "https://aka.doubaocdn.com/s/2rbNkiYriH",
+    "uploadedAt": "2026-12-31T04:06:00+08:00"
   },
   "assets": {
     "apk": "macang-v6.11.1.apk",
     "size": 435321,
     "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498"
   },
-  "keyvaultNote": "v3.8.13–v3.8.18：选包即体检 / 批量签名改为 App 内勾选已授权目录 / 签名记录页与 CSV 导出 / 签完当场判定「本机已装且一致」并给「打开 App」入口 / 结果卡常驻「安装包位置」绝对路径 / 「签好的包在哪、怎么装」说明 / 主装按钮按预检换文案 / 修复批量写 null 把签名包截断成 0 B / CSV 单 BOM"
+  "keyvaultNote": "v3.8.13–v3.8.19：选包即体检 / 批量签名改为 App 内勾选已授权目录 / 签名记录页与 CSV 导出 / 签完当场给「打开 App」/ 结果卡常驻安装包绝对路径 / 「签好的包在哪、怎么装」说明 / 主装按钮按预检换文案 / 批量预检三分类+产名预告 / 记录页按包名筛选 / 密钥使用日志 / 修复批量写 null 截断 0 B 与 CSV 双 BOM 与日志时间列为空"
 }
