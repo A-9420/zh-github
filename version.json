@@ -1,10 +1,10 @@
 {
-  "version": "6.4.0",
-  "code": 101,
+  "version": "6.5.0",
+  "code": 102,
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "刷新即清缓存：主动刷新不再先吐旧快照。发布页 APK 附件继续支持一键安装。",
+  "note": "v6.5.0：发布页版本对比改为语义化比较（可升级/比本机新/正在用），点发布卡片标题行即可在 App 内读更新说明；刷新即清缓存扩展到仓库详情与发布页；保留四列表页刷新清缓存与 APK 一键下载安装。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
   "apk": "https://aka.doubaocdn.com/s/9t5JAGoJkS",
   "apk_name": "macang-v6.4.0.apk",
