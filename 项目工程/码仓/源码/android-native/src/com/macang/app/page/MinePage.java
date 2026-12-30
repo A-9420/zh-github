@@ -1,0 +1,244 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.core.Store;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.Map;
+
+/** 我的（原生）：账号、设置、切号/退出、网页版入口、关于。 */
+public class MinePage extends Page {
+
+    private Map<String, Object> me;
+
+    public MinePage(NativeActivity h) {
+        super(h);
+        tabRoot = true;
+    }
+
+    public String title() { return "我的"; }
+
+    public String[] actions() { return new String[]{"theme"}; }
+
+    public View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        String login = Json.str(me, "login");
+        if (login.length() == 0) login = store.user();
+
+        GroupCard acct = new GroupCard(c);
+        acct.title("", -1, false, false);
+        acct.head.setVisibility(View.GONE);
+        RowItem who = new RowItem(c);
+        who.set("", login.length() > 0 ? "@" + login : "未登录", me == null ? ""
+                : (Json.str(me, "name").length() > 0 ? Json.str(me, "name") : "GitHub 账号"));
+        who.setIcon("user");
+        who.arrow = false;
+        acct.add(who);
+        RowItem repoCnt = new RowItem(c);
+        repoCnt.set("", "公开仓库", me == null ? "" : Json.i(me, "public_repos", 0) + " 个　·　私有 "
+                + Json.i(me, "total_private_repos", 0) + " 个");
+        repoCnt.setIcon("book");
+        repoCnt.arrow = false;
+        acct.add(repoCnt);
+        col.addView(acct, new LinearLayout.LayoutParams(-1, -2));
+
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "设置"), new LinearLayout.LayoutParams(-1, -2));
+
+        GroupCard set = new GroupCard(c);
+        set.title("", -1, false, false);
+        set.head.setVisibility(View.GONE);
+        final RowItem upd = new RowItem(c);
+        upd.set("", "检查更新", "当前 v" + ver() + " · 点一下拉主线清单比对");
+        upd.setIcon("download");
+        upd.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { checkUpdate(it); }
+        };
+        set.add(upd);
+
+        RowItem s1 = new RowItem(c);
+        s1.set("", "外观与主题", "深色 / 强调色 / 字号 / 密度");
+        s1.setIcon("palette");
+        s1.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new SettingsPage(host), false); }
+        };
+        set.add(s1);
+
+        RowItem s2 = new RowItem(c);
+        s2.set("", "清理缓存", "清掉仓库与发布列表的本地快照（不影响令牌）");
+        s2.setIcon("broom");
+        s2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                store.clearCache();
+                host.toast("缓存已清理");
+            }
+        };
+        set.add(s2);
+
+        RowItem s3 = new RowItem(c);
+        s3.set("", "打开网页版（全部功能）", "代码、提交、问题、合并、富文本编辑都在这里");
+        s3.setIcon("globe");
+        s3.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.openWeb("#/"); }
+        };
+        set.add(s3);
+        col.addView(set, new LinearLayout.LayoutParams(-1, -2));
+
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "账号"), new LinearLayout.LayoutParams(-1, -2));
+
+        GroupCard acc = new GroupCard(c);
+        acc.title("", -1, false, false);
+        acc.head.setVisibility(View.GONE);
+        RowItem a1 = new RowItem(c);
+        a1.set("", "切换账号 / 重新填令牌", "令牌只进 Android Keystore，不留明文");
+        a1.setIcon("key");
+        a1.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new LoginPage(host), true); }
+        };
+        acc.add(a1);
+        RowItem a2 = new RowItem(c);
+        a2.set("", "退出登录", "清掉本机令牌与账号信息");
+        a2.setIcon("door");
+        a2.danger = true;
+        a2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { confirmLogout(); }
+        };
+        acc.add(a2);
+        col.addView(acc, new LinearLayout.LayoutParams(-1, -2));
+
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        GroupCard about = new GroupCard(c);
+        about.title("", -1, false, false);
+        about.head.setVisibility(View.GONE);
+        RowItem ab = new RowItem(c);
+        ab.set("ℹ", "关于", "码仓 v" + ver() + " · 原生壳 v6 · 无第三方依赖");
+        ab.arrow = false;
+        about.add(ab);
+        col.addView(about, new LinearLayout.LayoutParams(-1, -2));
+
+        loadMe();
+        return sv;
+    }
+
+    private String ver() {
+        try {
+            return host.getPackageManager().getPackageInfo(host.getPackageName(), 0).versionName;
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    private void confirmLogout() {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("退出登录？");
+        b.setMessage("本机令牌与账号信息会被清除，仓库缓存保留。");
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("退出", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                store.logout();
+                host.open(new LoginPage(host), true);
+            }
+        });
+        b.show();
+    }
+
+    /** 自更新：拉 version.json → 比 versionCode → 下载 → sha256 → 交系统安装器 */
+    private void checkUpdate(final RowItem row) {
+        row.right = "检查中…";
+        row.invalidate();
+        com.macang.app.core.Updater.check(host, new com.macang.app.core.Updater.CheckCb() {
+            public void done(com.macang.app.core.Updater.Info info) {
+                row.right = info.hasNew ? ("新 " + info.ver) : "已最新";
+                row.invalidate();
+                if (!info.hasNew) {
+                    host.toast("已是最新 v" + ver() + "（清单 " + info.ver + "）");
+                    return;
+                }
+                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+                b.setTitle("发现新版本 v" + info.ver);
+                StringBuilder m = new StringBuilder();
+                m.append("当前安装 v").append(ver()).append("，清单 v").append(info.ver)
+                        .append("（code ").append(info.code).append("）");
+                if (info.size > 0) m.append("\n安装包 ").append(String.format(java.util.Locale.US, "%.0f KB", info.size / 1024.0));
+                if (info.note != null && info.note.length() > 0) m.append("\n\n").append(info.note);
+                b.setMessage(m.toString());
+                b.setNegativeButton("以后再说", null);
+                b.setPositiveButton("下载并安装", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) { doDownload(info, row); }
+                });
+                b.show();
+            }
+
+            public void fail(String msg) {
+                row.right = "检查失败";
+                row.invalidate();
+                host.toast("检查更新失败：" + msg);
+            }
+        });
+    }
+
+    private void doDownload(final com.macang.app.core.Updater.Info info, final RowItem row) {
+        row.right = "下载中…";
+        row.invalidate();
+        com.macang.app.core.Updater.download(host, info, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                if (!r.ok() || r.body == null || r.body.length() == 0) {
+                    row.right = "下载失败";
+                    row.invalidate();
+                    host.toast("下载失败：" + (r.err.length() > 0 ? r.err : ("HTTP " + r.code)));
+                    return;
+                }
+                java.io.File f = new java.io.File(r.body);
+                if (!com.macang.app.core.Updater.shaOk(f, info.sha256)) {
+                    f.delete();
+                    row.right = "校验失败";
+                    row.invalidate();
+                    host.toast("sha256 校验不通过，已删除下载的包");
+                    return;
+                }
+                row.right = "待安装";
+                row.invalidate();
+                host.toast("已下载，正在打开安装器");
+                try {
+                    com.macang.app.core.Updater.install(host, f);
+                } catch (Throwable e) {
+                    host.toast("打开安装器失败：" + e + "（请到系统设置允许本应用安装未知应用）");
+                }
+            }
+        });
+    }
+
+    private void loadMe() {
+        if (me != null) return;
+        GhApi.me(new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                me = item;
+                String login = Json.str(item, "login");
+                if (login.length() > 0) {
+                    store.set(Store.K_USER, login);
+                    store.set(Store.K_AVATAR, Json.str(item, "avatar_url"));
+                }
+                if (!fromCache) host.rebuild();
+            }
+
+            public void fail(int code, String msg) { }
+        });
+    }
+}
