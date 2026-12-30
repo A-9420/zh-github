@@ -1,10 +1,10 @@
 {
-  "version": "6.5.0",
-  "code": 102,
+  "version": "6.6.0",
+  "code": 103,
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "v6.5.0：发布页版本对比改为语义化比较（可升级/比本机新/正在用），点发布卡片标题行即可在 App 内读更新说明；刷新即清缓存扩展到仓库详情与发布页；保留四列表页刷新清缓存与 APK 一键下载安装。",
+  "note": "v6.6.0：刷新即清缓存收敛到一处（NativeActivity 统一处理），新增原生「发布与安装包」页——我的页进入，按仓库直连发布页；我的页支持刷新；保留发布页版本对比与更新说明内联查看。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
   "apk": "https://aka.doubaocdn.com/s/9t5JAGoJkS",
   "apk_name": "macang-v6.4.0.apk",
@@ -22,5 +22,5 @@
     "发布页 APK 附件可直接装（点附件 → 下载并安装）"
   ],
   "release": "https://github.com/A-9420/zh-github/releases/tag/v6.4.0",
-  "url": "https://github.com/A-9420/zh-github/releases/tag/v6.5.0"
+  "url": "https://github.com/A-9420/zh-github/releases/tag/v6.6.0"
 }
