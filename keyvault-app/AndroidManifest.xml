@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.macang.keyvault"
-    android:versionCode="43"
-    android:versionName="3.8.6">
+    android:versionCode="47"
+    android:versionName="3.8.10">
 
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <!-- v3.8.2：签名完成后要能把包交给系统安装器，缺这条系统会直接回「没有权限安装」 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- v3.8.8：只查「有启动入口的普通应用」，用于安装前签名冲突预检；不加 QUERY_ALL_PACKAGES -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:name="com.macang.keyvault.shell.ShellApp"
