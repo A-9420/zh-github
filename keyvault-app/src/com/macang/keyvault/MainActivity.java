@@ -27,6 +27,7 @@ import android.text.TextWatcher;
 import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -75,9 +76,10 @@ public class MainActivity extends Activity {
     static final int PAGE_DETAIL = 7;
     static final int PAGE_ENTRY  = 8;
     static final int PAGE_HISTORY = 9;   // v3.8.13：签名记录
+    static final int PAGE_LOG     = 10;  // v3.8.20：密钥使用日志（全量）
 
     static final String[] TITLES = {"我的密钥", "生成新密钥", "口令保险箱", "校验 APK 签名",
-            "签名 APK", "导出与备份", "关于", "密钥详情", "条目详情", "签名记录"};
+            "签名 APK", "导出与备份", "关于", "密钥详情", "条目详情", "签名记录", "密钥使用日志"};
 
     static final int REQ_IMPORT = 1001;
     static final int REQ_EXPORT = 1002;
@@ -142,7 +144,8 @@ public class MainActivity extends Activity {
     /** 刚装好的目标包，用于结果卡「打开这个 App」 */
     String installedPkg = null;
     /** v3.8.19：签名记录页的包名筛选词（空=全部） */
-    String histFilter = "";
+    String histFilter = null;        // v3.8.20：持久化到 prefs，重进页面不丢（null=未从 prefs 取过）
+    String logFilter = "";           // v3.8.20：日志页筛选
     /** 保存目录授权已失效（系统回收），下次落盘前需重新授权 */
     boolean saveTreeBroken = false;
     String pendingPkg = null;
@@ -661,6 +664,7 @@ public class MainActivity extends Activity {
 
     void render(int page) {
         current = page;
+        if (histFilter == null) histFilter = prefs().getString("histFilter", "");
         if (page == PAGE_ENTRY) {
             titleView.setText(entryTarget == null ? "条目详情" : entryTarget);
         } else if (page == PAGE_DETAIL) {
@@ -687,6 +691,7 @@ public class MainActivity extends Activity {
             case PAGE_DETAIL: v = buildKeyDetailPage(); break;
             case PAGE_ENTRY:  v = buildEntryDetailPage(); break;
             case PAGE_HISTORY: v = buildHistoryPage(); break;
+            case PAGE_LOG:     v = buildSignLogPage(); break;
             default:          v = buildKeyPage();    break;
         }
         host.addView(v, new ScrollView.LayoutParams(MATCH, WRAP));
@@ -2870,6 +2875,8 @@ public class MainActivity extends Activity {
                                     || low.contains("mac check") || low.contains("integrity")) {
                                 m = "口令不对，或这把 keystore 与本机保存的口令不匹配。\n原始信息：" + m;
                             }
+                            addSignLog(signKeySource == null ? "本机当前密钥" : "保险箱·" + signKeySource,
+                                    "-", "-", false, m);
                             errDialog("签名失败", m);
                         }
                     });
@@ -3069,8 +3076,18 @@ public class MainActivity extends Activity {
         });
         btns.addView(only, blp);
         btns.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(44)));
-        TextView allGo = pill("全部照签", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { d.dismiss(); signBatch(all); }
+        final boolean hasBad = !conflicts.isEmpty();
+        TextView allGo = pill(hasBad ? "仍要全签（" + conflicts.size() + " 个会失败）" : "全部照签", false,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                if (!hasBad) { signBatch(all); return; }
+                shell("确定全部照签？", "其中 " + conflicts.size() + " 个是预检判过「装不上」的：签出来照样落盘，"
+                        + "但装的时候系统会拦（签名冲突要先卸载、版本回退要等正式版更高）。",
+                        null, "仍然要签", 0, new Act() {
+                            @Override public void run() { signBatch(all); }
+                        }, "取消").show();
+            }
         });
         btns.addView(allGo, blp);
         box.addView(btns);
@@ -3362,12 +3379,16 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) { }
                         } catch (Throwable e) {
                             badSb.append("✗ ").append(nm).append("：").append(diagOf(e)).append("\n");
+                            addSignLog(signKeySource == null ? "本机当前密钥" : "保险箱·" + signKeySource,
+                                    nm, "-", false, diagOf(e));
                         }
                     }
                 } catch (final Throwable t) {
                     ui.post(new Runnable() {
                         @Override public void run() {
                             busy.dismiss();
+                            addSignLog(signKeySource == null ? "本机当前密钥" : "保险箱·" + signKeySource,
+                                    "-", "-", false, diagOf(t));
                             errDialog("批量签名失败", String.valueOf(t.getMessage()));
                         }
                     });
@@ -3383,16 +3404,66 @@ public class MainActivity extends Activity {
                         // v3.8.18：批量里的产物同样要回填「同一份已装」判定
                         syncInstalledPill();
                         render(PAGE_SIGN);
-                        shell("批量签名完成：成功 " + okN + " / " + total, detail
-                                        + "\n\n产物都在  /sdcard/Download/码仓/私钥/",
-                                null, "知道了", 0, new Act() {
-                                    @Override public void run() { }
-                                }, null).show();
+                        showBatchDone(okN, total, detail);
                         toast(okN + " 个包已落到 下载/码仓/私钥");
                     }
                 });
             }
         }).start();
+    }
+
+    /** v3.8.20：批量完成弹窗——结果可复制，产物目录一键打开 */
+    void showBatchDone(int okN, final int total, final String detail) {
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(18), dp(18), dp(16));
+        box.setBackground(bg(C_CARD2, dp(18), C_BORDER, dp(1)));
+        TextView ttl = tv("批量签名完成：成功 " + okN + " / " + total, 15, okN == total ? C_GREEN_LT : C_AMBER);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(ttl);
+        ScrollView sc = new ScrollView(this);
+        TextView body = tv(detail, 11, C_MUTED);
+        body.setPadding(0, dp(8), 0, 0);
+        body.setLineSpacing(dp(3), 1f);
+        sc.addView(body);
+        box.addView(sc, new LinearLayout.LayoutParams(MATCH, dp(220)));
+        TextView where = tv("产物都在  /sdcard/Download/码仓/私钥/", 11, C_MUTED);
+        where.setPadding(0, dp(8), 0, 0);
+        box.addView(where);
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setPadding(0, dp(14), 0, 0);
+        TextView openDir = pill("📂 打开产物目录", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); openSavedDir(); }
+        });
+        openDir.setTextSize(12);
+        btns.addView(openDir, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        btns.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(44)));
+        TextView cp = pill("📋 复制结果", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { copyText(detail); }
+        });
+        cp.setTextSize(12);
+        btns.addView(cp, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        box.addView(btns);
+        TextView close = linkBtn("知道了", new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        box.addView(close);
+        int width = (int) (getResources().getDisplayMetrics().widthPixels - dp(40));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setBackgroundColor(0xAA000000);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(width, WRAP, Gravity.CENTER);
+        wrap.addView(box, clp);
+        d.setContentView(wrap);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout(MATCH, MATCH);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        d.show();
     }
 
     /** v3.8.15：报错带类型与首个栈帧，别再出现「只有一句话看不懂」 */
@@ -3411,6 +3482,15 @@ public class MainActivity extends Activity {
 
     long tsOf(String line) {
         try { String[] f = line.split("\\|", 6); return Long.parseLong(f[4]); } catch (Throwable t) { return 0; }
+    }
+
+    /** v3.8.20：日志带年份，跨年也能分清 */
+    String timeFull(long ts) {
+        if (ts <= 0) return "";
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+            return f.format(new java.util.Date(ts));
+        } catch (Throwable t) { return ""; }
     }
 
     String timeText(long ts) {
@@ -3463,6 +3543,16 @@ public class MainActivity extends Activity {
 
         LinearLayout filterBar = card();
         final EditText fFilter = input("按包名筛选（如 macang、mc）；留空=全部", histFilter == null ? "" : histFilter);
+        // v3.8.20：键盘上直接按搜索即筛选，不用再挪手指去点按钮
+        fFilter.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        fFilter.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent ev) {
+                histFilter = v.getText().toString().trim();
+                prefs().edit().putString("histFilter", histFilter).apply();
+                render(PAGE_HISTORY);
+                return true;
+            }
+        });
         filterBar.addView(fFilter);
         LinearLayout fbtns = new LinearLayout(this);
         fbtns.setOrientation(LinearLayout.HORIZONTAL);
@@ -3470,6 +3560,7 @@ public class MainActivity extends Activity {
         TextView fGo = pill("筛选", false, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 histFilter = fFilter.getText().toString().trim();
+                prefs().edit().putString("histFilter", histFilter).apply();
                 render(PAGE_HISTORY);
             }
         });
@@ -3478,6 +3569,7 @@ public class MainActivity extends Activity {
         TextView fClr = pill("清除", false, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 histFilter = "";
+                prefs().edit().remove("histFilter").apply();
                 fFilter.setText("");
                 render(PAGE_HISTORY);
             }
@@ -3596,15 +3688,19 @@ public class MainActivity extends Activity {
         return p;
     }
 
-    /** v3.8.19：追加一条密钥使用日志（最多留 300 条） */
-    void addSignLog(String alias, String pkg, String outName) {
+    /** v3.8.20：追加一条密钥使用日志，带成功/失败状态与原因（最多留 300 条） */
+    void addSignLog(String alias, String pkg, String outName) { addSignLog(alias, pkg, outName, true, ""); }
+
+    void addSignLog(String alias, String pkg, String outName, boolean ok, String reason) {
         try {
             String old = prefs().getString("signlog", "");
             StringBuilder sb = new StringBuilder();
             sb.append(System.currentTimeMillis()).append("|")
               .append(alias == null ? "本机当前密钥" : alias).append("|")
               .append(pkg == null ? "?" : pkg).append("|")
-              .append(outName == null ? "?" : outName);
+              .append(outName == null ? "?" : outName).append("|")
+              .append(ok ? "1" : "0").append("|")
+              .append(reason == null ? "" : reason.replace("\n", " ").replace("|", "/"));
             String add = sb.toString();
             String merged = add + (old.length() > 0 ? "\n" + old : "");
             String[] rows = merged.split("\n");
@@ -3636,27 +3732,33 @@ public class MainActivity extends Activity {
         StringBuilder allSb = new StringBuilder();
         int shown = 0;
         for (String l : rows) {
-            String[] f = l.split("\\|", 4);
+            String[] f = l.split("\\|", 6);
             if (f.length < 4) continue;
             if (shown >= 8) break;
             long ts0 = 0;
             try { ts0 = Long.parseLong(f[0]); } catch (Throwable ignoredTs) { }
+            boolean ok0 = !(f.length > 4 && "0".equals(f[4]));
             StringBuilder one = new StringBuilder();
-            one.append(timeText(ts0)).append("  ·  ").append(f[1])
+            one.append(ok0 ? "✅ " : "❌ ").append(timeFull(ts0)).append("  ·  ").append(f[1])
                .append("\n     ").append(f[2]).append("  →  ").append(f[3]);
-            TextView r = tv(one.toString(), 11, C_MUTED);
+            if (!ok0 && f.length > 5 && f[5].trim().length() > 0) {
+                one.append("\n     原因：").append(f[5]);
+            }
+            TextView r = tv(one.toString(), 11, ok0 ? C_MUTED : C_RED);
             r.setPadding(0, dp(6), 0, 0);
             r.setLineSpacing(dp(2), 1f);
             c.addView(r);
             shown++;
         }
         for (String l : rows) {
-            String[] f = l.split("\\|", 4);
+            String[] f = l.split("\\|", 6);
             if (f.length < 4) continue;
             long ts1 = 0;
             try { ts1 = Long.parseLong(f[0]); } catch (Throwable ignoredTs1) { }
-            allSb.append(timeText(ts1)).append("\t").append(f[1]).append("\t")
-                 .append(f[2]).append("\t").append(f[3]).append("\n");
+            boolean ok1 = !(f.length > 4 && "0".equals(f[4]));
+            allSb.append(timeFull(ts1)).append("\t").append(ok1 ? "成功" : "失败").append("\t")
+                 .append(f[1]).append("\t").append(f[2]).append("\t").append(f[3])
+                 .append(f.length > 5 && f[5].length() > 0 ? "\t" + f[5] : "").append("\n");
         }
         final String allText = allSb.toString();
         LinearLayout act = new LinearLayout(this);
@@ -3678,10 +3780,144 @@ public class MainActivity extends Activity {
         clr.setTextSize(12);
         act.addView(clr, new LinearLayout.LayoutParams(0, dp(40), 1f));
         c.addView(act);
+        TextView more = linkBtn("查看全部日志与导出 →", new View.OnClickListener() {
+            @Override public void onClick(View v) { render(PAGE_LOG); }
+        });
+        more.setPadding(0, dp(8), 0, 0);
+        c.addView(more);
         return c;
     }
 
     String nameOfRecord(String nm) { return nm == null ? "签名记录" : nm; }
+
+    /** v3.8.20：密钥使用日志全量页——按别名/包名筛选、导 CSV、清空 */
+    LinearLayout buildSignLogPage() {
+        LinearLayout p = pageBox();
+        p.addView(tv("记录只存本机：哪把密钥、什么时候、给哪个包签出了什么，含失败原因。最多留 300 条。", 11, C_MUTED));
+        final java.util.List<String> all = new java.util.ArrayList<String>();
+        String raw = prefs().getString("signlog", "");
+        for (String l : raw.split("\n")) if (l.trim().length() > 0) all.add(l);
+        if (all.isEmpty()) {
+            LinearLayout c0 = card();
+            c0.addView(tv("还没有日志。签过一次就会留一行；口令不对、写盘失败这类失败也会记下来。", 12, C_MUTED));
+            p.addView(c0, cardLp());
+            return p;
+        }
+        final String qf = logFilter == null ? "" : logFilter.trim().toLowerCase(Locale.US);
+        final java.util.List<String> rows = new java.util.ArrayList<String>();
+        for (String l : all) {
+            String[] c1 = l.split("\\|", 6);
+            String hay = (c1.length > 1 ? c1[1] : "") + " " + (c1.length > 2 ? c1[2] : "")
+                    + " " + (c1.length > 3 ? c1[3] : "");
+            if (qf.length() == 0 || hay.toLowerCase(Locale.US).contains(qf)) rows.add(l);
+        }
+
+        LinearLayout fb = card();
+        final EditText fIn = input("按密钥别名 / 包名 / 产物名筛选", logFilter == null ? "" : logFilter);
+        fIn.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        fIn.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent ev) {
+                logFilter = v.getText().toString().trim();
+                render(PAGE_LOG);
+                return true;
+            }
+        });
+        fb.addView(fIn);
+        LinearLayout fbs = new LinearLayout(this);
+        fbs.setOrientation(LinearLayout.HORIZONTAL);
+        fbs.setPadding(0, dp(8), 0, 0);
+        TextView go = pill("筛选", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { logFilter = fIn.getText().toString().trim(); render(PAGE_LOG); }
+        });
+        fbs.addView(go, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        fbs.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView clr2 = pill("清除", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { logFilter = ""; fIn.setText(""); render(PAGE_LOG); }
+        });
+        fbs.addView(clr2, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        fb.addView(fbs);
+        p.addView(fb, cardLp());
+
+        int nOk = 0, nBad = 0;
+        for (String l : rows) {
+            String[] f2 = l.split("\\|", 6);
+            if (f2.length > 4 && "0".equals(f2[4])) nBad++; else nOk++;
+        }
+        TextView stat = tv((qf.length() == 0 ? "共 " + rows.size() + " 条" : "命中 " + rows.size() + " / " + all.size() + " 条")
+                + " · ✅ " + nOk + " · ❌ " + nBad, 11, nBad > 0 ? C_AMBER : C_MUTED);
+        stat.setPadding(0, dp(8), 0, dp(4));
+        p.addView(stat);
+
+        int shown = 0;
+        for (final String l : rows) {
+            final String[] f = l.split("\\|", 6);
+            if (f.length < 4) continue;
+            long tsx = 0;
+            try { tsx = Long.parseLong(f[0]); } catch (Throwable ignored) { }
+            final long ts = tsx;
+            boolean ok2 = !(f.length > 4 && "0".equals(f[4]));
+            LinearLayout c = card();
+            TextView t1 = tv((ok2 ? "✅ " : "❌ ") + timeFull(ts) + "  ·  " + f[1], 12, ok2 ? C_TEXT : C_RED);
+            t1.setTypeface(Typeface.DEFAULT_BOLD);
+            c.addView(t1);
+            TextView t2 = tv(f[2] + "  →  " + f[3], 11, C_MUTED);
+            t2.setPadding(0, dp(4), 0, 0);
+            c.addView(t2);
+            if (!ok2 && f.length > 5 && f[5].trim().length() > 0) {
+                TextView t3 = tv("原因：" + f[5], 11, C_RED);
+                t3.setPadding(0, dp(4), 0, 0);
+                c.addView(t3);
+            }
+            c.setClickable(true);
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    copyText(timeFull(ts) + "\t" + f[1] + "\t" + f[2] + "\t" + f[3]
+                            + (f.length > 5 && f[5].length() > 0 ? "\t" + f[5] : ""));
+                }
+            });
+            p.addView(c, cardLp());
+            if (++shown >= 120) break;
+        }
+
+        LinearLayout act = new LinearLayout(this);
+        act.setOrientation(LinearLayout.HORIZONTAL);
+        act.setPadding(0, dp(10), 0, 0);
+        TextView exp = pill("导出日志 CSV", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                StringBuilder sb = new StringBuilder("时间,结果,密钥,包名,产物,原因\n");
+                for (String l : rows) {
+                    String[] f = l.split("\\|", 6);
+                    if (f.length < 4) continue;
+                    long ts = 0;
+                    try { ts = Long.parseLong(f[0]); } catch (Throwable ignored) { }
+                    sb.append(timeFull(ts)).append(",")
+                      .append(f.length > 4 && "0".equals(f[4]) ? "失败" : "成功").append(",\"")
+                      .append(f[1].replace("\"", "'")).append("\",\"")
+                      .append(f[2].replace("\"", "'")).append("\",\"")
+                      .append(f[3].replace("\"", "'")).append("\",\"")
+                      .append(f.length > 5 ? f[5].replace("\"", "'") : "").append("\"\n");
+                }
+                try {
+                    String path2 = saveTextToFixed("密钥使用日志.csv", "text/csv", sb.toString());
+                    toast("已导出：" + path2);
+                } catch (Throwable t) { errDialog("导出失败", String.valueOf(t.getMessage())); }
+            }
+        });
+        exp.setTextSize(12);
+        act.addView(exp, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        act.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView wipe = pill("清空日志", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs().edit().remove("signlog").apply();
+                toast("日志已清空（签名记录与文件都不动）");
+                render(PAGE_LOG);
+            }
+        });
+        wipe.setTextSize(12);
+        act.addView(wipe, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        p.addView(act);
+        return p;
+    }
 
     /** v3.8.19：从已签产物里取包名（日志用），失败返回 "?" */
     String pkgNameOf(byte[] apk) {
