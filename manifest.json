@@ -18,13 +18,13 @@
     "versionCode": 110
   },
   "keyvault": {
-    "version": "v3.7.0",
-    "versionCode": 36,
-    "apk": "macang-keyvault-v3.7.0.apk",
-    "size": 115243,
-    "sha256": "70908db4b5806951cec73716d221b963a142b374d93c446dd97ae2a403547be2",
-    "uploadedAt": "2026-12-30T11:50:00+08:00",
-    "url": "https://aka.doubaocdn.com/s/iNqgxyL5Lu"
+    "version": "v3.8.2",
+    "versionCode": 39,
+    "apk": "macang-keyvault-v3.8.2.apk",
+    "size": 119339,
+    "sha256": "7b70dc806cd320afa6c693f43ff799c810dc83bb87afd2e0804626d82e12c843",
+    "uploadedAt": "2026-12-30T15:56:00+08:00",
+    "url": "https://aka.doubaocdn.com/s/LVWaUmQ34X"
   },
   "assets": {
     "apk": "macang-v6.11.1.apk",
