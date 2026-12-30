@@ -1,0 +1,306 @@
+package com.macang.app.net;
+
+import com.macang.app.core.Http;
+import com.macang.app.core.Json;
+import com.macang.app.core.Store;
+
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** GitHub REST 封装（原生）。字段映射与 api-routes.json 契约一致。 */
+public final class GhApi {
+
+    public static final String API = "https://api.github.com";
+
+    public interface ListCb {
+        void ok(List<Map<String, Object>> items, boolean fromCache);
+        void fail(int code, String msg);
+    }
+
+    public interface ObjCb {
+        void ok(Map<String, Object> item, boolean fromCache);
+        void fail(int code, String msg);
+    }
+
+    private static String tok() { return Store.get(com.macang.app.core.AppCtx.get()).token(); }
+
+    private static String q(String s) {
+        try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
+    }
+
+    /** 商店/我的仓库：/user/repos，按 sort 排序，per_page 最大 100 */
+    public static void myRepos(String sort, int page, final ListCb cb) {
+        String url = API + "/user/repos?per_page=100&page=" + page + "&sort=" + q(sort) + "&affiliation=owner,collaborator,organization_member";
+        getList(url, "myrepos:" + sort + ":" + page, 60000, cb);
+    }
+
+    public static void userRepos(String user, String sort, int page, final ListCb cb) {
+        String url = API + "/users/" + q(user) + "/repos?per_page=100&page=" + page + "&sort=" + q(sort);
+        getList(url, "urepos:" + user + ":" + sort + ":" + page, 60000, cb);
+    }
+
+    public static void repo(String full, final ObjCb cb) {
+        getObj(API + "/repos/" + full, "repo:" + full, cb);
+    }
+
+    public static void releases(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/releases?per_page=30", "rel:" + full, 60000, cb);
+    }
+
+    /* ---------- v6.1.0 新增：云端 / 热门 / 建仓 / 建 Release ---------- */
+
+    /** 我的组织（云端 tab 第一段） */
+    public static void orgs(int page, final ListCb cb) {
+        getList(API + "/user/orgs?per_page=100&page=" + page, "orgs:" + page, 60000, cb);
+    }
+
+    /** 组织下的仓库（点组织进入） */
+    public static void orgRepos(String org, int page, final ListCb cb) {
+        getList(API + "/orgs/" + q(org) + "/repos?per_page=100&page=" + page + "&sort=updated",
+                "orgrepos:" + org + ":" + page, 60000, cb);
+    }
+
+    /** 我作为协作者参与的仓库（云端 tab 第二段；owner 不是我本人） */
+    public static void collaboratorRepos(int page, final ListCb cb) {
+        getList(API + "/user/repos?affiliation=collaborator&per_page=100&page=" + page + "&sort=pushed",
+                "collab:" + page, 60000, cb);
+    }
+
+    /**
+     * 热门：GitHub 搜索 API（近 N 天有推送 + 星标降序）。
+     * 注意搜索接口返回的是 {total_count, incomplete_results, items:[...]} 对象，
+     * 不能走 getList（那是按顶层数组解析的，会把结果解析成 0 条）。
+     */
+    public static void trending(final int days, final ListCb cb) {
+        final Store st = Store.get(com.macang.app.core.AppCtx.get());
+        final String key = "trend:" + days;
+        String cached = st.cache(key);
+        if (cached != null && cached.length() > 2) {
+            final List<Map<String, Object>> early = srItems(cached);
+            if (early.size() > 0) {
+                // 必须异步回调：同步回调会在 build() 栈内触发 rebuild，build() 返回的 View 已被挂载 → 崩溃
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    public void run() { cb.ok(early, true); }
+                });
+            }
+        }
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd");
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        String since = f.format(new java.util.Date(System.currentTimeMillis() - days * 86400000L));
+        String query = "stars:>200 pushed:>" + since;
+        String url = API + "/search/repositories?q=" + q(query) + "&sort=stars&order=desc&per_page=50";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) {
+                    st.putCache(key, r.body, System.currentTimeMillis());
+                    cb.ok(srItems(r.body), false);
+                } else {
+                    cb.fail(r.code, r.msg());
+                }
+            }
+        });
+    }
+
+    /** 关键词搜仓库（搜索接口同样是 items 包装） */
+    public static void searchRepos(String kw, final ListCb cb) {
+        String url = API + "/search/repositories?q=" + q(kw) + "&sort=stars&order=desc&per_page=50";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) cb.ok(srItems(r.body), false);
+                else cb.fail(r.code, r.msg());
+            }
+        });
+    }
+
+    /** 建仓：POST /user/repos */
+    public static void createRepo(String name, String desc, boolean priv, boolean autoInit, final ObjCb cb) {
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("name", name);
+        body.put("description", desc == null ? "" : desc);
+        body.put("private", priv);
+        body.put("auto_init", autoInit);
+        Http.post(API + "/user/repos", tok(), Json.write(body), null, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, r.msg());
+            }
+        });
+    }
+
+    /** 建 Release（不带附件；附件随后逐个上传） */
+    public static void createRelease(String full, String tag, String name, String body, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("tag_name", tag);
+        b.put("name", name == null || name.length() == 0 ? tag : name);
+        b.put("body", body == null ? "" : body);
+        b.put("draft", false);
+        b.put("prerelease", false);
+        Http.post(API + "/repos/" + full + "/releases", tok(), Json.write(b), null, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, r.msg());
+            }
+        });
+    }
+
+    /** v6.8.0：删 Release（上传失败时回滚，不留空壳发布） */
+    public static void deleteRelease(String full, long id, final Http.Cb cb) {
+        Http.req("DELETE", API + "/repos/" + full + "/releases/" + id, tok(), null,
+                "application/vnd.github+json", 20000, cb);
+    }
+
+    /** 按 tag 查已有 Release（v6.3.0：tag 冲突时改为追加附件，而不是让用户改 tag） */
+    public static void getReleaseByTag(String full, String tag, final ObjCb cb) {
+        Http.get(API + "/repos/" + full + "/releases/tags/" + q(tag), tok(), 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, r.msg());
+            }
+        });
+    }
+
+    /** 上传附件（带字节进度，v6.3.0） */
+    public static void uploadAsset(String full, long releaseId, java.io.File f, String label,
+                                   Http.Prog prog, final Http.Cb cb) {
+        String url = "https://uploads.github.com/repos/" + full + "/releases/" + releaseId
+                + "/assets?name=" + q(f.getName()) + (label != null && label.length() > 0 ? "&label=" + q(label) : "");
+        Http.postFile(url, tok(), f, "application/octet-stream", prog, cb);
+    }
+
+    /** 上传附件：走 uploads.github.com 的 media 类型（大文件也稳） */
+    public static void uploadAsset(String full, long releaseId, java.io.File f, String label, final Http.Cb cb) {
+        String url = "https://uploads.github.com/repos/" + full + "/releases/" + releaseId
+                + "/assets?name=" + q(f.getName()) + (label != null && label.length() > 0 ? "&label=" + q(label) : "");
+        Http.postFile(url, tok(), f, "application/octet-stream", cb);
+    }
+
+    /** 搜索结果取 items 数组（结构与 /user/repos 不同：包了一层） */
+    private static List<Map<String, Object>> srItems(String json) {
+        Map<String, Object> root = Json.obj(Json.parse(json));
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        for (Object it : Json.arr(root.get("items"))) out.add(Json.obj(it));
+        return out;
+    }
+
+    public static void me(final ObjCb cb) {
+        getObj(API + "/user", "me", cb);
+    }
+
+    /* ---------- 通用 ---------- */
+
+    private static void getList(final String url, final String cacheKey, long ttl, final ListCb cb) {
+        final Store st = Store.get(com.macang.app.core.AppCtx.get());
+        long at = st.cacheAt(cacheKey);
+        String cached = st.cache(cacheKey);
+        if (cached != null && cached.length() > 2) {
+            final List<Map<String, Object>> early = toList(cached);
+            if (early.size() > 0) {
+                // 缓存秒开，随后仍刷新；异步投递，绝不在 build() 栈内同步回调
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    public void run() { cb.ok(early, true); }
+                });
+            }
+        }
+        Http.get(url, tok(), ttl, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) {
+                    List<Map<String, Object>> l = toList(r.body);
+                    st.putCache(cacheKey, r.body, System.currentTimeMillis());
+                    cb.ok(l, false);
+                } else {
+                    if (at == 0 || st.cache(cacheKey).length() < 3) cb.fail(r.code, r.msg());
+                }
+            }
+        });
+    }
+
+    private static void getObj(final String url, final String cacheKey, final ObjCb cb) {
+        final Store st = Store.get(com.macang.app.core.AppCtx.get());
+        String cached = st.cache(cacheKey);
+        if (cached != null && cached.length() > 2) {
+            final Map<String, Object> m = Json.obj(Json.parse(cached));
+            if (m.size() > 0) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    public void run() { cb.ok(m, true); }
+                });
+            }
+        }
+        Http.get(url, tok(), 45000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                if (r.ok()) {
+                    Map<String, Object> m = Json.obj(Json.parse(r.body));
+                    st.putCache(cacheKey, r.body, System.currentTimeMillis());
+                    cb.ok(m, false);
+                } else {
+                    if (st.cache(cacheKey).length() < 3) cb.fail(r.code, r.msg());
+                }
+            }
+        });
+    }
+
+    public static List<Map<String, Object>> toList(String json) {
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        Object o = Json.parse(json);
+        for (Object it : Json.arr(o)) out.add(Json.obj(it));
+        return out;
+    }
+
+    /** 仓库行需要的字段，一次取全（避免页面各自散取） */
+    public static Repo repoOf(Map<String, Object> m) {
+        Repo r = new Repo();
+        r.full = Json.str(m, "full_name");
+        r.name = Json.str(m, "name");
+        r.desc = Json.str(m, "description");
+        r.lang = Json.str(m, "language");
+        r.stars = Json.i(m, "stargazers_count", 0);
+        r.forks = Json.i(m, "forks_count", 0);
+        r.private_ = Json.bool(m, "private", false);
+        r.fork = Json.bool(m, "fork", false);
+        r.archived = Json.bool(m, "archived", false);
+        r.updated = Json.str(m, "updated_at");
+        r.owner = Json.str(Json.obj(m.get("owner")), "login");
+        r.defaultBranch = Json.str(m, "default_branch", "main");
+        r.size = Json.l(m, "size", 0);
+        return r;
+    }
+
+    public static final class Repo {
+        public String full = "", name = "", desc = "", lang = "", owner = "",
+                updated = "", defaultBranch = "main";
+        public int stars, forks;
+        public long size;
+        public boolean private_, fork, archived;
+
+        /** 更新时间的相对描述，与 H5「刚刚 / N 分钟前 / N 天前」一致 */
+        public String rel() {
+            if (updated == null || updated.length() < 19) return "";
+            try {
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+                f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                long t = f.parse(updated.substring(0, 19)).getTime();
+                long d = System.currentTimeMillis() - t;
+                if (d < 60000) return "刚刚";
+                if (d < 3600000) return (d / 60000) + " 分钟前";
+                if (d < 86400000) return (d / 3600000) + " 小时前";
+                if (d < 2592000000L) return (d / 86400000) + " 天前";
+                return (d / 2592000000L) + " 个月前";
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        public Map<String, Object> toMap() {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("full", full); m.put("name", name); m.put("desc", desc); m.put("lang", lang);
+            m.put("stars", stars); m.put("forks", forks); m.put("priv", private_);
+            m.put("fork", fork); m.put("archived", archived); m.put("rel", rel());
+            return m;
+        }
+
+        public static Map<String, String> usage = new HashMap<String, String>();
+    }
+}
