@@ -1,10 +1,10 @@
 {
-  "version": "6.6.0",
-  "code": 103,
+  "version": "6.7.0",
+  "code": 104,
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "v6.6.0：刷新即清缓存收敛到一处（NativeActivity 统一处理），新增原生「发布与安装包」页——我的页进入，按仓库直连发布页；我的页支持刷新；保留发布页版本对比与更新说明内联查看。",
+  "note": "v6.7.0：底栏新增第五个「发布」tab，直接进发布与安装包，按仓库一行进发布页；同时修掉顶栏副标题被裁的排版问题（改文案时重新量栏高）。钥匙箱 3.3.0：口令保险箱列表只显别名，点别名进子界面看私钥内容与已发布的包。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
   "apk": "https://aka.doubaocdn.com/s/9t5JAGoJkS",
   "apk_name": "macang-v6.4.0.apk",
@@ -23,5 +23,5 @@
   ],
   "release": "https://github.com/A-9420/zh-github/releases/tag/v6.4.0",
   "native": true,
-  "url": "https://github.com/A-9420/zh-github/releases/tag/v6.6.0"
+  "url": "https://github.com/A-9420/zh-github/releases/tag/v6.7.0"
 }
