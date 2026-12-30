@@ -35,6 +35,8 @@ public class ReleasesHubPage extends Page {
 
     public String subtitle() { return "选一个仓库，看它的版本与安装包"; }
 
+    public boolean showBack() { return false; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
