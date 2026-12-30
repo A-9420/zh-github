@@ -3,6 +3,13 @@
   "note": "全量回填：每个 Release 的当前版本包都带 sha256（v6.11.0 起码仓发布页能显示「指纹 N/M」全覆盖）；不再收录 CI 早前误挂的 v5.40.11 旧包。",
   "items": [
     {
+      "tag": "v6.11.1",
+      "name": "macang-v6.11.1.apk",
+      "size": 435321,
+      "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498",
+      "url": "https://github.com/A-9420/zh-github/releases/download/v6.11.1/macang-v6.11.1.apk"
+    },
+    {
       "tag": "v6.10.1",
       "name": "macang-v6.10.1.apk",
       "size": 435321,
