@@ -1,15 +1,15 @@
 {
-  "version": "6.10.1",
-  "code": 108,
+  "version": "6.11.1",
+  "code": 110,
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "v6.10.1：发布清单改为纯离线拼装，点一下即出（20 个包）；钥匙箱 3.6.1 粘贴弹窗打开即读剪贴板。",
+  "note": "v6.11.1：发布页显示指纹覆盖度 23/23、附件弹窗给完整 SHA-256 并可一键复制；release-index 全量回填 23 个版本；钥匙箱 3.7.0 列表指纹改短码、缺指纹行写「点开可补」。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/5PHn9dgnIM",
-  "apk_name": "macang-v6.10.1-native.apk",
+  "apk": "https://aka.doubaocdn.com/s/BGnx21uNrE",
+  "apk_name": "macang-v6.11.1-native.apk",
   "size": 435321,
-  "sha256": "5a3fea13f7d3774c02d054f27eda98649ff7513f794a57c03dcf174b30f3010f",
+  "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498",
   "pc": "https://aka.doubaocdn.com/s/NUqNtuznCp",
   "pc_name": "码仓-电脑版-v5.40.11.zip",
   "pc_size": 248271,
@@ -17,13 +17,13 @@
   "lanzou": "https://wwbmq.lanzouv.com/b01bjz0mni",
   "lanzou_password": "5r7k",
   "notes": [
-    "发布页「复制发布清单」不再发网络请求，点一下立刻出清单",
-    "钥匙箱「粘贴清单」弹窗自动读系统剪贴板",
-    "钥匙箱「已发布的包」默认 6 条 + 展开全部，新的在上",
-    "刷新即清本地缓存"
+    "发布页头部显示「指纹 23/23」覆盖度",
+    "点 APK 附件行弹窗给完整 SHA-256 + 复制指纹",
+    "本机在用的 APK 自行现算指纹",
+    "钥匙箱已发布包列表指纹改短码，缺指纹标「点开可补」"
   ],
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.10.1",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.11.1",
   "url": "https://github.com/A-9420/zh-github/releases/tag/v6.7.0",
-  "apk_cdn": "https://aka.doubaocdn.com/s/5PHn9dgnIM",
-  "release_asset": "https://github.com/A-9420/zh-github/releases/download/v6.10.1/macang-v6.10.1.apk"
+  "apk_cdn": "https://aka.doubaocdn.com/s/BGnx21uNrE",
+  "release_asset": "https://github.com/A-9420/zh-github/releases/download/v6.11.1/macang-v6.11.1.apk"
 }
