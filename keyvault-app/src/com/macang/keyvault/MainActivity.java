@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     static final int REQ_SIGN_SAVE = 1006;
     static final int REQ_REG_APK    = 1007;   // v3.0.0：登记已发布包时选 APK 自动读名/大小/指纹
     static final int REQ_BUNDLE     = 1008;   // v3.2.0：导出整包备份 zip
+    static final int REQ_SAVE_TREE  = 1009;   // v3.8.4：一次性授权「下载/码仓/私钥」固定保存目录
     static String regKeySha;                  // 本次登记归属哪把钥匙
 
     Vault vault;
@@ -389,6 +390,8 @@ public class MainActivity extends Activity {
             }
         } else if (req == REQ_REG_APK) {
             onRegApkPicked(uri);
+        } else if (req == REQ_SAVE_TREE) {
+            onSaveTreePicked(uri, data.getFlags());
         } else if (req == REQ_SIGN_SAVE) {
             if (signOutBytes == null) { toast("没有可保存的签名结果"); return; }
             try {
@@ -2267,14 +2270,20 @@ public class MainActivity extends Activity {
             inst.setPadding(dp(10), dp(10), dp(10), dp(10));
             res.addView(inst, blockLp());
 
-            TextView save = pill("💾 另存为文件（可拷到别的手机）", false, new View.OnClickListener() {
+            TextView saveFix = pill("💾 存到 下载/码仓/私钥", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { startSaveToFixed(); }
+            });
+            saveFix.setPadding(dp(10), dp(10), dp(10), dp(10));
+            res.addView(saveFix, blockLp());
+
+            TextView save = pill("🗂 另存为…（自己选目录）", false, new View.OnClickListener() {
                 @Override public void onClick(View v) { startSaveSigned(); }
             });
             save.setPadding(dp(10), dp(10), dp(10), dp(10));
             res.addView(save, blockLp());
 
-            res.addView(tv("点「直接安装」会用系统安装器打开；如果被拦「已安装更高版本」或签名不同，"
-                    + "先卸载旧版再装。另存为文件默认落在你选的目录（一般是「下载 / Download」）。",
+            res.addView(tv("「存到 下载/码仓/私钥」只需授权一次，之后每个签名包都自动落到这个目录。"
+                    + "点「直接安装」则用系统安装器打开；若预检提示签名不同或版本回退，先卸载旧版再装。",
                     11, C_MUTED));
             p.addView(res, cardLp());
         }
@@ -2389,6 +2398,8 @@ public class MainActivity extends Activity {
 
                     final byte[] fOut = out;
                     final String fFp = r.fingerprintSha256();
+                    String srcSig = "无";
+                    try { srcSig = ApkSigner.existingSignature(src); } catch (Throwable ignored) { }
                     String mline = "";
                     try { mline = "\n" + metaLine(out); } catch (Throwable ignoredM) { }
                     final String fInfo = "输入  " + sizeText(src.length)
@@ -2397,6 +2408,7 @@ public class MainActivity extends Activity {
                             + "\n方案  v2（Android 7.0+）"
                             + "\n别名  " + r.alias
                             + "\n私钥  " + (signKeySource == null ? "本机当前密钥" : "保险箱 · " + signKeySource)
+                            + "\n原包签名  " + ("无".equals(srcSig) ? "无（新签）" : srcSig + " → 已覆盖重签")
                             + mline;
                     ui.post(new Runnable() {
                         @Override public void run() {
@@ -2661,6 +2673,130 @@ public class MainActivity extends Activity {
         }
         try { startActivityForResult(i, REQ_SIGN_SAVE); }
         catch (Throwable t) { errDialog("无法打开保存对话框", String.valueOf(t.getMessage())); }
+    }
+
+    // ============ v3.8.4：「下载/码仓/私钥」固定保存目录（一次授权，长期可用） ============
+
+    static final String SUB1 = "码仓";
+    static final String SUB2 = "私钥";
+    static final String DIR_MIME = "vnd.android.document/directory";
+
+    android.content.SharedPreferences prefs() {
+        return getSharedPreferences("kv", MODE_PRIVATE);
+    }
+
+    String savedTree() { return prefs().getString("saveTree", null); }
+
+    /** 让用户一次性授权「下载」目录；之后所有签名包自动存 Download/码仓/私钥 */
+    void pickSaveTree() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        if (Build.VERSION.SDK_INT >= 26) {
+            i.putExtra("android.provider.extra.INITIAL_URI",
+                    Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload"));
+        }
+        try { startActivityForResult(i, REQ_SAVE_TREE); }
+        catch (Throwable t) { errDialog("无法打开目录授权", String.valueOf(t.getMessage())); }
+    }
+
+    void onSaveTreePicked(Uri treeUri, int flags) {
+        try {
+            int take = flags & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (take == 0) take = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            getContentResolver().takePersistableUriPermission(treeUri, take);
+        } catch (Throwable ignored) { }
+        prefs().edit().putString("saveTree", treeUri.toString()).apply();
+        String where = "";
+        try { where = treeUri.getPath(); } catch (Throwable ignored) { }
+        toast("✅ 已授权保存目录，以后签名包会直接存到「下载/码仓/私钥」");
+    }
+
+    /** 目录显示名（用于判断用户选的是不是「码仓」这一层） */
+    String docName(Uri docUri) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(docUri,
+                    new String[]{android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null, null, null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Throwable ignored) {
+        } finally { if (c != null) c.close(); }
+        return "";
+    }
+
+    /** 在授权目录下找到/新建子目录 */
+    Uri childDir(Uri parentDoc, String name) throws Exception {
+        android.database.Cursor c = getContentResolver().query(
+                android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+                        parentDoc, android.provider.DocumentsContract.getDocumentId(parentDoc)),
+                new String[]{"document_id", android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+        if (c != null) {
+            try {
+                while (c.moveToNext()) {
+                    if (name.equals(c.getString(1)) && DIR_MIME.equals(c.getString(2))) {
+                        return android.provider.DocumentsContract.buildDocumentUriUsingTree(parentDoc, c.getString(0));
+                    }
+                }
+            } finally { c.close(); }
+        }
+        return android.provider.DocumentsContract.createDocument(getContentResolver(), parentDoc, DIR_MIME, name);
+    }
+
+    /** 保存到 Download/码仓/私钥/<原名>-signed.apk，返回落盘路径文案 */
+    String saveToFixedDir() throws Exception {
+        String t = savedTree();
+        if (t == null) throw new IllegalStateException("还没授权保存目录");
+        Uri tree = Uri.parse(t);
+        String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
+        Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+        String treeName = docName(root);
+        Uri d1 = SUB1.equals(treeName) ? root : childDir(root, SUB1);
+        Uri d2 = childDir(d1, SUB2);
+
+        String base = signSrcName == null ? "app" : signSrcName;
+        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
+        final String fn = safeName(base) + "-signed.apk";
+
+        Uri target = android.provider.DocumentsContract.createDocument(getContentResolver(), d2,
+                "application/vnd.android.package-archive", fn);
+        java.io.OutputStream os = getContentResolver().openOutputStream(target, "wt");
+        try { os.write(signOutBytes); os.flush(); } finally { os.close(); }
+        return SUB1 + "/" + SUB2 + "/" + fn;
+    }
+
+    void startSaveToFixed() {
+        if (signOutBytes == null) { toast("还没有签名结果"); return; }
+        if (savedTree() == null) {
+            shell("先授权一次保存目录",
+                    "系统不允许应用直接授权「下载」根目录，所以请进「下载 → 码仓」这一层，再点右下「使用此文件夹」。"
+                            + "\n（没有「码仓」就点「新建文件夹」建一个）\n\n"
+                            + "授权一次后，签名包固定存到：下载 / 码仓 / 私钥 / <原名>-signed.apk，"
+                            + "「私钥」子目录由本应用自动创建。",
+                    null, "去授权", 0, new Act() {
+                        @Override public void run() { pickSaveTree(); }
+                    }, "取消").show();
+            return;
+        }
+        try {
+            String where = saveToFixedDir();
+            toast("✅ 已保存：" + where);
+            shell("已存到固定目录", "文件位置：下载 / " + where
+                            + "\n\n用系统文件管理器进「下载 → 码仓 → 私钥」点开即可安装；"
+                            + "也可以回这里点「直接安装」。",
+                    null, "知道了", 0, null, null).show();
+        } catch (final Throwable e) {
+            String m = String.valueOf(e.getMessage());
+            if (m != null && (m.contains("Permission") || m.contains("permission") || m.contains("SecurityException"))) {
+                prefs().edit().remove("saveTree").apply();
+                errDialog("保存目录授权失效", "请重新授权一次保存目录。\n原始信息：" + m);
+            } else {
+                errDialog("保存失败", m + "\n可改用「另存为…（自己选目录）」");
+            }
+        }
     }
 
     String sizeText(long n) {
