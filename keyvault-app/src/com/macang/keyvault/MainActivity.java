@@ -824,9 +824,13 @@ public class MainActivity extends Activity {
                     TextView n2 = tv(sub, 11, C_MUTED);
                     n2.setPadding(0, dp(3), 0, 0);
                     row.addView(n2);
-                    if (apkSha.length() > 0) {
-                        TextView fpv = monoText(apkSha);
-                        fpv.setTextSize(10);
+                    if (apkSha.length() >= 16) {
+                        // v3.7.0：列表只放短码，完整 64 位在点开的弹窗里（原来整串挤在小字号里贴边）
+                        TextView fpv = monoText("sha " + apkSha.substring(0, 16) + "…");
+                        fpv.setTextSize(11);
+                        row.addView(fpv);
+                    } else {
+                        TextView fpv = tv("缺指纹 · 点开可补", 11, C_MUTED);
                         row.addView(fpv);
                     }
                     row.setClickable(true);
