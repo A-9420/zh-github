@@ -129,6 +129,10 @@ public class MainActivity extends Activity {
     String signSavedTo = null;
     // v3.8.10：预检文案落成字段，避免「装好后界面仍写着没装」这种二次查询打架
     String signPrecheck = null;
+    // v3.8.11：当前打开的模态弹窗（状态一变就收掉，避免旧弹窗挡在屏幕上）
+    android.app.Dialog modal = null;
+    // v3.8.11：签名那一刻「本机已装」的证书指纹，用于回来时判断预检是否失效
+    String precheckInstFp = null;
     String pendingPkg = null;
     boolean pendingAutoInstall = false;
     boolean pendingNotified = false;
@@ -366,6 +370,27 @@ public class MainActivity extends Activity {
     // ============================================================
     // v3.8.10：待装/待授权状态落盘，进程被系统回收后仍能续装
     // ============================================================
+    void dismissModal() {
+        try { if (modal != null && modal.isShowing()) modal.dismiss(); } catch (Throwable ignored) { }
+        modal = null;
+    }
+
+    /** v3.8.11：直接打开「下载/码仓/私钥」目录，签好的包就在里面 */
+    void openSavedDir() {
+        if (savedTree() == null) { toast("还没授权保存目录，先点「换一处」或「存到 下载/码仓/私钥」"); return; }
+        dismissModal();
+        try {
+            Uri tree = Uri.parse(savedTree());
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(tree, "vnd.android.document/directory");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            toast("已打开 下载/码仓/私钥");
+        } catch (Throwable t) {
+            errDialog("打不开目录", "本机没有能浏览该目录的应用。\n请用系统「文件管理 → 下载 → 码仓 → 私钥」手动打开。\n原始信息：" + t);
+        }
+    }
+
     void persistPending() {
         prefs().edit()
                 .putString("pPkg", pendingPkg)
@@ -425,6 +450,8 @@ public class MainActivity extends Activity {
                 pendingAutoInstall = false;
                 pendingNotified = false;
                 pendingFp = null;
+                dismissModal();
+                precheckInstFp = cur.cert;
                 signPrecheck = "目标包  " + pendingPkg + " · 已装 " + ver
                         + "\n预检  ✅ 本机已装的就是这一份（签名与本包一致），可再次覆盖安装";
                 toast("✅ 已装好「" + label + "」" + ver + "，签名与这份一致");
@@ -437,7 +464,10 @@ public class MainActivity extends Activity {
             }
         }
         // C. v3.8.7 装完即走：从「应用信息」卸载回来后自动接着装
-        if (!pendingAutoInstall || pendingPkg == null) return;
+        if (!pendingAutoInstall || pendingPkg == null) {
+            refreshPrecheckIfStale();
+            return;
+        }
         if (signOutBytes == null) {
             // 进程被杀过：签名结果已不在内存，指向已落盘文件让用户直接点开
             pendingAutoInstall = false; pendingNotified = false; pendingGrant = false;
@@ -454,11 +484,28 @@ public class MainActivity extends Activity {
         }
         pendingAutoInstall = false;
         pendingNotified = false;
+        dismissModal();
         persistPending();
         toast("✅ 已卸载完成，正在接着装这份签名包…");
         ui.postDelayed(new Runnable() {
             @Override public void run() { if (signOutBytes != null) installNow(); }
         }, 500);
+    }
+
+    /** v3.8.11：从安装器/应用信息页回来后，若「本机已装」的签名变了，预检行要跟着更新 */
+    void refreshPrecheckIfStale() {
+        if (signOutBytes == null || current != PAGE_SIGN) return;
+        ApkMeta t;
+        try { t = metaOf(signOutBytes); } catch (Throwable e) { return; }
+        if (t == null || t.err != null) return;
+        ApkMeta in = installedOf(t.pkg);
+        String nowFp = in == null ? null : in.cert;
+        boolean same = (nowFp == null && precheckInstFp == null)
+                || (nowFp != null && nowFp.equalsIgnoreCase(precheckInstFp));
+        if (same) return;
+        precheckInstFp = nowFp;
+        try { signPrecheck = metaLine(signOutBytes); } catch (Throwable ignored) { }
+        render(current);
     }
 
     // ============================================================
@@ -2424,6 +2471,13 @@ public class MainActivity extends Activity {
             saveFix.setPadding(dp(10), dp(10), dp(10), dp(10));
             res.addView(saveFix, blockLp());
 
+            // v3.8.11：问「安装包在哪」的一步到位入口
+            TextView openDir = pill("📂 打开 下载/码仓/私钥", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { openSavedDir(); }
+            });
+            openDir.setPadding(dp(10), dp(10), dp(10), dp(10));
+            res.addView(openDir, blockLp());
+
             TextView save = pill("🗂 另存为…（自己选目录）", false, new View.OnClickListener() {
                 @Override public void onClick(View v) { startSaveSigned(); }
             });
@@ -2550,7 +2604,11 @@ public class MainActivity extends Activity {
                     String srcSig = "无";
                     try { srcSig = ApkSigner.existingSignature(src); } catch (Throwable ignored) { }
                     String mline = "";
-                    try { signPrecheck = metaLine(out); } catch (Throwable ignoredM) { }
+                    try {
+                        signPrecheck = metaLine(out);
+                        ApkMeta im0 = metaOf(out) == null ? null : installedOf(metaOf(out).pkg);
+                        precheckInstFp = im0 == null ? null : im0.cert;
+                    } catch (Throwable ignoredM) { }
                     final String fInfo = "输入  " + sizeText(src.length)
                             + "\n输出  " + sizeText(out.length)
                             + "\n耗时  " + ms + " ms"
@@ -2779,9 +2837,10 @@ public class MainActivity extends Activity {
         go.setPadding(dp(10), dp(10), dp(10), dp(10));
         body.addView(go, blockLp());
 
-        shell("⚠ 这份包装不上的原因", null, body, "仍然尝试安装", 0, new Act() {
-            @Override public void run() { installNow(); }
-        }, "取消").show();
+        modal = shell("⚠ 这份包装不上的原因", null, body, "仍然尝试安装", 0, new Act() {
+            @Override public void run() { dismissModal(); installNow(); }
+        }, "取消");
+        modal.show();
     }
 
     String appLabelOf(String pkg) {
@@ -2794,6 +2853,7 @@ public class MainActivity extends Activity {
     /** v3.8.1：签名包写进 cache/out，交给壳内 OutProvider（targetSdk 34 不能用 file://） */
     void installNow() {
         final String fn = outFileName();
+        dismissModal();
         // v3.8.2：没开「安装未知应用」时先去授权，再回来点一次即可
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
