@@ -125,6 +125,18 @@ public class MainActivity extends Activity {
     String signOutFp;
     String signOutInfo;
     String signKeySource = null;   // null = 本机当前密钥；非空 = 保险箱条目名
+    // v3.8.7：签完自动落盘的路径文案 + 装完即走（卸完自动续装）的待装包名
+    String signSavedTo = null;
+    // v3.8.10：预检文案落成字段，避免「装好后界面仍写着没装」这种二次查询打架
+    String signPrecheck = null;
+    String pendingPkg = null;
+    boolean pendingAutoInstall = false;
+    boolean pendingNotified = false;
+    // v3.8.9：授权后自动续装 + 安装结果自动收尾
+    boolean pendingGrant = false;
+    boolean pendingInstalling = false;
+    long pendingSince = 0L;
+    String pendingFp = null;   // 待装包重签后的证书前 8 位，用来确认「装上的确实是这一份」
     String detailTarget = null;
     int detailFrom = PAGE_KEY;
     String exportTarget = null;
@@ -143,6 +155,7 @@ public class MainActivity extends Activity {
         vault = new Vault(this);
         vault.seedOnce();
         vault.normalizeKeystoreNames();
+        restorePending();
         try {
             getWindow().setStatusBarColor(C_BG);
             getWindow().setNavigationBarColor(C_BG);
@@ -348,6 +361,104 @@ public class MainActivity extends Activity {
                 if (edgeRef != null) edgeRef.setVisibility(View.VISIBLE);
             }
         }).start();
+    }
+
+    // ============================================================
+    // v3.8.10：待装/待授权状态落盘，进程被系统回收后仍能续装
+    // ============================================================
+    void persistPending() {
+        prefs().edit()
+                .putString("pPkg", pendingPkg)
+                .putString("pFp", pendingFp)
+                .putBoolean("pAuto", pendingAutoInstall)
+                .putBoolean("pInst", pendingInstalling)
+                .putBoolean("pNoti", pendingNotified)
+                .putBoolean("pGrant", pendingGrant)
+                .putLong("pSince", pendingSince)
+                .apply();
+    }
+
+    void restorePending() {
+        android.content.SharedPreferences p = prefs();
+        pendingPkg = p.getString("pPkg", null);
+        pendingFp = p.getString("pFp", null);
+        pendingAutoInstall = p.getBoolean("pAuto", false);
+        pendingInstalling = p.getBoolean("pInst", false);
+        pendingNotified = p.getBoolean("pNoti", false);
+        pendingGrant = p.getBoolean("pGrant", false);
+        pendingSince = p.getLong("pSince", 0L);
+        if (pendingPkg == null) {
+            pendingAutoInstall = false;
+            pendingInstalling = false;
+            pendingGrant = false;
+        }
+    }
+
+    // ============================================================
+    // v3.8.7 装完即走：从「应用信息」卸载回来后自动接着装
+    // ============================================================
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // A. v3.8.9：从「安装未知应用」授权页回来 —— 已允许就自动接着装，不用再手点一次
+        if (pendingGrant) {
+            boolean can = true;
+            try { can = getPackageManager().canRequestPackageInstalls(); } catch (Throwable ignored) { }
+            if (can) {
+                pendingGrant = false;
+                persistPending();
+                toast("✅ 已授权「安装未知应用」，正在接着装…");
+                ui.postDelayed(new Runnable() {
+                    @Override public void run() { if (signOutBytes != null) installNow(); }
+                }, 400);
+                return;
+            }
+        }
+        // B. v3.8.9：已交给安装器 —— 回来时若目标包真装上了、签名也对得上，就地收尾并刷新预检
+        if (pendingInstalling && pendingPkg != null) {
+            ApkMeta cur = installedOf(pendingPkg);
+            if (cur != null && cur.err == null && pendingFp != null && cur.cert != null
+                    && cur.cert.equalsIgnoreCase(pendingFp)) {
+                String label = appLabelOf(pendingPkg);
+                String ver = cur.ver + "（" + cur.vc + "）";
+                pendingInstalling = false;
+                pendingAutoInstall = false;
+                pendingNotified = false;
+                pendingFp = null;
+                signPrecheck = "目标包  " + pendingPkg + " · 已装 " + ver
+                        + "\n预检  ✅ 本机已装的就是这一份（签名与本包一致），可再次覆盖安装";
+                toast("✅ 已装好「" + label + "」" + ver + "，签名与这份一致");
+                persistPending();
+                render(current);
+                return;
+            }
+            if (pendingSince > 0 && System.currentTimeMillis() - pendingSince > 180000L) {
+                pendingInstalling = false;   // 三分钟还没装上（用户取消 / 安装器被杀），不再纠缠
+            }
+        }
+        // C. v3.8.7 装完即走：从「应用信息」卸载回来后自动接着装
+        if (!pendingAutoInstall || pendingPkg == null) return;
+        if (signOutBytes == null) {
+            // 进程被杀过：签名结果已不在内存，指向已落盘文件让用户直接点开
+            pendingAutoInstall = false; pendingNotified = false; pendingGrant = false;
+            persistPending();
+            toast("上次的签名包在 下载/码仓/私钥/" + outFileName() + "，点开即可安装");
+            return;
+        }
+        if (installedOf(pendingPkg) != null) {
+            if (!pendingNotified) {
+                pendingNotified = true;
+                toast("还没卸载「" + appLabelOf(pendingPkg) + "」，卸完会自动接着装");
+            }
+            return;
+        }
+        pendingAutoInstall = false;
+        pendingNotified = false;
+        persistPending();
+        toast("✅ 已卸载完成，正在接着装这份签名包…");
+        ui.postDelayed(new Runnable() {
+            @Override public void run() { if (signOutBytes != null) installNow(); }
+        }, 500);
     }
 
     // ============================================================
@@ -923,7 +1034,7 @@ public class MainActivity extends Activity {
         acts.addView(pill("🔏 用这把签名 APK", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 signKeySource = cur ? null : detailTarget;
-                signOutBytes = null; signOutFp = null; signOutInfo = null;
+                signOutBytes = null; signOutFp = null; signOutInfo = null; signPrecheck = null; signPrecheck = null;
                 if (signKeySource != null) exportTarget = null;
                 render(PAGE_SIGN);
             }
@@ -2194,7 +2305,7 @@ public class MainActivity extends Activity {
         kbtns.addView(linkBtn("🔄 用本机密钥", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 signKeySource = null;
-                signOutBytes = null; signOutFp = null; signOutInfo = null;
+                signOutBytes = null; signOutFp = null; signOutInfo = null; signPrecheck = null; signPrecheck = null;
                 render(PAGE_SIGN);
             }
         }), new LinearLayout.LayoutParams(0, WRAP, 1f));
@@ -2238,6 +2349,31 @@ public class MainActivity extends Activity {
         step1.addView(fSignPw, inputLp());
         p.addView(step1, cardLp());
 
+        // ---- v3.8.7：保存位置状态条，一眼看出签完会不会自动落盘 ----
+        boolean hasTree = savedTree() != null;
+        LinearLayout dirCard = card();
+        LinearLayout dh = new LinearLayout(this);
+        dh.setOrientation(LinearLayout.HORIZONTAL);
+        dh.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dt = tv(hasTree ? "保存位置  ✅ 下载/码仓/私钥" : "保存位置  未授权",
+                12, hasTree ? C_GREEN_LT : C_AMBER);
+        dh.addView(dt, new LinearLayout.LayoutParams(0, WRAP, 1f));
+        TextView dchg = tv(hasTree ? "换一处" : "去授权", 12, C_GREEN_LT);
+        dchg.setPadding(dp(8), dp(4), 0, dp(4));
+        dchg.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pickSaveTree(); }
+        });
+        dh.addView(dchg);
+        dirCard.addView(dh);
+        TextView dnote = tv(hasTree
+                ? "签名完成后自动落到这个目录；授权失效时会提示重新授权。"
+                : "进「下载 - 码仓」再点「使用此文件夹」；授权一次，以后每个签名包自动落盘。",
+                11, C_MUTED);
+        dnote.setPadding(0, dp(6), 0, 0);
+        dnote.setLineSpacing(dp(2), 1f);
+        dirCard.addView(dnote);
+        p.addView(dirCard, cardLp());
+
         TextView go = pill("🔏 开始签名", true, new View.OnClickListener() {
             @Override public void onClick(View v) { doSign(); }
         });
@@ -2255,10 +2391,22 @@ public class MainActivity extends Activity {
             rh.addView(rs);
             res.addView(rh);
 
-            TextView ri = tv(signOutInfo, 11, C_MUTED);
+            // v3.8.10：正文 + 预检行分开存，装好后只改预检行也能即时反映
+            TextView ri = tv(signOutInfo + (signPrecheck == null ? "" : "\n" + signPrecheck), 11, C_MUTED);
             ri.setPadding(0, dp(8), 0, 0);
             ri.setLineSpacing(dp(3), 1f);
             res.addView(ri);
+
+            if (signSavedTo != null) {
+                TextView rsaved = tv("已自动存到  「下载/" + signSavedTo + "」", 11, C_GREEN_LT);
+                rsaved.setPadding(0, dp(8), 0, 0);
+                rsaved.setTextIsSelectable(true);
+                res.addView(rsaved);
+            } else if (savedTree() == null) {
+                TextView rno = tv("未授权固定目录；点下面「存到 下载/码仓/私钥」授权一次，之后自动落盘", 11, C_AMBER);
+                rno.setPadding(0, dp(8), 0, 0);
+                res.addView(rno);
+            }
 
             res.addView(subHeadLocal("证书 SHA-256"));
             res.addView(monoText(signOutFp));
@@ -2320,6 +2468,7 @@ public class MainActivity extends Activity {
             signOutBytes = null;
             signOutFp = null;
             signOutInfo = null;
+            signPrecheck = null;
             render(PAGE_SIGN);
         } catch (final Throwable t) {
             errDialog("读取失败", String.valueOf(t.getMessage()));
@@ -2344,7 +2493,7 @@ public class MainActivity extends Activity {
                 int w = pick[0];
                 if (w < 0) return;
                 signKeySource = names[w];
-                signOutBytes = null; signOutFp = null; signOutInfo = null;
+                signOutBytes = null; signOutFp = null; signOutInfo = null; signPrecheck = null; signPrecheck = null;
                 render(PAGE_SIGN);
             }
         }).show();
@@ -2401,7 +2550,7 @@ public class MainActivity extends Activity {
                     String srcSig = "无";
                     try { srcSig = ApkSigner.existingSignature(src); } catch (Throwable ignored) { }
                     String mline = "";
-                    try { mline = "\n" + metaLine(out); } catch (Throwable ignoredM) { }
+                    try { signPrecheck = metaLine(out); } catch (Throwable ignoredM) { }
                     final String fInfo = "输入  " + sizeText(src.length)
                             + "\n输出  " + sizeText(out.length)
                             + "\n耗时  " + ms + " ms"
@@ -2414,8 +2563,25 @@ public class MainActivity extends Activity {
                         @Override public void run() {
                             busy.dismiss();
                             signOutBytes = fOut;
+                            if (signPrecheck == null) { try { signPrecheck = metaLine(fOut); } catch (Throwable ignoredPc) { } }
                             signOutFp = fFp;
                             signOutInfo = fInfo;
+                            signSavedTo = null;
+                            boolean isApk = false;
+                            try { ApkMeta tm = metaOf(fOut); isApk = tm != null && tm.err == null; } catch (Throwable ignoredApk) { }
+                            if (isApk && savedTree() != null) {
+                                try {
+                                    signSavedTo = saveToFixedDir();
+                                } catch (final Throwable eAuto) {
+                                    // v3.8.9：目录授权被系统回收（重启 / 清理存储）时清掉失效授权并提示重新授权
+                                    String em = String.valueOf(eAuto);
+                                    if (eAuto instanceof SecurityException || eAuto instanceof IllegalArgumentException
+                                            || em.contains("Permission") || em.contains("denied")) {
+                                        prefs().edit().remove("saveTree").apply();
+                                        toast("保存目录授权已失效，请点「换一处」重新授权");
+                                    }
+                                }
+                            }
                             try {
                                 java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
                                 byte[] d = md.digest(fOut);
@@ -2425,7 +2591,7 @@ public class MainActivity extends Activity {
                                 addReleaseRecord(fFp, base, fOut.length, hx.toString(), "");
                             } catch (Exception ignored) {}
                             render(PAGE_SIGN);
-                            toast("✅ 签名完成");
+                            toast(signSavedTo != null ? "✅ 签名完成，已自动存到 下载/" + signSavedTo : "✅ 签名完成");
                         }
                     });
                 } catch (final Throwable t) {
@@ -2493,6 +2659,8 @@ public class MainActivity extends Activity {
     }
 
     /** 本机已装同名包的版本与证书；未安装返回 null */
+    /** v3.8.8：查询其他包时若被「包可见性」挡住，这里留原始异常，界面能说清原因 */
+    String lastPmErr = null;
     ApkMeta installedOf(String pkg) {
         if (pkg == null) return null;
         try {
@@ -2507,8 +2675,10 @@ public class MainActivity extends Activity {
                 if (sa != null && sa.length > 0) hx.append(sha256Hex(sa[0].toByteArray()));
             }
             m.cert = shortFp(hx.toString());
+            lastPmErr = null;
             return m;
         } catch (Throwable t) {
+            lastPmErr = String.valueOf(t);
             return null;
         }
     }
@@ -2587,15 +2757,21 @@ public class MainActivity extends Activity {
         why.setLineSpacing(dp(3), 1f);
         body.addView(why);
 
-        TextView go = pill("🧹 去卸载已装的「" + appLabelOf(t.pkg) + "」", false,
+        TextView go = pill("🧹 去卸载已装的「" + appLabelOf(t.pkg) + "」（卸完自动接着装）", false,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
+                        pendingPkg = t.pkg;
+                        pendingFp = t.cert;
+                        pendingAutoInstall = true;
+                        pendingNotified = false;
+                        persistPending();
                         try {
                             Intent s = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.parse("package:" + t.pkg));
                             s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             startActivity(s);
                         } catch (Throwable e) {
+                            pendingAutoInstall = false;
                             toast("打不开应用信息页：" + e);
                         }
                     }
@@ -2617,22 +2793,31 @@ public class MainActivity extends Activity {
 
     /** v3.8.1：签名包写进 cache/out，交给壳内 OutProvider（targetSdk 34 不能用 file://） */
     void installNow() {
-        String base = signSrcName == null ? "app" : signSrcName;
-        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
-        final String fn = safeName(base) + "-signed.apk";
+        final String fn = outFileName();
         // v3.8.2：没开「安装未知应用」时先去授权，再回来点一次即可
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-                errDialog("还差一步授权：允许本应用安装应用",
-                        "系统要求「安装未知应用」权限才能拉起安装器。\n"
-                                + "点确定后把「允许来自此来源的应用」打开，再回来点「直接安装」。\n"
-                                + "（也可先点「另存为文件」，在文件管理的「下载 / Download」里点开安装）");
+                // v3.8.9：不再弹模态打断流程，记下待装包，授权页回来后自动续装
+                ApkMeta tm = metaOf(signOutBytes);
+                if (tm != null && tm.err == null) {
+                    pendingPkg = tm.pkg;
+                    pendingFp = tm.cert;
+                }
+                pendingGrant = true;
+                pendingAutoInstall = true;
+                pendingNotified = true;   // 卸载分支别再提示一遍
+                persistPending();
+                toast("请把「允许来自此来源的应用」打开，返回后自动接着装");
                 try {
                     Intent s = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + getPackageName()));
                     s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(s);
-                } catch (Throwable ignored2) { }
+                } catch (Throwable e) {
+                    pendingGrant = false;
+                    errDialog("打不开授权页",
+                            "请手动到 设置 → 应用 → 码仓钥匙箱 → 安装未知应用，允许后回来点「直接安装」。\n原始信息：" + e);
+                }
                 return;
             }
         } catch (Throwable ignored) { }
@@ -2649,12 +2834,23 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(u, "application/vnd.android.package-archive");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ApkMeta tm2 = metaOf(signOutBytes);
+            if (tm2 != null && tm2.err == null) {
+                pendingPkg = tm2.pkg;
+                pendingFp = tm2.cert;
+                pendingInstalling = true;
+                pendingSince = System.currentTimeMillis();
+                pendingAutoInstall = false;
+                pendingNotified = false;
+            }
+            persistPending();
             startActivity(i);
             toast("已交给系统安装器：" + fn);
         } catch (final Throwable t) {
             errDialog("拉起安装器失败",
                     "本机可能没开启「安装未知应用」权限，或系统安装器不接受该文件。\n"
-                            + "可点「另存为文件」保存到下载目录，再用文件管理器点开安装。\n原始信息：" + t);
+                            + "可点「另存为文件」保存到下载目录，再用文件管理器点开安装。\n"
+                            + "若系统弹「频繁安装应用」风控，点验证通过或隔几小时再装。\n原始信息：" + t);
         }
     }
 
@@ -2663,9 +2859,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/vnd.android.package-archive");
-        String base = signSrcName == null ? "app" : signSrcName;
-        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
-        i.putExtra(Intent.EXTRA_TITLE, safeName(base) + "-signed.apk");
+        i.putExtra(Intent.EXTRA_TITLE, outFileName());
         // v3.8.2：保存对话框默认落在「下载 / Download」，和提示文案一致，省得用户到处找
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             i.putExtra("android.provider.extra.INITIAL_URI",
@@ -2709,8 +2903,8 @@ public class MainActivity extends Activity {
             getContentResolver().takePersistableUriPermission(treeUri, take);
         } catch (Throwable ignored) { }
         prefs().edit().putString("saveTree", treeUri.toString()).apply();
-        String where = "";
-        try { where = treeUri.getPath(); } catch (Throwable ignored) { }
+        signSavedTo = null;
+        render(current);
         toast("✅ 已授权保存目录，以后签名包会直接存到「下载/码仓/私钥」");
     }
 
@@ -2725,6 +2919,27 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {
         } finally { if (c != null) c.close(); }
         return "";
+    }
+
+    /** v3.8.10：在授权目录下找同名文件（用于覆盖写，避免生成 xxx-signed (1).apk） */
+    Uri childFile(Uri parentDoc, String name) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(
+                    android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+                            parentDoc, android.provider.DocumentsContract.getDocumentId(parentDoc)),
+                    new String[]{"document_id", android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null, null, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    if (name.equals(c.getString(1))) {
+                        return android.provider.DocumentsContract.buildDocumentUriUsingTree(parentDoc, c.getString(0));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally { if (c != null) c.close(); }
+        return null;
     }
 
     /** 在授权目录下找到/新建子目录 */
@@ -2746,6 +2961,15 @@ public class MainActivity extends Activity {
         return android.provider.DocumentsContract.createDocument(getContentResolver(), parentDoc, DIR_MIME, name);
     }
 
+    /** v3.8.8：输出文件名统一出口，已带 -signed 的不再叠加 */
+    String outFileName() {
+        String base = signSrcName == null ? "app" : signSrcName;
+        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
+        base = safeName(base);
+        if (base.toLowerCase(Locale.US).endsWith("-signed")) return base + ".apk";
+        return base + "-signed.apk";
+    }
+
     /** 保存到 Download/码仓/私钥/<原名>-signed.apk，返回落盘路径文案 */
     String saveToFixedDir() throws Exception {
         String t = savedTree();
@@ -2757,12 +2981,13 @@ public class MainActivity extends Activity {
         Uri d1 = SUB1.equals(treeName) ? root : childDir(root, SUB1);
         Uri d2 = childDir(d1, SUB2);
 
-        String base = signSrcName == null ? "app" : signSrcName;
-        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
-        final String fn = safeName(base) + "-signed.apk";
+        final String fn = outFileName();
 
-        Uri target = android.provider.DocumentsContract.createDocument(getContentResolver(), d2,
-                "application/vnd.android.package-archive", fn);
+        // v3.8.10：同名文件已存在就直接覆盖写（用户要求「已有签名包则覆盖」），不再生成 (1)(2)
+        Uri existing = childFile(d2, fn);
+        Uri target = existing != null ? existing
+                : android.provider.DocumentsContract.createDocument(getContentResolver(), d2,
+                        "application/vnd.android.package-archive", fn);
         java.io.OutputStream os = getContentResolver().openOutputStream(target, "wt");
         try { os.write(signOutBytes); os.flush(); } finally { os.close(); }
         return SUB1 + "/" + SUB2 + "/" + fn;
