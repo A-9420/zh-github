@@ -114,11 +114,16 @@ public class ReleasesPage extends Page {
                     boolean apk = nm.toLowerCase().endsWith(".apk");
                     ar.set("", nm, kb(Json.l(a, "size", 0)));
                     ar.setIcon(apk ? "box" : "zip");
-                    ar.right = apk ? "复制直链" : "复制";
+                    ar.right = apk ? "安装" : "复制";
+                    final long size = Json.l(a, "size", 0);
                     ar.onRow = new RowItem.OnRow() {
                         public void onRow(RowItem it) {
-                            copy(url);
-                            host.toast("已复制：" + nm);
+                            if (!apk) {
+                                copy(url);
+                                host.toast("已复制：" + nm);
+                                return;
+                            }
+                            apkMenu(nm, url, size, it);
                         }
                     };
                     card.add(ar);
@@ -136,9 +141,9 @@ public class ReleasesPage extends Page {
         String tag = Json.str(list.get(0), "tag_name");
         String cur = appVer();
         if (cur.length() > 0 && tag.replaceAll("^v", "").startsWith(cur)) {
-            return "清单 " + tag + " 与当前安装一致 · 附件可复制直链";
+            return "清单 " + tag + " 与当前安装一致 · APK 可直接装";
         }
-        return "最新发布 " + tag + "（当前安装 " + (cur.length() > 0 ? "v" + cur : "未知") + "）";
+        return "最新发布 " + tag + "（当前安装 " + (cur.length() > 0 ? "v" + cur : "未知") + "）· APK 可直接装";
     }
 
     private String appVer() {
@@ -159,6 +164,53 @@ public class ReleasesPage extends Page {
     private static String shortTime(String iso) {
         if (iso == null || iso.length() < 16) return "";
         return iso.substring(0, 10);
+    }
+
+    /** v6.3.0：发布包不进浏览器，App 内直接下载并交系统安装器 */
+    private void apkMenu(final String nm, final String url, long size, final RowItem row) {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle(nm);
+        b.setMessage("来自 Release 的官方附件 · " + kb(size)
+                + "\n可复制直链，或直接在 App 内下载并打开安装器。");
+        b.setNegativeButton("复制直链", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                copy(url);
+                host.toast("已复制：" + nm);
+            }
+        });
+        b.setPositiveButton("下载并安装", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                installAsset(nm, url, row);
+            }
+        });
+        b.show();
+    }
+
+    private void installAsset(final String nm, final String url, final RowItem row) {
+        row.right = "下载中…";
+        row.invalidate();
+        final java.io.File dir = com.macang.app.core.Updater.shareDir(host);
+        if (!dir.exists()) dir.mkdirs();
+        final java.io.File out = new java.io.File(dir, nm);
+        com.macang.app.core.Http.download(url, null, out, 180000, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                if (!r.ok() || r.body == null || r.body.length() == 0) {
+                    row.right = "下载失败";
+                    row.invalidate();
+                    host.toast("下载失败：" + (r.err.length() > 0 ? r.err : ("HTTP " + r.code)));
+                    return;
+                }
+                java.io.File f = new java.io.File(r.body);
+                row.right = "待安装";
+                row.invalidate();
+                host.toast("已下载 " + kb(f.length()) + "，正在打开安装器");
+                try {
+                    com.macang.app.core.Updater.install(host, f);
+                } catch (Throwable e) {
+                    host.toast("打开安装器失败：" + e + "（请在系统设置允许本应用安装未知应用）");
+                }
+            }
+        });
     }
 
     private void copy(String s) {
