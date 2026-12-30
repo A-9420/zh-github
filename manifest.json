@@ -1,13 +1,13 @@
 {
   "project": "码仓",
-  "version": "v6.4.0",
-  "versionCode": 101,
+  "version": "v6.5.0",
+  "versionCode": 102,
   "path": "根目录/码仓/v6.4.0/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-30T09:10:00+08:00",
+  "uploadedAt": "2026-12-30T10:10:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.4.0/",
+    "dir": "项目工程/码仓/版本迭代记录/v6.5.0/",
     "release": "https://github.com/A-9420/zh-github/releases/tag/v6.4.0"
   },
   "apk": {
@@ -16,5 +16,13 @@
     "sha256": "8480864863eab513c1bfe28ec139446ae2a3c32398469d72c4c0e3b564d22b5c",
     "url": "https://aka.doubaocdn.com/s/9t5JAGoJkS",
     "versionCode": 101
+  },
+  "keyvault": {
+    "version": "v3.1.0",
+    "versionCode": 29,
+    "apk": "macang-keyvault-v3.1.0.apk",
+    "size": 107051,
+    "sha256": "82e26a05fdc7bb2d76d11da835e542fbc5f1e859af95d012da9184cb54c4cc18",
+    "uploadedAt": "2026-12-30T10:10:00+08:00"
   }
 }
