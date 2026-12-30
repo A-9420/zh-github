@@ -1,23 +1,23 @@
 {
   "project": "码仓",
-  "version": "v6.0.2",
-  "versionCode": 97,
-  "path": "根目录/码仓/v6.0.2/",
+  "version": "v6.2.0",
+  "versionCode": 99,
+  "path": "根目录/码仓/v6.2.0/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-30T04:30:00+08:00",
+  "uploadedAt": "2026-12-30T08:40:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.0.2/",
+    "dir": "项目工程/码仓/版本迭代记录/v6.2.0/",
     "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
     "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.0.2"
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.2.0"
   },
   "apk": {
-    "name": "macang-v6.0.2.apk",
-    "size": 406649,
-    "sha256": "8fc2cf922a1140d076db4321abde54ac9398d4b7439ee8feda98b67bfcafb66b",
-    "url": "https://aka.doubaocdn.com/s/XQr4vbG2Wn",
-    "versionCode": 97,
+    "name": "macang-v6.2.0.apk",
+    "size": 427129,
+    "sha256": "1ad3493c951e815863229a2d113ba5177d70e417070c39f651a1d2c8e86e00c2",
+    "url": "https://aka.doubaocdn.com/s/OoxXwUNsNs",
+    "versionCode": 99,
     "versionName": "6.0.2",
     "code": 97
   },
