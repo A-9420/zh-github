@@ -22,6 +22,7 @@ import com.macang.app.page.LoginPage;
 import com.macang.app.page.MinePage;
 import com.macang.app.page.NewRepoPage;
 import com.macang.app.page.Page;
+import com.macang.app.page.ReleasesHubPage;
 import com.macang.app.page.ReleasesPage;
 import com.macang.app.page.RepoPage;
 import com.macang.app.page.SettingsPage;
@@ -200,13 +201,26 @@ public class NativeActivity extends Activity {
         curTab = idx;
         nav.setCurrent(idx);
         if (idx == 0) {
-            open(new HomePage(this), true);
-        } else if (idx == 3) {
-            open(new MinePage(this), true);
+            HomePage p = new HomePage(this);
+            p.setTabRoot(true);
+            open(p, true);
         } else if (idx == 1) {
-            open(new CloudPage(this), true);
+            CloudPage p = new CloudPage(this);
+            p.setTabRoot(true);
+            open(p, true);
+        } else if (idx == 2) {
+            TrendPage p = new TrendPage(this);
+            p.setTabRoot(true);
+            open(p, true);
+        } else if (idx == 3) {
+            // v6.7.0：第五个 tab「发布」——直接进发布与安装包，不用再绕「我的」
+            ReleasesHubPage p = new ReleasesHubPage(this);
+            p.setTabRoot(true);
+            open(p, true);
         } else {
-            open(new TrendPage(this), true);
+            MinePage p = new MinePage(this);
+            p.setTabRoot(true);
+            open(p, true);
         }
     }
 
