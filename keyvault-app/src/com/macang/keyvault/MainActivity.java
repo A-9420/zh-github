@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.PersistableBundle;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -126,6 +127,8 @@ public class MainActivity extends Activity {
     String exportTarget = null;
     // 详情子页看的是哪一把：null=当前密钥，非空=保险箱条目名
     final HashMap<String, X509Gen.Result> detailCache = new HashMap<String, X509Gen.Result>();
+    // v3.5.0：「已发布的包」默认只列最近 6 条，展开态只写内存（不持久化——用户明确不要记忆展开）
+    boolean relExpanded = false;
     String entryTarget = null;     // 保险箱条目详情看的是哪一条
     EditText fSignPw;
 
@@ -774,7 +777,22 @@ public class MainActivity extends Activity {
                 rc.addView(tv("还没用这把钥匙签过包。到「🔏 用这把签名 APK」签一次，这里就会自动记下来。",
                         12, C_MUTED));
             } else {
-                for (String line : rel) {
+                // v3.5.0：按版本号新的在上；默认只列 6 条，多的收进「展开全部」
+                List<String> sorted = new java.util.ArrayList<String>(rel);
+                java.util.Collections.sort(sorted, new java.util.Comparator<String>() {
+                    @Override public int compare(String a, String b) {
+                        String[] fa = a.split("\\|", 6);
+                        String[] fb = b.split("\\|", 6);
+                        String na = fa.length > 1 ? fa[1] : "";
+                        String nb = fb.length > 1 ? fb[1] : "";
+                        int c = cmpVer(nb, na);            // 新的在前
+                        if (c != 0) return c;
+                        return na.compareToIgnoreCase(nb);
+                    }
+                });
+                int shown = relExpanded || sorted.size() <= 6 ? sorted.size() : 6;
+                for (int idx = 0; idx < shown; idx++) {
+                    String line = sorted.get(idx);
                     String[] f = line.split("\\|", 6);
                     if (f.length < 4) continue;
                     final String nm = f[1];
@@ -800,14 +818,15 @@ public class MainActivity extends Activity {
                     try { szL = Long.parseLong(sz.length() > 0 ? sz : "0"); } catch (Throwable ignored) { }
                     try { tL = Long.parseLong(t.length() > 0 ? t : "0"); } catch (Throwable ignored) { }
                     String sub = fmtSize(szL) + " · " + fmtDate(tL)
-                            + (url.length() > 0 ? " · 有下载地址" : "")
-                            + (apkSha.length() > 0 ? "" : " · 缺指纹");
+                            + (url.length() > 0 ? " · 有下载地址" : "");
                     TextView n2 = tv(sub, 11, C_MUTED);
                     n2.setPadding(0, dp(3), 0, 0);
                     row.addView(n2);
-                    TextView fpv = monoText(apkSha);
-                    fpv.setTextSize(10);
-                    row.addView(fpv);
+                    if (apkSha.length() > 0) {
+                        TextView fpv = monoText(apkSha);
+                        fpv.setTextSize(10);
+                        row.addView(fpv);
+                    }
                     row.setClickable(true);
                     row.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) {
@@ -815,15 +834,30 @@ public class MainActivity extends Activity {
                         }
                     });
                     rc.addView(row);
-                    if (rel.indexOf(line) != rel.size() - 1) {
+                    if (idx != shown - 1) {
                         View ln = new View(MainActivity.this);
                         ln.setBackgroundColor(C_BORDER);
                         rc.addView(ln, new LinearLayout.LayoutParams(-1, dp(1)));
                     }
                 }
+                if (sorted.size() > 6) {
+                    rc.addView(linkBtn(relExpanded
+                                    ? "收起（只看最近 6 个）"
+                                    : "展开全部 " + sorted.size() + " 个 ›",
+                            new View.OnClickListener() {
+                                @Override public void onClick(View v) {
+                                    relExpanded = !relExpanded;
+                                    detailCache.clear();
+                                    render(PAGE_DETAIL);
+                                }
+                            }));
+                }
             }
             rc.addView(linkBtn("＋ 登记已发布的包（选 APK 自动读）", new View.OnClickListener() {
                 @Override public void onClick(View v) { startRegisterRelease(keySha); }
+            }));
+            rc.addView(linkBtn("📥 粘贴清单批量登记", new View.OnClickListener() {
+                @Override public void onClick(View v) { importReleasesPaste(keySha); }
             }));
             if (!rel.isEmpty()) {
                 rc.addView(linkBtn("📋 复制全部清单", new View.OnClickListener() {
@@ -1254,6 +1288,104 @@ public class MainActivity extends Activity {
             if (releaseRecordExists(keySha, v[0])) continue;
             addReleaseRecord(keySha, v[0], 427129, v[2], v[3]);
         }
+    }
+
+    /**
+     * v3.4.0：粘贴批量登记。
+     * 钥匙箱没有网络权限，所以由码仓发布页「复制清单」生成纯文本，这里只做解析入库：
+     * 每行一条，字段用 | 分隔：名称 | 字节数 | SHA-256 | 下载地址（后三项可留空）。
+     */
+    void importReleasesPaste(final String keySha) {
+        final EditText in = new EditText(this);
+        in.setHint("macang-v6.8.0.apk | 431225 | e5881a2b… | https://aka.doubaocdn.com/s/…");
+        in.setHintTextColor(C_MUTED);
+        in.setTextColor(C_TEXT);
+        in.setTextSize(13);
+        in.setTypeface(Typeface.MONOSPACE);
+        in.setMinLines(6);
+        in.setGravity(Gravity.TOP | Gravity.START);
+        in.setPadding(dp(12), dp(10), dp(12), dp(10));
+        in.setBackground(bg(0xFF0B0F14, dp(10), C_BORDER, 1));
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView tip = tv("一行一个包：名称 | 字节数 | SHA-256 | 下载地址。只收 .apk（zip、说明会自动忽略），后三项可留空。", 11, C_MUTED);
+        tip.setPadding(dp(4), 0, dp(4), dp(10));
+        tip.setLineSpacing(dp(3), 1f);
+        box.addView(tip);
+        box.addView(in, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        new AlertDialog.Builder(this).setTitle("粘贴清单").setView(box)
+                .setPositiveButton("登记", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int n = parseReleaseLines(keySha, String.valueOf(in.getText()));
+                        if (n <= 0) { toast("没读到 .apk 条目，检查一下格式"); return; }
+                        detailCache.clear();
+                        toast("已登记 " + n + " 个包");
+                        render(PAGE_DETAIL);
+                    }
+                })
+                .setNegativeButton("取消", null).show();
+    }
+
+    /** v3.5.0：解析并入库；只收 .apk（zip/说明贴进来也丢掉），其余字段可空 */
+    int parseReleaseLines(String keySha, String text) {
+        if (text == null) return 0;
+        int n = 0;
+        for (String raw : text.split("\r?\n")) {
+            String line = raw.trim();
+            if (line.length() == 0 || line.startsWith("#")) continue;
+            String[] f = line.split("\\s*[|,，]\\s*", -1);
+            String name = f.length > 0 ? f[0].trim() : "";
+            if (name.length() == 0) continue;
+            name = name.substring(name.lastIndexOf('/') + 1);
+            if (!name.toLowerCase(Locale.US).endsWith(".apk")) continue;
+            long size = 0;
+            if (f.length > 1) { try { size = Long.parseLong(f[1].trim()); } catch (Throwable ignored) { } }
+            String apkSha = f.length > 2 ? cleanSha(f[2]) : "";
+            String url = f.length > 3 ? f[3].trim() : "";
+            addReleaseRecord(keySha, name, size, apkSha, url);
+            n++;
+        }
+        return n;
+    }
+
+    /**
+     * v3.5.0：按名字里的版本号逐段比大小（macang-v6.9.0.apk / macang-v5.40.11.apk / 纯 6.9.0 都吃）。
+     * 没有数字段的按字符串比。返回 -1/0/1。
+     */
+    int cmpVer(String a, String b) {
+        int[] va = verParts(a), vb = verParts(b);
+        if (va == null || vb == null) return String.valueOf(a).compareToIgnoreCase(String.valueOf(b)) == 0
+                ? 0 : (String.valueOf(a).compareToIgnoreCase(String.valueOf(b)) < 0 ? -1 : 1);
+        int len = Math.max(va.length, vb.length);
+        for (int i = 0; i < len; i++) {
+            int x = i < va.length ? va[i] : 0;
+            int y = i < vb.length ? vb[i] : 0;
+            if (x != y) return x < y ? -1 : 1;
+        }
+        return 0;
+    }
+
+    private int[] verParts(String s) {
+        if (s == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d+(?:\\.\\d+){1,4})").matcher(s);
+        if (!m.find()) return null;
+        String[] ps = m.group(1).split("\\.");
+        int[] out = new int[ps.length];
+        for (int i = 0; i < ps.length; i++) {
+            try { out[i] = Integer.parseInt(ps[i]); } catch (Throwable t) { out[i] = 0; }
+        }
+        return out;
+    }
+
+    String cleanSha(String s) {
+        if (s == null) return "";
+        String t = s.trim().toLowerCase(Locale.US).replace(" ", "");
+        if (t.startsWith("sha256:")) t = t.substring(7);
+        if (t.length() == 64) return t;
+        return "";
     }
 
     /** v2.2.2：手动把某个官方包登记到这把私钥下（名称必填，其余可留空） */
