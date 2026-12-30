@@ -18,18 +18,18 @@
     "versionCode": 110
   },
   "keyvault": {
-    "version": "v3.8.11",
-    "versionCode": 48,
-    "file": "macang-keyvault-v3.8.11.apk",
-    "size": 131627,
-    "sha256": "0e7dbd5f500e9ca82a9c5fab33b4c06436f72ea96e828e6b4cad6a8397740993",
-    "url": "https://aka.doubaocdn.com/s/244bjPO5wo",
-    "uploadedAt": "2026-12-30T21:00:00+08:00"
+    "version": "v3.8.12",
+    "versionCode": 49,
+    "file": "macang-keyvault-v3.8.12.apk",
+    "size": 135723,
+    "sha256": "c97bf12981d45086faaaac654dd6e0e594441700ca2ada917e559f6783f56649",
+    "url": "https://aka.doubaocdn.com/s/5MT49T6kmM",
+    "uploadedAt": "2026-12-30T21:12:00+08:00"
   },
   "assets": {
     "apk": "macang-v6.11.1.apk",
     "size": 435321,
     "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498"
   },
-  "keyvaultNote": "v3.8.11：签名结果卡新增「打开 下载/码仓/私钥」，不用再翻文件管理器；卸载/授权/装好后旧的「装不上原因」弹窗自动收起，不再挡屏；从安装器返回时按本机已装签名重算预检行，与提示保持一致。"
+  "keyvaultNote": "v3.8.12：「打开 下载/码仓/私钥」精确落到私钥目录（记 documentId）；点保存路径一键复制；刚装完时预检会重试两次再下结论，避免误报「本机没装」；结果卡补风控改道说明。"
 }
