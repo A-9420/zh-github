@@ -110,7 +110,13 @@ jobs:
           TAG="$GITHUB_REF_NAME"
           gh release view "$TAG" >/dev/null 2>&1 \
             || gh release create "$TAG" --title "码仓 $TAG" --generate-notes
-          gh release upload "$TAG" dist/macang-v*.apk --clobber
+          # v6.9.0：同时挂 <apk>.sha256，码仓「复制发布清单」会把指纹一起带进钥匙箱
+          for f in dist/macang-v*.apk; do
+            sha256sum "$f" | awk '{print $1}' > "$f.sha256"
+            echo "$(cat "$f.sha256")  $(basename "$f")" > "$f.sha256.txt"
+            mv "$f.sha256.txt" "$f.sha256"
+          done
+          gh release upload "$TAG" dist/macang-v*.apk dist/macang-v*.apk.sha256 --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size) B"' 
 
       - name: 失败时回传日志到仓库
