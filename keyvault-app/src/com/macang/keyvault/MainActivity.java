@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     static final int REQ_SIGN_SRC  = 1005;
     static final int REQ_SIGN_SAVE = 1006;
     static final int REQ_REG_APK    = 1007;   // v3.0.0：登记已发布包时选 APK 自动读名/大小/指纹
+    static final int REQ_BUNDLE     = 1008;   // v3.2.0：导出整包备份 zip
     static String regKeySha;                  // 本次登记归属哪把钥匙
 
     Vault vault;
@@ -370,6 +371,14 @@ public class MainActivity extends Activity {
                 toast("\u2705 说明已保存");
             } catch (final Throwable t) {
                 errDialog("保存失败", String.valueOf(t.getMessage()));
+            }
+        } else if (req == REQ_BUNDLE) {
+            try {
+                byte[] z = buildBundleZip();
+                writeAll(uri, z);
+                toast("\u2705 整包已导出 " + fmtSize(z.length));
+            } catch (final Throwable t) {
+                errDialog("导出失败", String.valueOf(t.getMessage()));
             }
         } else if (req == REQ_REG_APK) {
             onRegApkPicked(uri);
@@ -816,6 +825,14 @@ public class MainActivity extends Activity {
             rc.addView(linkBtn("＋ 登记已发布的包（选 APK 自动读）", new View.OnClickListener() {
                 @Override public void onClick(View v) { startRegisterRelease(keySha); }
             }));
+            if (!rel.isEmpty()) {
+                rc.addView(linkBtn("📋 复制全部清单", new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        copy(releaseInventory(keySha));
+                        toast("清单已复制（" + releaseRecords(keySha).size() + " 条）");
+                    }
+                }));
+            }
             p.addView(rc, cardLp());
         }
 
@@ -2144,6 +2161,15 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { doExportNote(); }
         }), blockLp());
 
+        p.addView(pill("🗂 导出整包备份 .zip", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { doExportBundle(); }
+        }), blockLp());
+
+        TextView d3 = tv("整包 = keystore 明文 + 说明（含已发布包清单）。只在本机保存，别上云。", 11, C_MUTED);
+        d3.setLineSpacing(dp(4), 1f);
+        d3.setPadding(dp(6), dp(8), dp(6), 0);
+        p.addView(d3);
+
         LinearLayout repo = card();
         repo.addView(sectionTitle("异地备份 · 加密存储"));
         TextView d2 = tv("仓库里是 AES-256 密文，口令不在仓库里。", 11, C_MUTED);
@@ -2325,6 +2351,37 @@ public class MainActivity extends Activity {
                         toast("已复制说明全文");
                     }
                 }, "关闭").show();
+    }
+
+    void doExportBundle() {
+        if (!vault.hasKeystore()) { toast("本机还没有密钥"); return; }
+        String alias = exportTarget == null ? vault.alias() : entryAlias(exportTarget);
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/zip");
+        i.putExtra(Intent.EXTRA_TITLE, alias + "-备份.zip");
+        try { startActivityForResult(i, REQ_BUNDLE); }
+        catch (Throwable t) { errDialog("无法打开保存界面", String.valueOf(t.getMessage())); }
+    }
+
+    /** v3.2.0：keystore + 说明（含已发布包清单）打成一个 zip */
+    byte[] buildBundleZip() throws Exception {
+        String alias = exportTarget == null ? vault.alias() : entryAlias(exportTarget);
+        byte[] ks = exportP12();
+        String note = noteText();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(bo);
+        try {
+            zo.putNextEntry(new java.util.zip.ZipEntry(alias + "-release.keystore"));
+            zo.write(ks);
+            zo.closeEntry();
+            zo.putNextEntry(new java.util.zip.ZipEntry("证书说明.txt"));
+            zo.write(note.getBytes("UTF-8"));
+            zo.closeEntry();
+        } finally {
+            zo.close();
+        }
+        return bo.toByteArray();
     }
 
     void doExportNote() {
