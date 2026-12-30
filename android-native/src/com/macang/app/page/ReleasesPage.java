@@ -170,11 +170,68 @@ public class ReleasesPage extends Page {
         String tag = Json.str(list.get(0), "tag_name");
         String cur = appVer();
         if (cur.length() > 0 && tag.replaceAll("^v", "").startsWith(cur)) {
-            return "清单 " + tag + " 与当前安装一致 · APK 可直接装";
+            return "清单 " + tag + " · 与当前安装一致" + shaCoverage() + " · 可直接装";
         }
         String tagVer = tag.replaceAll("^v", "");
         String tail = cur.length() > 0 && cmpVer(tagVer, cur) > 0 ? " · 建议升级" : "";
-        return "最新发布 " + tag + "（当前安装 " + (cur.length() > 0 ? "v" + cur : "未知") + "）" + tail + " · APK 可直接装";
+        return "最新 " + tag + "（装 " + (cur.length() > 0 ? "v" + cur : "未知") + "）" + shaCoverage() + tail;
+    }
+
+    /** v6.11.0：头部显示「指纹 N/M」，缺的包一眼可见 */
+    private String shaCoverage() {
+        if (list == null || shaOfApk.isEmpty()) return "";
+        int total = 0, got = 0;
+        for (Map<String, Object> rel : list) {
+            for (Object a : Json.arr(rel.get("assets"))) {
+                String nm = Json.str(a, "name");
+                if (nm == null || !nm.toLowerCase().endsWith(".apk")) continue;
+                total++;
+                if (shaOfApk.containsKey(nm)) got++;
+            }
+        }
+        return total == 0 ? "" : " · 指纹 " + got + "/" + total;
+    }
+
+    /** v6.11.0：本机装的那份 APK 现算 SHA-256，正在用的包不再空着指纹 */
+    private void fillOwnSha() {
+        try {
+            android.content.pm.ApplicationInfo ai = host.getPackageManager()
+                    .getApplicationInfo(host.getPackageName(), 0);
+            if (ai == null || ai.sourceDir == null) return;
+            String ver = appVer();
+            if (ver.length() == 0) return;
+            String want = null;
+            for (Map<String, Object> rel : list) {
+                for (Object a : Json.arr(rel.get("assets"))) {
+                    String nm = Json.str(a, "name");
+                    if (nm == null) continue;
+                    if (nm.toLowerCase().endsWith(".apk") && nm.toLowerCase().contains("v" + ver + ".apk")) want = nm;
+                }
+            }
+            if (want == null || shaOfApk.containsKey(want)) return;
+            String sh = shaFile(new java.io.File(ai.sourceDir));
+            if (sh != null && sh.length() == 64) { shaOfApk.put(want, sh); host.rebuild(); }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String shaFile(java.io.File f) {
+        java.io.InputStream in = null;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            in = new java.io.FileInputStream(f);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            byte[] d = md.digest();
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) { }
+        }
     }
 
     /** 语义化版本比较：a>b 返回 1，相等 0，小于 -1；非数字段按 0 处理 */
@@ -232,8 +289,17 @@ public class ReleasesPage extends Page {
     private void apkMenu(final String nm, final String url, long size, final RowItem row) {
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
         b.setTitle(nm);
+        final String fp = shaOfApk.get(nm);
         b.setMessage("来自 Release 的官方附件 · " + kb(size)
-                + "\n可复制直链，或直接在 App 内下载并打开安装器。");
+                + (fp != null && fp.length() == 64 ? "\nSHA-256\n" + fp : "\n指纹：还没拿到（点「复制发布清单」时留空，钥匙箱可用「补指纹」补）")
+                + "\n\n可复制直链，或直接在 App 内下载并打开安装器。");
+        b.setNeutralButton(fp != null && fp.length() == 64 ? "复制指纹" : "复制直链", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                if (fp != null && fp.length() == 64) { copy(fp); host.toast("已复制指纹：" + nm); return; }
+                copy(url);
+                host.toast("已复制：" + nm);
+            }
+        });
         b.setNegativeButton("复制直链", new android.content.DialogInterface.OnClickListener() {
             public void onClick(android.content.DialogInterface d, int w) {
                 copy(url);
@@ -289,6 +355,7 @@ public class ReleasesPage extends Page {
     private void startShaLoad() {
         if (shaLoaded || list == null) return;
         shaLoaded = true;
+        fillOwnSha();
         loadIndex();
     }
 
