@@ -1,0 +1,2825 @@
+package com.macang.keyvault;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.ClipData;
+import android.os.Build;
+import android.os.PersistableBundle;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.Base64;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    // ---------- 配色 ----------
+    static final int C_BG      = 0xFF0D1117;
+    static final int C_CARD    = 0xFF161B22;
+    static final int C_CARD2   = 0xFF1C2128;
+    static final int C_BORDER  = 0xFF30363D;
+    static final int C_TEXT    = 0xFFE6EDF3;
+    static final int C_MUTED   = 0xFF8B949E;
+    static final int C_GREEN   = 0xFF238636;
+    static final int C_GREEN_LT= 0xFF3FB950;
+    static final int C_RED     = 0xFFDA3633;
+    static final int C_AMBER   = 0xFFD29922;
+
+    static final int PAGE_KEY    = 0;
+    static final int PAGE_GEN    = 1;
+    static final int PAGE_VAULT  = 2;
+    static final int PAGE_VERIFY = 3;
+    static final int PAGE_SIGN   = 4;
+    static final int PAGE_BACKUP = 5;
+    static final int PAGE_ABOUT  = 6;
+    static final int PAGE_DETAIL = 7;
+    static final int PAGE_ENTRY  = 8;
+
+    static final String[] TITLES = {"我的密钥", "生成新密钥", "口令保险箱", "校验 APK 签名",
+            "签名 APK", "导出与备份", "关于", "密钥详情", "条目详情"};
+
+    static final int REQ_IMPORT = 1001;
+    static final int REQ_EXPORT = 1002;
+    static final int REQ_APK    = 1003;
+    static final int REQ_NOTE   = 1004;
+    static final int REQ_SIGN_SRC  = 1005;
+    static final int REQ_SIGN_SAVE = 1006;
+    static final int REQ_REG_APK    = 1007;   // v3.0.0：登记已发布包时选 APK 自动读名/大小/指纹
+    static String regKeySha;                  // 本次登记归属哪把钥匙
+
+    Vault vault;
+    FrameLayout root;
+    LinearLayout contentWrap;
+    TextView titleView;
+    ScrollView host;
+    LinearLayout drawer;
+    View scrim;
+    TextView menuBtn;
+    View edgeRef;
+    View toastRef;
+
+    int current = PAGE_KEY;
+    boolean drawerOpen = false;
+
+    final Handler ui = new Handler(Looper.getMainLooper());
+
+    // 生成页状态
+    EditText fAlias, fYears, fPw, fCN, fOU, fO, fL, fST, fC;
+    int selBits = 4096;
+    String selAlg = X509Gen.ALG_SHA384_RSA;
+    TextView bitsChip, sha256Chip, sha384Chip;
+
+    // 校验页状态
+    String verifyResult = null;
+    String verifyScheme = null;
+
+    // 导入暂存
+    byte[] pendingImport;
+
+    // 签名页状态
+    String signSrcName;
+    byte[] signSrcBytes;
+    byte[] signOutBytes;
+    String signOutFp;
+    String signOutInfo;
+    String signKeySource = null;   // null = 本机当前密钥；非空 = 保险箱条目名
+    String detailTarget = null;
+    int detailFrom = PAGE_KEY;
+    String exportTarget = null;
+    // 详情子页看的是哪一把：null=当前密钥，非空=保险箱条目名
+    final HashMap<String, X509Gen.Result> detailCache = new HashMap<String, X509Gen.Result>();
+    String entryTarget = null;     // 保险箱条目详情看的是哪一条
+    EditText fSignPw;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        vault = new Vault(this);
+        vault.seedOnce();
+        vault.normalizeKeystoreNames();
+        try {
+            getWindow().setStatusBarColor(C_BG);
+            getWindow().setNavigationBarColor(C_BG);
+        } catch (Throwable ignored) {
+        }
+        buildShell();
+        render(PAGE_KEY);
+    }
+
+    // ============================================================
+    // 骨架 + 抽屉
+    // ============================================================
+
+    void buildShell() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(C_BG);
+
+        contentWrap = new LinearLayout(this);
+        contentWrap.setOrientation(LinearLayout.VERTICAL);
+
+        // 顶栏
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(6), 0, dp(12), 0);
+        bar.setBackgroundColor(C_BG);
+
+        menuBtn = tv("☰", 22, C_TEXT);
+        menuBtn.setGravity(Gravity.CENTER);
+        menuBtn.setPadding(dp(14), dp(14), dp(14), dp(14));
+        menuBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openDrawer(); }
+        });
+        bar.addView(menuBtn, new LinearLayout.LayoutParams(WRAP, WRAP));
+
+        titleView = tv("我的密钥", 17, C_TEXT);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setPadding(dp(6), 0, 0, 0);
+        bar.addView(titleView, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+        TextView badge = tv("离线", 11, C_GREEN_LT);
+        badge.setPadding(dp(9), dp(3), dp(9), dp(3));
+        badge.setBackground(bg(0x1F3FB950, dp(10), C_GREEN_LT, 1));
+        bar.addView(badge);
+
+        contentWrap.addView(bar, new LinearLayout.LayoutParams(MATCH, dp(56)));
+
+        host = new ScrollView(this);
+        host.setFillViewport(true);
+        host.setBackgroundColor(C_BG);
+        host.setVerticalScrollBarEnabled(false);
+        host.setHorizontalScrollBarEnabled(false);
+        host.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        host.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        contentWrap.addView(host, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+
+        root.addView(contentWrap, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        // 遮罩
+        scrim = new View(this);
+        scrim.setBackgroundColor(0xBB000000);
+        scrim.setVisibility(View.GONE);
+        scrim.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeDrawer(); }
+        });
+        root.addView(scrim, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        // 抽屉
+        drawer = buildDrawer();
+        int dw = (int) (getResources().getDisplayMetrics().widthPixels * 0.79f);
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dw, MATCH);
+        drawer.setLayoutParams(dlp);
+        drawer.setVisibility(View.GONE);
+        drawer.setTranslationX(-dw);
+        root.addView(drawer);
+
+        // 左边缘手势
+        View edge = new View(this);
+        edgeRef = edge;
+        FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(dp(22), MATCH);
+        edge.setBackgroundColor(0x00000000);
+        edge.setLayoutParams(ep);
+        edge.setOnTouchListener(new View.OnTouchListener() {
+            float downX = 0;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { downX = e.getX(); return true; }
+                if (e.getAction() == MotionEvent.ACTION_MOVE && e.getX() - downX > dp(16)) {
+                    openDrawer();
+                    return true;
+                }
+                return false;
+            }
+        });
+        root.addView(edge);
+
+        setContentView(root);
+    }
+
+    LinearLayout buildDrawer() {
+        LinearLayout d = new LinearLayout(this);
+        d.setOrientation(LinearLayout.VERTICAL);
+        d.setBackgroundColor(C_CARD);
+
+        // 头部
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(dp(20), dp(30), dp(20), dp(20));
+        head.setBackgroundColor(0xFF10151C);
+
+        TextView logo = tv("🗝", 30, C_GREEN_LT);
+        head.addView(logo);
+
+        TextView nm = tv("码仓钥匙箱", 18, C_TEXT);
+        nm.setTypeface(Typeface.DEFAULT_BOLD);
+        nm.setPadding(0, dp(8), 0, 0);
+        head.addView(nm);
+
+        TextView sub = tv("本地离线 · 密钥不出机", 12, C_MUTED);
+        sub.setPadding(0, dp(3), 0, 0);
+        head.addView(sub);
+
+        d.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        // 分隔
+        d.addView(hairline());
+
+        addMenuItem(d, "🗝", "我的密钥", PAGE_KEY);
+        addMenuItem(d, "⚡", "生成新密钥", PAGE_GEN);
+        addMenuItem(d, "🔒", "口令保险箱", PAGE_VAULT);
+        addMenuItem(d, "✅", "校验 APK 签名", PAGE_VERIFY);
+        addMenuItem(d, "🔏", "签名 APK", PAGE_SIGN);
+        addMenuItem(d, "📄", "导出与备份", PAGE_BACKUP);
+        addMenuItem(d, "ℹ️", "关于", PAGE_ABOUT);
+
+        // 导入入口
+        LinearLayout importRow = menuRow("📥", "导入已有 keystore", new View.OnClickListener() {
+            @Override public void onClick(View v) { closeDrawer(); startImport(); }
+        });
+        d.addView(importRow);
+
+        View spacer = new View(this);
+        d.addView(spacer, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+
+        d.addView(hairline());
+        TextView foot = tv("v" + appVer() + " · 加固版 · 业务代码已加密\n不联网 · 无网络权限 · 壳 + 混淆", 11, C_MUTED);
+        foot.setPadding(dp(20), dp(14), dp(20), dp(22));
+        foot.setLineSpacing(dp(3), 1f);
+        d.addView(foot, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        return d;
+    }
+
+    void addMenuItem(LinearLayout parent, String icon, String label, final int page) {
+        LinearLayout row = menuRow(icon, label, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                render(page);
+            }
+        });
+        parent.addView(row);
+    }
+
+    LinearLayout menuRow(String icon, String label, View.OnClickListener l) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(15), dp(20), dp(15));
+
+        TextView ic = tv(icon, 16, C_TEXT);
+        ic.setGravity(Gravity.CENTER);
+        ic.setWidth(dp(30));
+        row.addView(ic);
+
+        TextView tx = tv(label, 15, C_TEXT);
+        tx.setPadding(dp(12), 0, 0, 0);
+        row.addView(tx, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+        row.setOnClickListener(l);
+        row.setClickable(true);
+        return row;
+    }
+
+    void openDrawer() {
+        if (drawerOpen) return;
+        drawerOpen = true;
+        if (edgeRef != null) edgeRef.setVisibility(View.GONE);
+        drawer.setVisibility(View.VISIBLE);
+        scrim.setVisibility(View.VISIBLE);
+        scrim.setAlpha(0f);
+        drawer.animate().translationX(0f).setDuration(210).start();
+        scrim.animate().alpha(1f).setDuration(210).start();
+    }
+
+    void closeDrawer() {
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        int dw = drawer.getWidth();
+        if (dw == 0) dw = (int) (getResources().getDisplayMetrics().widthPixels * 0.79f);
+        drawer.animate().translationX(-dw).setDuration(180).start();
+        scrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
+            @Override public void run() {
+                scrim.setVisibility(View.GONE);
+                drawer.setVisibility(View.GONE);
+                if (edgeRef != null) edgeRef.setVisibility(View.VISIBLE);
+            }
+        }).start();
+    }
+
+    // ============================================================
+    // 系统文件选择器返回：导入 / 导出 / 选 APK / 选签名源 / 存签名结果 / 存说明
+    // （v2.0.5 补齐：此前只 startActivityForResult 却没有任何接收方，
+    //   四个入口点了都静默回到列表）
+    // ============================================================
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (req == REQ_IMPORT) {
+            onImportPicked(uri);
+        } else if (req == REQ_APK) {
+            onApkPicked(uri);
+        } else if (req == REQ_SIGN_SRC) {
+            onSignSrcPicked(uri);
+        } else if (req == REQ_EXPORT) {
+            try {
+                byte[] all = exportP12();
+                writeAll(uri, all);
+                toast("\u2705 已导出 " + all.length + " B");
+            } catch (final Throwable t) {
+                errDialog("导出失败", String.valueOf(t.getMessage()));
+            }
+        } else if (req == REQ_NOTE) {
+            try {
+                writeAll(uri, noteText().getBytes("UTF-8"));
+                toast("\u2705 说明已保存");
+            } catch (final Throwable t) {
+                errDialog("保存失败", String.valueOf(t.getMessage()));
+            }
+        } else if (req == REQ_REG_APK) {
+            onRegApkPicked(uri);
+        } else if (req == REQ_SIGN_SAVE) {
+            if (signOutBytes == null) { toast("没有可保存的签名结果"); return; }
+            try {
+                writeAll(uri, signOutBytes);
+                toast("\u2705 已保存签名后的 APK");
+            } catch (final Throwable t) {
+                errDialog("保存失败", String.valueOf(t.getMessage()));
+            }
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (drawerOpen) { closeDrawer(); return; }
+        if (current != PAGE_KEY) { render(PAGE_KEY); return; }
+        super.onBackPressed();
+    }
+
+    // ============================================================
+    // 页面调度
+    // ============================================================
+
+    void render(int page) {
+        current = page;
+        if (page == PAGE_ENTRY) {
+            titleView.setText(entryTarget == null ? "条目详情" : entryTarget);
+        } else if (page == PAGE_DETAIL) {
+            String t;
+            if (detailTarget == null) {
+                t = vault.alias();
+            } else {
+                String[] kp = vault.readKeystoreEntry(detailTarget);
+                t = kp == null ? "密钥详情" : kp[2];
+            }
+            titleView.setText(t);
+        } else {
+            titleView.setText(TITLES[page]);
+        }
+        host.removeAllViews();
+        View v;
+        switch (page) {
+            case PAGE_GEN:    v = buildGenPage();    break;
+            case PAGE_VAULT:  v = buildVaultPage();  break;
+            case PAGE_VERIFY: v = buildVerifyPage(); break;
+            case PAGE_SIGN:   v = buildSignPage();   break;
+            case PAGE_BACKUP: v = buildBackupPage(); break;
+            case PAGE_ABOUT:  v = buildAboutPage();  break;
+            case PAGE_DETAIL: v = buildKeyDetailPage(); break;
+            case PAGE_ENTRY:  v = buildEntryDetailPage(); break;
+            default:          v = buildKeyPage();    break;
+        }
+        host.addView(v, new ScrollView.LayoutParams(MATCH, WRAP));
+        host.post(new Runnable() {
+            @Override public void run() { host.scrollTo(0, 0); }
+        });
+        closeDrawer();
+    }
+
+    LinearLayout pageBox() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setPadding(dp(16), dp(12), dp(16), dp(32));
+        return p;
+    }
+
+    // ============================================================
+    // 页 1：我的密钥
+    // ============================================================
+
+    TextView groupTitle(String s) {
+        TextView t = tv(s, 11, C_MUTED);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLetterSpacing(0.04f);
+        t.setPadding(dp(4), dp(12), dp(4), dp(6));
+        return t;
+    }
+
+    /** 列表里的一行：别名 + 小徽章 + ›，整行可点 */
+    View keyRow(String alias, String badge, boolean cur, View.OnClickListener l) {
+        return keyRow(alias, badge, cur, l, null);
+    }
+
+    /** 同上，右侧多一颗「复制」胶囊：不进详情页就能取内容 */
+    View keyRow(String alias, String badge, boolean cur, View.OnClickListener l,
+                View.OnClickListener quickCopy) {
+        LinearLayout c = card();
+        c.setPadding(dp(16), 0, dp(14), 0);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(15), 0, dp(15));
+
+        TextView nm = tv((cur ? "● " : "") + alias, 15, C_TEXT);
+        nm.setTypeface(Typeface.DEFAULT_BOLD);
+        nm.setSingleLine(true);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (cur) nm.setTextColor(C_GREEN_LT);
+        row.addView(nm, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+        if (badge != null && badge.length() > 0) {
+            TextView b = tv(badge, 10, cur ? C_GREEN_LT : C_MUTED);
+            b.setPadding(dp(8), dp(3), dp(8), dp(3));
+            b.setBackground(cur
+                    ? bg(0x1F3FB950, dp(9), C_GREEN_LT, 1)
+                    : bg(0x00000000, dp(9), C_BORDER, 1));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            blp.rightMargin = dp(10);
+            row.addView(b, blp);
+        }
+
+        if (quickCopy != null) {
+            TextView cp = tv("复制", 11, C_GREEN_LT);
+            cp.setPadding(dp(10), dp(4), dp(10), dp(4));
+            cp.setBackground(bg(0x1F3FB950, dp(9), C_GREEN_LT, 1));
+            cp.setClickable(true);
+            cp.setOnClickListener(quickCopy);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            clp.rightMargin = dp(8);
+            row.addView(cp, clp);
+        }
+
+        TextView ar = tv("›", 18, C_MUTED);
+        row.addView(ar);
+
+        c.addView(row);
+        c.setOnClickListener(l);
+        c.setClickable(true);
+        return c;
+    }
+
+    View buildKeyPage() {
+        LinearLayout p = pageBox();
+
+        if (!vault.hasKeystore()) {
+            TextView d0 = tv("点一行看这把密钥的全部信息；右边胶囊是位数或指纹。", 11, C_MUTED);
+            d0.setPadding(dp(4), 0, dp(4), dp(6));
+            d0.setLineSpacing(dp(3), 1f);
+            p.addView(d0);
+            LinearLayout empty = card();
+            TextView ic = tv("🗝", 34, C_MUTED);
+            ic.setGravity(Gravity.CENTER);
+            empty.addView(ic);
+            TextView t = tv("还没有密钥", 16, C_TEXT);
+            t.setGravity(Gravity.CENTER);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setPadding(0, dp(10), 0, dp(6));
+            empty.addView(t);
+            TextView d = tv("点下面按钮生成一把，或从抽屉里导入已有的 keystore", 12, C_MUTED);
+            d.setGravity(Gravity.CENTER);
+            d.setLineSpacing(dp(3), 1f);
+            empty.addView(d);
+            p.addView(empty, cardLp());
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, dp(14), 0, 0);
+            row.addView(pill("⚡ 生成新密钥", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { render(PAGE_GEN); }
+            }), new LinearLayout.LayoutParams(0, dp(46), 1f));
+            row.addView(new View(this), new LinearLayout.LayoutParams(dp(10), dp(46)));
+            row.addView(pill("📥 导入", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { startImport(); }
+            }), new LinearLayout.LayoutParams(0, dp(46), 1f));
+            p.addView(row);
+
+            List<Vault.Entry> onlyHist = archivedExceptCurrent();
+            if (!onlyHist.isEmpty()) p.addView(historyRows(onlyHist), new LinearLayout.LayoutParams(MATCH, WRAP));
+            return p;
+        }
+
+        final String alias = vault.meta("alias", "macang");
+        int bits = vault.metaInt("bits", 0);
+        String sha256 = vault.meta("sha256", "");
+
+        TextView d = tv("点一行看这把密钥的全部信息；右边胶囊是位数或指纹。", 11, C_MUTED);
+        d.setPadding(dp(4), 0, dp(4), dp(6));
+        d.setLineSpacing(dp(3), 1f);
+        p.addView(d);
+
+        final boolean locked = currentLockedInVault();
+        p.addView(groupTitle(locked ? "当前密钥 · 已锁进保险箱" : "当前密钥 · 未锁进保险箱"));
+        p.addView(keyRow(alias, (bits > 0 ? bits + " 位" : "RSA") + (locked ? " · 🔒" : ""), true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                detailTarget = null;
+                render(PAGE_DETAIL);
+            }
+        }), cardLp());
+
+        List<Vault.Entry> others = archivedExceptCurrent();
+        p.addView(historyRows(others), new LinearLayout.LayoutParams(MATCH, WRAP));
+        if (others.isEmpty()) {
+            LinearLayout e = card();
+            TextView et = tv(locked
+                    ? "当前这把已经锁进保险箱了：到「口令保险箱」点它的别名，就是这把私钥的全部内容。以后换新密钥时，旧的那把会自动归档到这里。"
+                    : "还没有归档的密钥。以后换新密钥时，旧的那把会自动存到这里。点「口令保险箱 → 🔑 存入当前密钥」也能现在锁一份进去。", 12, C_MUTED);
+            et.setLineSpacing(dp(3), 1f);
+            e.addView(et);
+            p.addView(e, cardLp());
+        }
+
+        // 底部操作
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.VERTICAL);
+        acts.setPadding(0, dp(18), 0, 0);
+        acts.addView(pill("⚡ 生成新密钥", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { render(PAGE_GEN); }
+        }), blockLp());
+        acts.addView(spacer(10));
+        acts.addView(pill("📥 导入 keystore", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { startImport(); }
+        }), blockLp());
+        p.addView(acts);
+
+        TextView warn = tv("换新密钥后，已安装的旧包无法覆盖升级，只能卸载重装。旧密钥会自动留档在保险箱里。", 11, C_AMBER);
+        warn.setPadding(dp(4), dp(14), dp(4), 0);
+        warn.setLineSpacing(dp(3), 1f);
+        p.addView(warn);
+        p.addView(footNote("全部密钥用 Android Keystore 的 AES-256-GCM 加密，卸载即失效。"));
+
+        return p;
+    }
+
+    /** 保险箱里的密钥条目，排除「就是当前这把」的那条，避免同一把密钥在页面上出现两行 */
+    List<Vault.Entry> archivedExceptCurrent() {
+        String cur = vault.meta("sha256", "");
+        List<Vault.Entry> out = new java.util.ArrayList<Vault.Entry>();
+        for (Vault.Entry en : vault.keystoreEntries()) {
+            String[] kp = en.value.split("\\|", 5);
+            String kf = kp.length > 3 ? kp[3] : "";
+            if (cur.length() > 0 && kf.equalsIgnoreCase(cur)) continue;
+            out.add(en);
+        }
+        return out;
+    }
+
+    /** 当前密钥是否已经锁进保险箱 */
+    boolean currentLockedInVault() {
+        String cur = vault.meta("sha256", "");
+        if (cur.length() == 0) return false;
+        for (Vault.Entry en : vault.keystoreEntries()) {
+            String[] kp = en.value.split("\\|", 5);
+            String kf = kp.length > 3 ? kp[3] : "";
+            if (kf.equalsIgnoreCase(cur)) return true;
+        }
+        return false;
+    }
+
+    /** 保险箱密钥列表：每行只露别名，点进去看详情 */
+    View historyRows(List<Vault.Entry> others) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        String curSha = vault.meta("sha256", "");
+        box.addView(groupTitle("保险箱里可换用的密钥 · " + others.size() + " 把"));
+        for (final Vault.Entry en : others) {
+            String[] kp = en.value.split("\\|", 5);
+            String ka = kp.length > 2 ? kp[2] : "?";
+            String kf = kp.length > 3 ? kp[3] : "";
+            String shortFp = kf.length() > 17 ? kf.substring(0, 17) : kf;
+            final boolean isCur = kf.length() > 0 && kf.equalsIgnoreCase(curSha);
+            LinearLayout.LayoutParams lp = cardLp();
+            lp.topMargin = dp(6);
+            box.addView(keyRow(ka, isCur ? "当前" : shortFp, isCur, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    detailTarget = en.name;
+                    detailFrom = PAGE_KEY;
+                    render(PAGE_DETAIL);
+                }
+            }), lp);
+        }
+        return box;
+    }
+
+    View spacer(int h) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(MATCH, dp(h)));
+        return v;
+    }
+
+    // ============================================================
+    // 子页：单把密钥的详情
+    // ============================================================
+
+    /**
+     * 密钥详情：当前密钥与保险箱条目共用同一套模板。
+     * 面包屑按来源页回跳，内容项一一对齐，不再出现「条目详情比当前密钥少一半」的情况。
+     */
+    View buildKeyDetailPage() {
+        LinearLayout p = pageBox();
+        final int from = detailFrom;
+        final boolean cur = detailTarget == null;
+
+        TextView back = linkBtn(from == PAGE_VAULT ? "‹ 返回保险箱" : "‹ 返回密钥列表",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { render(from); }
+                });
+        back.setPadding(dp(2), 0, 0, dp(6));
+        p.addView(back);
+
+        // ---------- 取数据 ----------
+        String alias, alg, dn, serial, sha256, sha1, pw;
+        int bits, size;
+        long nb, na;
+        boolean isCurrentOne;
+
+        if (cur) {
+            if (!vault.hasKeystore()) {
+                LinearLayout e = card();
+                e.addView(tv("本机还没有密钥。", 13, C_AMBER));
+                p.addView(e, cardLp());
+                return p;
+            }
+            alias  = vault.meta("alias", "macang");
+            alg    = vault.meta("sigAlg", "");
+            bits   = vault.metaInt("bits", 0);
+            dn     = vault.meta("dn", "");
+            serial = vault.meta("serial", "");
+            sha256 = vault.meta("sha256", "");
+            sha1   = vault.meta("sha1", "");
+            size   = vault.metaInt("size", 0);
+            nb     = vault.metaLong("notBefore", 0);
+            na     = vault.metaLong("notAfter", 0);
+            pw     = vault.password();
+            isCurrentOne = true;
+        } else {
+            final String[] kp = vault.readKeystoreEntry(detailTarget);
+            if (kp == null) {
+                LinearLayout e = card();
+                e.addView(tv("这条条目已经不存在了。", 13, C_AMBER));
+                p.addView(e, cardLp());
+                return p;
+            }
+            X509Gen.Result r = inspectEntry(detailTarget, kp);
+            alias  = kp[2];
+            pw     = kp[1];
+            sha256 = kp[3];
+            dn     = kp[4];
+            if (r != null) {
+                alg = r.sigAlg; bits = r.bits; nb = r.notBefore; na = r.notAfter;
+                serial = r.serialHex(); size = r.pkcs12 == null ? 0 : r.pkcs12.length;
+                if (r.certificateDer != null) {
+                    sha256 = r.fingerprintSha256();
+                    sha1 = r.fingerprintSha1();
+                } else sha1 = "";
+            } else {
+                alg = ""; bits = 0; nb = 0; na = 0; serial = ""; size = 0; sha1 = "";
+            }
+            isCurrentOne = sha256.length() > 0 && sha256.equalsIgnoreCase(vault.meta("sha256", ""));
+        }
+        final String fAlias = alias, fSha256 = sha256, fPw = pw;
+
+        // ---------- 证书信息 ----------
+        LinearLayout info = card();
+        info.addView(sectionTitle(cur ? "证书信息" : "证书信息 · 保险箱条目"));
+        info.addView(kv("别名", alias));
+        info.addView(kv("算法", (alg.length() > 0 ? alg : "—") + " · RSA " + (bits > 0 ? bits : 0)));
+        info.addView(kv("有效期", fmtDate(nb) + " → " + fmtDate(na)));
+        if (dn.length() > 0) info.addView(kv("主体 DN", dn));
+        info.addView(kv("序列号", serial.length() > 0 ? serial : "—"));
+        info.addView(kv("文件", (size > 0 ? size : 0) + " B · PKCS#12"));
+        if (isCurrentOne) info.addView(kv("状态", "正在使用"));
+        p.addView(info, cardLp());
+
+        // ---------- 指纹 ----------
+        LinearLayout fp = card();
+        fp.addView(sectionTitle("SHA-256 指纹"));
+        fp.addView(monoText(sha256));
+        fp.addView(linkBtn("📋 复制 SHA-256", new View.OnClickListener() {
+            @Override public void onClick(View v) { copy(fSha256); toast("已复制 SHA-256 指纹"); }
+        }));
+        if (sha1 != null && sha1.length() > 0) {
+            fp.addView(subHeadLocal("SHA-1 指纹"));
+            fp.addView(monoText(sha1));
+        }
+        p.addView(fp, cardLp());
+
+        // ---------- 已发布的包（锁在这把私钥的详情里） ----------
+        {
+            final String keySha = sha256;
+            seedKnownReleases(keySha);
+            List<String> rel = releaseRecords(keySha);
+            LinearLayout rc = card();
+            rc.addView(sectionTitle("已发布的包"));
+            TextView rd = tv("用这把钥匙签出来的官方包，全部锁在这里：点一行看大小、指纹与下载地址。",
+                    11, C_MUTED);
+            rd.setLineSpacing(dp(3), 1f);
+            rd.setPadding(0, 0, 0, dp(8));
+            rc.addView(rd);
+            if (rel.isEmpty()) {
+                rc.addView(tv("还没用这把钥匙签过包。到「🔏 用这把签名 APK」签一次，这里就会自动记下来。",
+                        12, C_MUTED));
+            } else {
+                for (String line : rel) {
+                    String[] f = line.split("\\|", 6);
+                    if (f.length < 4) continue;
+                    final String nm = f[1];
+                    final String sz = f[2];
+                    final String apkSha = f[3];
+                    final String t = f.length > 4 ? f[4] : "0";
+                    final String url = f.length > 5 ? f[5] : "";
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.VERTICAL);
+                    row.setPadding(0, dp(10), 0, dp(10));
+                    LinearLayout t1 = new LinearLayout(this);
+                    t1.setOrientation(LinearLayout.HORIZONTAL);
+                    t1.setGravity(Gravity.CENTER_VERTICAL);
+                    TextView n1 = tv(nm, 14, C_TEXT);
+                    n1.setTypeface(Typeface.DEFAULT_BOLD);
+                    n1.setSingleLine(true);
+                    n1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    t1.addView(n1, new LinearLayout.LayoutParams(0, WRAP, 1f));
+                    TextView ar2 = tv("›", 18, C_MUTED);
+                    t1.addView(ar2);
+                    row.addView(t1);
+                    long szL = 0, tL = 0;
+                    try { szL = Long.parseLong(sz.length() > 0 ? sz : "0"); } catch (Throwable ignored) { }
+                    try { tL = Long.parseLong(t.length() > 0 ? t : "0"); } catch (Throwable ignored) { }
+                    String sub = fmtSize(szL) + " · " + fmtDate(tL)
+                            + (url.length() > 0 ? " · 有下载地址" : "")
+                            + (apkSha.length() > 0 ? "" : " · 缺指纹");
+                    TextView n2 = tv(sub, 11, C_MUTED);
+                    n2.setPadding(0, dp(3), 0, 0);
+                    row.addView(n2);
+                    TextView fpv = monoText(apkSha);
+                    fpv.setTextSize(10);
+                    row.addView(fpv);
+                    row.setClickable(true);
+                    row.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            showReleaseDialog(keySha, nm, sz, apkSha, t, url);
+                        }
+                    });
+                    rc.addView(row);
+                    if (rel.indexOf(line) != rel.size() - 1) {
+                        View ln = new View(MainActivity.this);
+                        ln.setBackgroundColor(C_BORDER);
+                        rc.addView(ln, new LinearLayout.LayoutParams(-1, dp(1)));
+                    }
+                }
+            }
+            rc.addView(linkBtn("＋ 登记已发布的包（选 APK 自动读）", new View.OnClickListener() {
+                @Override public void onClick(View v) { startRegisterRelease(keySha); }
+            }));
+            p.addView(rc, cardLp());
+        }
+
+        // ---------- 口令 ----------
+        LinearLayout pwc = card();
+        pwc.addView(sectionTitle("密钥库口令"));
+        LinearLayout pwRow = new LinearLayout(this);
+        pwRow.setOrientation(LinearLayout.HORIZONTAL);
+        pwRow.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView pwv = tv("••••••••••••", 15, C_TEXT);
+        pwv.setTypeface(Typeface.MONOSPACE);
+        pwRow.addView(pwv, new LinearLayout.LayoutParams(0, WRAP, 1f));
+        pwc.addView(pwRow);
+        final boolean[] shown = {false};
+        pwc.addView(linkBtn("👁 显示 / 隐藏", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                shown[0] = !shown[0];
+                pwv.setText(shown[0] ? fPw : "••••••••••••");
+            }
+        }));
+        pwc.addView(linkBtn("📋 复制口令", new View.OnClickListener() {
+            @Override public void onClick(View v) { copy(fPw); toast("口令已复制"); }
+        }));
+        p.addView(pwc, cardLp());
+
+        // ---------- 动作 ----------
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.VERTICAL);
+        acts.setPadding(0, dp(4), 0, 0);
+        acts.addView(pill("🔏 用这把签名 APK", true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                signKeySource = cur ? null : detailTarget;
+                signOutBytes = null; signOutFp = null; signOutInfo = null;
+                if (signKeySource != null) exportTarget = null;
+                render(PAGE_SIGN);
+            }
+        }), blockLp());
+        acts.addView(spacer(10));
+        acts.addView(pill("📤 导出 .keystore", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                exportTarget = cur ? null : detailTarget;
+                doExport();
+            }
+        }), blockLp());
+        acts.addView(spacer(10));
+        acts.addView(pill("📄 导出说明 .txt", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                exportTarget = cur ? null : detailTarget;
+                doExportNote();
+            }
+        }), blockLp());
+        if (cur) {
+            acts.addView(spacer(10));
+            acts.addView(pill("🔑 存一份到保险箱", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { saveCurrentKeyToVault(); }
+            }), blockLp());
+        } else if (!isCurrentOne) {
+            acts.addView(spacer(10));
+            acts.addView(pill("⤵️ 设为当前密钥", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { restoreKeyFromVault(detailTarget); }
+            }), blockLp());
+        }
+        if (!cur) {
+            acts.addView(spacer(10));
+            acts.addView(pillDanger("🗑 从保险箱删除", new View.OnClickListener() {
+                @Override public void onClick(View v) { confirmDelete(detailTarget); }
+            }), blockLp());
+        }
+        p.addView(acts);
+
+        if (!cur && isCurrentOne) {
+            TextView note = tv("这就是当前正在用的那把。", 11, C_MUTED);
+            note.setPadding(dp(4), dp(10), dp(4), 0);
+            p.addView(note);
+        }
+        p.addView(footNote("私钥只存在本机，用 Android Keystore 加密，不联网、不上传。"));
+
+        return p;
+    }
+
+    /** 解析保险箱条目的 PKCS#12（带缓存，避免每次进详情都重新解一遍） */
+    X509Gen.Result inspectEntry(String name, String[] kp) {
+        X509Gen.Result cached = detailCache.get(name);
+        if (cached != null) return cached;
+        try {
+            byte[] p12 = Base64.decode(kp[0], Base64.NO_WRAP);
+            X509Gen.Result r = X509Gen.inspect(p12, kp[1], kp[2]);
+            r.pkcs12 = p12;
+            r.password = kp[1];
+            detailCache.put(name, r);
+            return r;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    TextView subHeadLocal(String s) {
+        TextView t = tv(s, 11, C_MUTED);
+        t.setPadding(0, dp(14), 0, dp(4));
+        return t;
+    }
+
+    // ============================================================
+    // 页 2：生成新密钥
+    // ============================================================
+
+    View buildGenPage() {
+        LinearLayout p = pageBox();
+
+        LinearLayout intro = card();
+        intro.addView(sectionTitle("自签名发布证书"));
+        TextView d = tv("在手机本地生成 RSA 密钥对与 X.509 v3 自签名证书，打包成 PKCS#12。"
+                + "生成过程不联网，私钥只留在本机。", 12, C_MUTED);
+        d.setLineSpacing(dp(4), 1f);
+        intro.addView(d);
+        p.addView(intro, cardLp());
+
+        LinearLayout basic = card();
+        basic.addView(sectionTitle("基本"));
+
+        basic.addView(label("别名 alias"));
+        fAlias = input("macang", "macang");
+        basic.addView(fAlias, inputLp());
+        TextView aliasHint = tv("别名是证书内部名，建议英文/数字（keytool 与 CI 命令行对中文别名容易乱码）；"
+                + "界面上显示的名字可以随时改成中文。", 11, C_MUTED);
+        aliasHint.setLineSpacing(dp(3), 1f);
+        aliasHint.setPadding(0, 0, 0, dp(6));
+        basic.addView(aliasHint);
+
+        basic.addView(label("RSA 位数"));
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setPadding(0, dp(2), 0, dp(6));
+        bitsChip = chip("2048", selBits == 2048, new View.OnClickListener() {
+            @Override public void onClick(View v) { selBits = 2048; refreshChips(); }
+        });
+        chips.addView(bitsChip, chipLp());
+        View sp1 = new View(this); chips.addView(sp1, chipGap());
+        TextView c3072 = chip("3072", selBits == 3072, new View.OnClickListener() {
+            @Override public void onClick(View v) { selBits = 3072; refreshChips(); }
+        });
+        chips.addView(c3072, chipLp());
+        View sp2 = new View(this); chips.addView(sp2, chipGap());
+        TextView c4096 = chip("4096", selBits == 4096, new View.OnClickListener() {
+            @Override public void onClick(View v) { selBits = 4096; refreshChips(); }
+        });
+        chips.addView(c4096, chipLp());
+        basic.addView(chips);
+
+        basic.addView(label("签名摘要"));
+        LinearLayout algs = new LinearLayout(this);
+        algs.setOrientation(LinearLayout.HORIZONTAL);
+        algs.setPadding(0, dp(2), 0, dp(6));
+        sha256Chip = chip("SHA-256", selAlg.equals(X509Gen.ALG_SHA256_RSA), new View.OnClickListener() {
+            @Override public void onClick(View v) { selAlg = X509Gen.ALG_SHA256_RSA; refreshChips(); }
+        });
+        algs.addView(sha256Chip, chipLp());
+        View sp3 = new View(this); algs.addView(sp3, chipGap());
+        sha384Chip = chip("SHA-384", selAlg.equals(X509Gen.ALG_SHA384_RSA), new View.OnClickListener() {
+            @Override public void onClick(View v) { selAlg = X509Gen.ALG_SHA384_RSA; refreshChips(); }
+        });
+        algs.addView(sha384Chip, chipLp());
+        basic.addView(algs);
+
+        basic.addView(label("有效期（年）"));
+        fYears = input("25", "25");
+        fYears.setInputType(InputType.TYPE_CLASS_NUMBER);
+        basic.addView(fYears, inputLp());
+        p.addView(basic, cardLp());
+
+        LinearLayout nameCard = card();
+        nameCard.addView(sectionTitle("证书主体（DN）"));
+        nameCard.addView(label("CN 通用名"));
+        fCN = input("MaCang", "MaCang"); nameCard.addView(fCN, inputLp());
+        nameCard.addView(label("OU 组织单位"));
+        fOU = input("Release", "Release"); nameCard.addView(fOU, inputLp());
+        nameCard.addView(label("O 组织"));
+        fO = input("MaCang", "MaCang"); nameCard.addView(fO, inputLp());
+        nameCard.addView(label("L 城市"));
+        fL = input("Chongqing", "Chongqing"); nameCard.addView(fL, inputLp());
+        nameCard.addView(label("ST 省份"));
+        fST = input("Chongqing", "Chongqing"); nameCard.addView(fST, inputLp());
+        nameCard.addView(label("C 国家（两位）"));
+        fC = input("CN", "CN"); nameCard.addView(fC, inputLp());
+        p.addView(nameCard, cardLp());
+
+        LinearLayout pwCard = card();
+        pwCard.addView(sectionTitle("密钥库口令"));
+        fPw = input("至少 6 位", X509Gen.randomPassword(24));
+        fPw.setTypeface(Typeface.MONOSPACE);
+        pwCard.addView(fPw, inputLp());
+        TextView gen = linkBtn("🎲 重新随机生成一个强口令", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                fPw.setText(X509Gen.randomPassword(24));
+            }
+        });
+        pwCard.addView(gen);
+        TextView tip = tv("这个口令会和密钥一起保存，之后可随时在「我的密钥」里查看。", 11, C_MUTED);
+        tip.setPadding(0, dp(8), 0, 0);
+        tip.setLineSpacing(dp(3), 1f);
+        pwCard.addView(tip);
+        p.addView(pwCard, cardLp());
+
+        TextView go = pill("⚡ 生成密钥", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { doGenerate(); }
+        });
+        p.addView(go, blockLp());
+
+        return p;
+    }
+
+    void refreshChips() {
+        // 重新渲染整页（保留已填值较麻烦，这里直接刷新 chip 状态）
+        if (fAlias == null) return;
+        // bits
+        LinearLayout parent = (LinearLayout) bitsChip.getParent();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View c = parent.getChildAt(i);
+            if (c instanceof TextView && ((TextView) c).getText().toString().matches("\\d{4}")) {
+                TextView t = (TextView) c;
+                boolean on = t.getText().toString().equals(String.valueOf(selBits));
+                styleChip(t, on);
+            }
+        }
+        LinearLayout ap = (LinearLayout) sha256Chip.getParent();
+        styleChip((TextView) ap.getChildAt(0), selAlg.equals(X509Gen.ALG_SHA256_RSA));
+        styleChip((TextView) ap.getChildAt(2), selAlg.equals(X509Gen.ALG_SHA384_RSA));
+    }
+
+    /** 覆盖当前密钥前，先把旧的归档进保险箱，避免「以前那把」凭空消失 */
+    void archiveCurrentKey() {
+        if (!vault.hasKeystore()) return;
+        try {
+            byte[] old = vault.readKeystore();
+            String pw = vault.password();
+            String alias = vault.alias();
+            String sha = vault.meta("sha256", "");
+            String dn = vault.meta("dn", "");
+            if (sha.length() == 0) {
+                X509Gen.Result r = X509Gen.inspect(old, pw, alias);
+                sha = r.fingerprintSha256();
+                dn = r.dn;
+                alias = r.alias;
+            }
+            vault.addKeystoreEntry(old, pw, alias, sha, dn);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    void restoreKeyFromVault(final String name) {
+        shell("设为当前密钥？", "当前这把会先自动归档进保险箱，不会丢。", null,
+                "换成它", 0, new Act() {
+                    @Override public void run() { doRestore(name); }
+                }, "取消").show();
+    }
+
+    void doRestore(final String name) {
+        final Dialog busy = busyDialog("正在切换密钥…");
+        busy.show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String[] kp = vault.readKeystoreEntry(name);
+                    if (kp == null) throw new IllegalStateException("保险箱里找不到这条条目");
+                    byte[] p12 = Base64.decode(kp[0], Base64.NO_WRAP);
+                    String pw = kp[1];
+                    X509Gen.Result r = X509Gen.inspect(p12, pw, null);
+                    r.pkcs12 = p12;
+                    r.password = pw;
+                    archiveCurrentKey();
+                    vault.writeKeystore(p12);
+                    vault.saveMeta(r);
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            toast("✅ 已切换为：" + name);
+                            signKeySource = null;
+                            render(PAGE_KEY);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            errDialog("切换失败", String.valueOf(t.getMessage()));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    void doGenerate() {
+        String alias = fAlias.getText().toString().trim();
+        if (alias.length() == 0) { toast("别名不能为空"); return; }
+        String pw = fPw.getText().toString();
+        if (pw.length() < 6) { toast("口令至少 6 位"); return; }
+        int years;
+        try { years = Integer.parseInt(fYears.getText().toString().trim()); }
+        catch (Throwable t) { years = 25; }
+        if (years < 1) years = 1;
+        if (years > 60) years = 60;
+
+        final X509Gen.Spec s = new X509Gen.Spec();
+        s.alias = alias;
+        s.password = pw;
+        s.bits = selBits;
+        s.sigAlg = selAlg;
+        s.years = years;
+        s.cn = fCN.getText().toString().trim();
+        s.ou = fOU.getText().toString().trim();
+        s.o  = fO.getText().toString().trim();
+        s.l  = fL.getText().toString().trim();
+        s.st = fST.getText().toString().trim();
+        s.c  = fC.getText().toString().trim();
+        if (s.c.length() != 2) { toast("国家代码需两位，如 CN"); return; }
+
+        final Dialog busy = busyDialog("正在生成 " + selBits + " 位 RSA 密钥…\n\n位数越大越慢，请稍候");
+        busy.show();
+
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    X509Gen.Result r = X509Gen.generate(s);
+                    boolean ok = X509Gen.verifyPkcs12(r.pkcs12, s.password, s.alias);
+                    if (!ok) throw new IllegalStateException("生成后的密钥库回读自检失败");
+                    archiveCurrentKey();
+                    vault.writeKeystore(r.pkcs12);
+                    vault.saveMeta(r);
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            toast("✅ 密钥已生成并保存");
+                            render(PAGE_KEY);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            errDialog("生成失败", String.valueOf(t.getMessage()));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    // ============================================================
+    // 已发布的包：锁在「别名 → 私钥详情」子界面里
+    // 记录格式：keySha|name|size|apkSha|time|url   （一行一条）
+    // ============================================================
+
+    List<String> releaseRecords(String keySha) {
+        List<String> out = new java.util.ArrayList<String>();
+        if (keySha == null || keySha.length() == 0) return out;
+        String all = vault.meta("releases", "");
+        if (all.length() == 0) return out;
+        for (String line : all.split("\n")) {
+            if (line.length() == 0) continue;
+            String[] f = line.split("\\|", 6);
+            if (f.length < 4) continue;
+            if (!f[0].equalsIgnoreCase(keySha)) continue;
+            out.add(line);
+        }
+        return out;
+    }
+
+    /** v2.2.3：删掉一条已发布包记录（登记错了能自己撤） */
+    boolean removeReleaseRecord(String keySha, String name) {
+        String all = vault.meta("releases", "");
+        if (all == null || all.length() == 0) return false;
+        List<String> keep = new java.util.ArrayList<String>();
+        boolean hit = false;
+        for (String l : all.split("\n")) {
+            if (l.length() == 0) continue;
+            String[] f = l.split("\\|", 6);
+            if (f.length >= 2 && f[0].equalsIgnoreCase(keySha) && f[1].equals(name)) { hit = true; continue; }
+            keep.add(l);
+        }
+        if (!hit) return false;
+        StringBuilder sb = new StringBuilder();
+        for (String l : keep) { if (sb.length() > 0) sb.append("\n"); sb.append(l); }
+        vault.putMeta("releases", sb.toString());
+        return true;
+    }
+
+    void addReleaseRecord(String keySha, String name, long size, String apkSha, String url) {
+        if (keySha == null || keySha.length() == 0) return;
+        String line = keySha + "|" + name + "|" + size + "|" + apkSha + "|"
+                + System.currentTimeMillis() + "|" + (url == null ? "" : url);
+        String all = vault.meta("releases", "");
+        List<String> keep = new java.util.ArrayList<String>();
+        for (String l : all.split("\n")) {
+            if (l.length() == 0) continue;
+            String[] f = l.split("\\|", 6);
+            if (f.length >= 2 && f[0].equalsIgnoreCase(keySha) && f[1].equals(name)) continue; // 同名覆盖
+            keep.add(l);
+        }
+        keep.add(line);
+        StringBuilder sb = new StringBuilder();
+        for (String l : keep) { if (sb.length() > 0) sb.append("\n"); sb.append(l); }
+        vault.putMeta("releases", sb.toString());
+    }
+
+    /** 出厂内置：本机密钥已对外发布过的官方包，首次进入自动登记，锁在私钥详情里 */
+    void seedKnownReleases(String keySha) {
+        if (keySha == null || keySha.length() == 0) return;
+        String flat = keySha.replace(":", "").replace(" ", "").toUpperCase(Locale.US);
+        if (!flat.equals("BC5DBB76C61D507E3B1B325D814460E7731218C7BE4050FF3BFEC74F38FFE7F7")) return;
+        String[][] known = new String[][]{
+                {"macang-v6.1.0.apk", "427129",
+                        "a82c27c7eaac31dc83bbdfb1e16b95986ded1a11698813f9fd9c7d81517d1efe",
+                        "https://aka.doubaocdn.com/s/UaFVE62K7b"},
+                {"macang-v6.2.0.apk", "427129",
+                        "1ad3493c951e815863229a2d113ba5177d70e417070c39f651a1d2c8e86e00c2",
+                        "https://aka.doubaocdn.com/s/OoxXwUNsNs"}};
+        for (String[] v : known) {
+            if (releaseRecordExists(keySha, v[0])) continue;
+            addReleaseRecord(keySha, v[0], 427129, v[2], v[3]);
+        }
+    }
+
+    /** v2.2.2：手动把某个官方包登记到这把私钥下（名称必填，其余可留空） */
+    /** v3.0.0：不再让人手打四个框——选一个 APK，文件名/大小/SHA-256 自动读出来 */
+    void startRegisterRelease(String keySha) {
+        regKeySha = keySha;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, REQ_REG_APK); }
+        catch (Throwable t) { errDialog("无法打开文件选择器", String.valueOf(t.getMessage())); }
+    }
+
+    void onRegApkPicked(final Uri uri) {
+        final Dialog busy = busyDialog("正在读取安装包…");
+        busy.show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String nm = displayNameOf(uri);
+                    if (nm == null || nm.length() == 0) nm = "package.apk";
+                    File tmp = copyUriToCache(uri, "reg.apk");
+                    long size = tmp.length();
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    java.io.FileInputStream fis = new java.io.FileInputStream(tmp);
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = fis.read(buf)) > 0) md.update(buf, 0, n);
+                    fis.close();
+                    tmp.delete();
+                    byte[] d = md.digest();
+                    StringBuilder hx = new StringBuilder();
+                    for (byte b : d) hx.append(String.format("%02x", b));
+                    final String fNm = nm, fHex = hx.toString();
+                    final long fSize = size;
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            confirmRegisterRelease(regKeySha, fNm, fSize, fHex);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        @Override public void run() { busy.dismiss(); errDialog("读取失败", String.valueOf(t.getMessage())); }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    String displayNameOf(Uri uri) {
+        try {
+            android.database.Cursor c = getContentResolver().query(uri, null, null, null, null);
+            if (c != null) {
+                try {
+                    int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (c.moveToFirst() && idx >= 0) return c.getString(idx);
+                } finally { c.close(); }
+            }
+        } catch (Throwable ignored) { }
+        String p = uri.getLastPathSegment();
+        if (p == null) return null;
+        int slash = p.lastIndexOf('/');
+        return slash >= 0 ? p.substring(slash + 1) : p;
+    }
+
+    /** 自动读到的三项摆出来给人过目，只需要决定要不要补一条下载地址 */
+    void confirmRegisterRelease(final String keySha, final String name, final long size, final String apkSha) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+
+        box.addView(kvLine("包文件名", name, C_TEXT, 13));
+        box.addView(kvLine("大小", fmtSize(size), C_MUTED, 12));
+        LinearLayout hb = new LinearLayout(this);
+        hb.setOrientation(LinearLayout.VERTICAL);
+        hb.setPadding(0, dp(10), 0, 0);
+        hb.addView(tv("SHA-256（自动算出）", 11, C_MUTED));
+        TextView hx = monoText(apkSha);
+        hx.setTextSize(10);
+        hb.addView(hx);
+        box.addView(hb);
+
+        box.addView(tv("下载地址（可留空）", 12, C_MUTED));
+        final EditText uE = input("https://…（留空就只存包本身）", "");
+        box.addView(uE);
+
+        shell("登记已发布的包", "确认这是用这把钥匙签出来的官方包。", box, "保存", 0, new Act() {
+            @Override public void run() {
+                String u = uE.getText().toString().trim();
+                addReleaseRecord(keySha, name, size, apkSha, u);
+                toast("已登记：" + name);
+                render(PAGE_DETAIL);
+            }
+        }, "取消").show();
+    }
+
+    /** 一行「标题 —— 值」，详情里到处用 */
+    LinearLayout kvLine(String k, String v, int color, int vSize) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(0, dp(8), 0, 0);
+        r.addView(tv(k, 11, C_MUTED));
+        TextView val = tv(v, vSize, color);
+        val.setTextIsSelectable(true);
+        val.setLineSpacing(dp(3), 1f);
+        r.addView(val);
+        return r;
+    }
+
+    String fmtSize(long b) {
+        if (b <= 0) return "未记录";
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return String.format(Locale.US, "%.1f KB", b / 1024.0);
+        return String.format(Locale.US, "%.2f MB", b / 1048576.0);
+    }
+
+    boolean releaseRecordExists(String keySha, String name) {
+        for (String l : releaseRecords(keySha)) {
+            String[] f = l.split("\\|", 6);
+            if (f.length >= 2 && f[1].equals(name)) return true;
+        }
+        return false;
+    }
+
+    // ============================================================
+    // 页 3：口令保险箱
+    // ============================================================
+
+    String kindLabel(String kind) {
+        if ("pw".equals(kind)) return "口令";
+        if ("url".equals(kind)) return "链接";
+        if ("keystore".equals(kind)) return "密钥";
+        return "文本";
+    }
+
+    /** 保险箱列表顺序：密钥类在前（点进去是私钥内容），再按口令、链接、文本 */
+    List<Vault.Entry> sortVaultEntries(List<Vault.Entry> src) {
+        List<Vault.Entry> out = new java.util.ArrayList<Vault.Entry>();
+        String[] order = {"keystore", "pw", "url", "other"};
+        for (String k : order) {
+            for (Vault.Entry en : src) {
+                String kk = en.kind == null ? "other" : en.kind;
+                if (kk.equals(k)) out.add(en);
+            }
+        }
+        for (Vault.Entry en : src) if (!out.contains(en)) out.add(en);
+        return out;
+    }
+
+    View buildVaultPage() {
+        LinearLayout p = pageBox();
+
+        TextView d = tv("点一行的别名进去看它的内容；🔑 密钥条目点进去就是这把私钥的全部信息。别名可以用中文。", 11, C_MUTED);
+        d.setPadding(dp(4), 0, dp(4), dp(2));
+        d.setLineSpacing(dp(3), 1f);
+        p.addView(d);
+
+        List<Vault.Entry> list = sortVaultEntries(vault.entries());
+        if (list.isEmpty()) {
+            LinearLayout e = card();
+            TextView t = tv("还没有条目", 13, C_MUTED);
+            t.setGravity(Gravity.CENTER);
+            e.addView(t);
+            p.addView(e, cardLp());
+        } else {
+            p.addView(groupTitle("共 " + list.size() + " 条"));
+            for (final Vault.Entry en : list) {
+                LinearLayout.LayoutParams lp = cardLp();
+                lp.topMargin = dp(6);
+                final boolean isKs = "keystore".equals(en.kind);
+                String badge = kindLabel(en.kind);
+                boolean hl = false;
+                if (isKs) {
+                    String[] kp = en.value.split("\\|", 5);
+                    String kf = kp.length > 3 ? kp[3] : "";
+                    hl = kf.length() > 0 && kf.equalsIgnoreCase(vault.meta("sha256", ""));
+                    badge = hl ? "🔑 当前密钥" : "🔑 密钥";
+                }
+                p.addView(keyRow(en.name, badge, hl, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (isKs) {
+                            detailTarget = en.name;
+                            detailFrom = PAGE_VAULT;
+                            render(PAGE_DETAIL);
+                        } else {
+                            entryTarget = en.name;
+                            render(PAGE_ENTRY);
+                        }
+                    }
+                }, isKs ? null : new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        copy(en.value);
+                        toast("已复制：" + en.name);
+                    }
+                }), lp);
+            }
+        }
+
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.VERTICAL);
+        acts.setPadding(0, dp(18), 0, 0);
+        acts.addView(pill("＋ 添加条目", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { addEntryDialog(); }
+        }), blockLp());
+        acts.addView(spacer(10));
+        acts.addView(pill("🔑 存入当前密钥", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { saveCurrentKeyToVault(); }
+        }), blockLp());
+        p.addView(acts);
+        p.addView(footNote("别名可用中文；只有证书内部的 alias 建议保持英文（keytool 与 CI 命令行对中文别名容易乱码）。\n全部条目用 Android Keystore 的 AES-256-GCM 加密，卸载即失效。"));
+
+        return p;
+    }
+
+    /** 页面底部的灰色说明脚注：所有页面同一处、同一字号 */
+    TextView footNote(String text) {
+        TextView t = tv(text, 11, C_MUTED);
+        t.setPadding(dp(4), dp(14), dp(4), 0);
+        t.setLineSpacing(dp(3), 1f);
+        return t;
+    }
+
+    // ============================================================
+    // 子页：单条保险箱条目
+    // ============================================================
+
+    View buildEntryDetailPage() {
+        LinearLayout p = pageBox();
+
+        TextView back = linkBtn("‹ 返回保险箱", new View.OnClickListener() {
+            @Override public void onClick(View v) { render(PAGE_VAULT); }
+        });
+        back.setPadding(dp(2), 0, 0, dp(6));
+        p.addView(back);
+
+        Vault.Entry target = null;
+        for (Vault.Entry e : vault.entries()) {
+            if (e.name.equals(entryTarget)) { target = e; break; }
+        }
+        if (target == null) {
+            LinearLayout c = card();
+            c.addView(tv("这条条目已经不存在了。", 13, C_AMBER));
+            p.addView(c, cardLp());
+            return p;
+        }
+        final Vault.Entry entry = target;
+
+        LinearLayout infoCard = card();
+        infoCard.addView(sectionTitle("条目信息"));
+        infoCard.addView(kv("别名", entry.name));
+        infoCard.addView(kv("类型", kindLabel(entry.kind)));
+        p.addView(infoCard, cardLp());
+
+        LinearLayout valCard = card();
+        valCard.addView(sectionTitle("内容"));
+        final boolean masked = "pw".equals(entry.kind);
+        final TextView val = tv(masked ? "••••••••••••" : entry.value,
+                13, masked ? C_MUTED : C_GREEN_LT);
+        applyMono(val, entry.value);
+        val.setLineSpacing(dp(4), 1f);
+        val.setTextIsSelectable(true);
+        valCard.addView(val);
+        if (masked) {
+            valCard.addView(linkBtn("👁 显示 / 隐藏", new View.OnClickListener() {
+                boolean shown = false;
+                @Override public void onClick(View v) {
+                    shown = !shown;
+                    val.setText(shown ? entry.value : "••••••••••••");
+                    val.setTextColor(shown ? C_GREEN_LT : C_MUTED);
+                }
+            }));
+        }
+        valCard.addView(linkBtn("📋 复制内容", new View.OnClickListener() {
+            @Override public void onClick(View v) { copy(entry.value); toast("已复制"); }
+        }));
+        p.addView(valCard, cardLp());
+
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.VERTICAL);
+        acts.setPadding(0, dp(16), 0, 0);
+        acts.addView(pill("✏️ 重命名", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { renameEntryDialog(entry.name); }
+        }), blockLp());
+        acts.addView(spacer(10));
+        acts.addView(pillDanger("🗑 删除这条", new View.OnClickListener() {
+            @Override public void onClick(View v) { confirmDelete(entry.name); }
+        }), blockLp());
+        p.addView(acts);
+        p.addView(footNote("本条用 Android Keystore 的 AES-256-GCM 加密，卸载即失效。"));
+
+        return p;
+    }
+
+    /** 点一行 → 完整详情：大小、时间、APK 指纹、下载地址，全部可直接复制/打开 */
+    void showReleaseDialog(final String keySha, final String name, final String size, final String apkSha,
+                           final String time, final String url) {
+        long sz = 0, ms = 0;
+        try { sz = Long.parseLong(size.length() > 0 ? size : "0"); } catch (Throwable ignored) { }
+        try { ms = Long.parseLong(time.length() > 0 ? time : "0"); } catch (Throwable ignored) { }
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView t1 = tv(name, 15, C_TEXT);
+        t1.setTypeface(Typeface.DEFAULT_BOLD);
+        t1.setTextIsSelectable(true);
+        box.addView(t1);
+        TextView sub = tv(fmtSize(sz) + " · 登记于 " + fmtDate(ms), 11, C_MUTED);
+        sub.setPadding(0, dp(4), 0, 0);
+        box.addView(sub);
+
+        LinearLayout hb = new LinearLayout(this);
+        hb.setOrientation(LinearLayout.VERTICAL);
+        hb.setPadding(0, dp(12), 0, 0);
+        hb.addView(tv("APK 的 SHA-256", 11, C_MUTED));
+        TextView hx = monoText(apkSha.length() > 0 ? apkSha : "（未记录）");
+        hx.setTextSize(10);
+        hb.addView(hx);
+        box.addView(hb);
+
+        if (url != null && url.length() > 0) {
+            LinearLayout ub = new LinearLayout(this);
+            ub.setOrientation(LinearLayout.VERTICAL);
+            ub.setPadding(0, dp(12), 0, 0);
+            ub.addView(tv("下载地址", 11, C_MUTED));
+            TextView u = tv(url, 11, C_GREEN_LT);
+            u.setTextIsSelectable(true);
+            u.setLineSpacing(dp(3), 1f);
+            ub.addView(u);
+            box.addView(ub);
+        } else {
+            box.addView(tv("这个包还没记下载地址，点「＋ 登记已发布的包」重新选一次同一份包就能补上。",
+                    11, C_MUTED));
+        }
+
+        TextView c1 = linkBtn("📋 复制 APK 指纹", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (apkSha.length() == 0) { toast("这条没有指纹"); return; }
+                copy(apkSha); toast("APK 指纹已复制");
+            }
+        });
+        box.addView(c1);
+        if (url != null && url.length() > 0) {
+            box.addView(linkBtn("📋 复制下载地址", new View.OnClickListener() {
+                @Override public void onClick(View v) { copy(url); toast("下载地址已复制"); }
+            }));
+            box.addView(linkBtn("🌐 打开下载页", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Throwable t) {
+                        toast("这台机器没有能打开网页的应用，地址可复制出来");
+                    }
+                }
+            }));
+        }
+        final Dialog[] dref = new Dialog[1];
+        box.addView(linkBtn("🗑 删除这条记录", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!removeReleaseRecord(keySha, name)) { toast("删除失败"); return; }
+                if (dref[0] != null) dref[0].dismiss();   // v3.0.1：删完先把弹窗关掉，否则会停在旧记录上
+                toast("已删除：" + name);
+                render(PAGE_DETAIL);
+            }
+        }));
+        dref[0] = shell("已发布的包", null, box, "关闭", 0, null, null);
+        dref[0].show();
+    }
+
+    void renameEntryDialog(final String oldName) {
+        final EditText e = input("新名称（支持中文）", oldName);
+        shell("重命名", null, e, "保存", 0, new Act() {
+            @Override public void run() {
+                String nn = e.getText().toString().trim();
+                if (nn.length() == 0) { toast("名称不能为空"); return; }
+                if (!vault.renameEntry(oldName, nn)) { toast("这个名称已经有了"); return; }
+                entryTarget = nn;
+                toast("已重命名");
+                render(PAGE_ENTRY);
+            }
+        }, "取消").show();
+    }
+
+    void saveCurrentKeyToVault() {
+        if (!vault.hasKeystore()) {
+            errDialog("本机没有密钥", "先到「生成新密钥」生成一把，或在「导出与备份」里导入。");
+            return;
+        }
+        final Dialog busy = busyDialog("正在存入保险箱…");
+        busy.show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    byte[] p12 = vault.readKeystore();
+                    String pw = vault.password();
+                    X509Gen.Result r = X509Gen.inspect(p12, pw, vault.alias());
+                    final String name = vault.addKeystoreEntry(p12, pw, r.alias,
+                            r.fingerprintSha256(), r.dn);
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            toast("✅ 已存入：" + name);
+                            render(current == PAGE_VAULT ? PAGE_VAULT : PAGE_KEY);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            errDialog("存入失败", String.valueOf(t.getMessage()));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    void addEntryDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, 0, 0, 0);
+
+        final EditText n = input("名称（支持中文），如：仓库口令", "");
+        final EditText v = input("内容", "");
+        box.addView(n, inputLp());
+        box.addView(v, inputLp());
+
+        final boolean[] asPw = {true};
+        final TextView[] toggleHolder = new TextView[1];
+        toggleHolder[0] = linkBtn("类型：口令（遮蔽显示）", new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                asPw[0] = !asPw[0];
+                toggleHolder[0].setText("类型：" + (asPw[0] ? "口令（遮蔽显示）" : "普通文本"));
+            }
+        });
+        box.addView(toggleHolder[0]);
+
+        shell("添加条目", null, box, "保存", 0, new Act() {
+            @Override public void run() {
+                String name = n.getText().toString().trim();
+                String val = v.getText().toString();
+                if (name.length() == 0) { toast("名称不能为空"); return; }
+                vault.addEntry(name, val, asPw[0] ? "pw" : "note");
+                render(PAGE_VAULT);
+            }
+        }, "取消").show();
+    }
+
+    void confirmDelete(final String name) {
+        shell("删除这一条？", "「" + name + "」删除后无法恢复。", null,
+                "删除", 2, new Act() {
+                    @Override public void run() {
+                        vault.removeEntry(name);
+                        toast("已删除");
+                        render(PAGE_VAULT);
+                    }
+                }, "取消").show();
+    }
+
+    // ============================================================
+    // 页 4：校验 APK 签名
+    // ============================================================
+
+    View buildVerifyPage() {
+        LinearLayout p = pageBox();
+
+        LinearLayout head = card();
+        head.addView(sectionTitle("比对 APK 与当前密钥"));
+        TextView d = tv("选一个 APK，读出它的签名证书 SHA-256，和「我的密钥」里的指纹比对。"
+                + "一致说明是同一把钥匙签的，可以覆盖升级。", 12, C_MUTED);
+        d.setLineSpacing(dp(4), 1f);
+        head.addView(d);
+        p.addView(head, cardLp());
+
+        TextView pick = pill("📦 选择 APK 文件", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { startPickApk(); }
+        });
+        p.addView(pick, blockLp());
+
+        // 对比基准：把要比对的那把钥匙摆出来，页面不空、也少一次跳转
+        String baseAlias = vault.meta("alias", "");
+        String baseSha = vault.meta("sha256", "");
+        int baseBits = 0;
+        try { baseBits = Integer.parseInt(vault.meta("bits", "0")); } catch (Exception ignored) {}
+        LinearLayout base = card();
+        base.addView(sectionTitle("对比基准 · 当前密钥"));
+        if (baseAlias.length() == 0) {
+            TextView none = tv("本机还没有密钥，先到「生成新密钥」建一把。", 12, C_MUTED);
+            none.setLineSpacing(dp(4), 1f);
+            base.addView(none);
+        } else {
+            LinearLayout brow = new LinearLayout(this);
+            brow.setOrientation(LinearLayout.HORIZONTAL);
+            brow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView bn = tv(baseAlias, 16, C_TEXT);
+            bn.setTypeface(Typeface.DEFAULT_BOLD);
+            bn.setSingleLine(true);
+            bn.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            brow.addView(bn, new LinearLayout.LayoutParams(0, WRAP, 1f));
+            if (baseBits > 0) {
+                TextView bb = tv(baseBits + " 位", 10, C_GREEN_LT);
+                bb.setPadding(dp(8), dp(3), dp(8), dp(3));
+                bb.setBackground(bg(0x1F3FB950, dp(9), C_GREEN_LT, 1));
+                brow.addView(bb, new LinearLayout.LayoutParams(WRAP, WRAP));
+            }
+            base.addView(brow);
+            if (baseSha.length() > 0) {
+                TextView bs = monoText(baseSha);
+                bs.setPadding(0, dp(10), 0, 0);
+                base.addView(bs);
+            }
+            base.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { render(PAGE_KEY); }
+            });
+            base.setClickable(true);
+        }
+        p.addView(base, cardLp());
+
+        if (verifyResult != null) {
+            LinearLayout c = card();
+            c.addView(sectionTitle("签名证书 SHA-256"));
+            c.addView(monoText(verifyResult));
+
+            String mine = vault.meta("sha256", "");
+            boolean match = mine.length() > 0 && mine.equalsIgnoreCase(verifyResult);
+            TextView st = tv(match ? "✅ 与当前密钥一致，可以覆盖升级"
+                            : (mine.length() == 0 ? "ℹ️ 本机还没有密钥，无法比对" : "⚠️ 与当前密钥不一致，装前需卸载旧版"),
+                   13, match ? C_GREEN_LT : C_AMBER);
+            st.setPadding(0, dp(12), 0, 0);
+            st.setLineSpacing(dp(3), 1f);
+            c.addView(st);
+
+            if (verifyScheme != null) {
+                TextView sc = tv("签名方案：" + verifyScheme, 12, C_MUTED);
+                sc.setPadding(0, dp(8), 0, 0);
+                c.addView(sc);
+            }
+            p.addView(c, cardLp());
+        }
+
+        return p;
+    }
+
+    void startPickApk() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, REQ_APK); }
+        catch (Throwable t) { errDialog("无法打开文件选择器", String.valueOf(t.getMessage())); }
+    }
+
+    void onApkPicked(Uri uri) {
+        final Dialog busy = busyDialog("正在解析签名…");
+        busy.show();
+        try {
+            File tmp = copyUriToCache(uri, "pick.apk");
+            final String scheme = ApkSign.schemes(tmp);
+            List<String> fps = ApkSign.fingerprints(tmp);
+            busy.dismiss();
+            if (fps.isEmpty()) {
+                verifyResult = null;
+                errDialog("读不到签名", "这个 APK 没有 v1/v2/v3 签名，或格式异常。");
+                return;
+            }
+            verifyResult = fps.get(0);
+            verifyScheme = scheme;
+            render(PAGE_VERIFY);
+        } catch (final Throwable t) {
+            busy.dismiss();
+            errDialog("解析失败", String.valueOf(t.getMessage()));
+        }
+    }
+
+    // ============================================================
+    // 页 5：签名 APK
+    // ============================================================
+
+    View buildSignPage() {
+        LinearLayout p = pageBox();
+
+        TextView tip = tv("私钥只在签名那一刻解密一次，签完释放；全程不联网。", 11, C_MUTED);
+        tip.setPadding(dp(4), 0, dp(4), dp(4));
+        p.addView(tip);
+
+        // ---- 一行说清用哪把私钥 ----
+        LinearLayout keyCard = card();
+        keyCard.addView(sectionTitle("将使用的私钥"));
+        String kTitle, kBadge, kFp;
+        if (signKeySource == null) {
+            kTitle = vault.hasKeystore() ? vault.alias() : "未设置";
+            int kb = vault.metaInt("bits", 0);
+            kBadge = kb > 0 ? kb + " 位" : "";
+            kFp = vault.meta("sha256", "");
+        } else {
+            String[] kp = vault.readKeystoreEntry(signKeySource);
+            kTitle = kp == null ? "条目已失效" : kp[2];
+            kBadge = "保险箱";
+            kFp = kp == null ? "" : kp[3];
+        }
+
+        LinearLayout krow = new LinearLayout(this);
+        krow.setOrientation(LinearLayout.HORIZONTAL);
+        krow.setGravity(Gravity.CENTER_VERTICAL);
+
+
+        TextView kn = tv(kTitle, 15, C_TEXT);
+        kn.setTypeface(Typeface.DEFAULT_BOLD);
+        kn.setSingleLine(true);
+        kn.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        krow.addView(kn, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+        if (kBadge.length() > 0) {
+            TextView kbg = tv(kBadge, 10, C_GREEN_LT);
+            kbg.setPadding(dp(8), dp(3), dp(8), dp(3));
+            kbg.setBackground(bg(0x1F3FB950, dp(9), C_GREEN_LT, 1));
+            krow.addView(kbg);
+        }
+        keyCard.addView(krow);
+
+        if (kFp.length() > 0) {
+            TextView kf = tv(kFp.length() > 17 ? kFp.substring(0, 17) : kFp, 10, C_MUTED);
+            kf.setTypeface(Typeface.MONOSPACE);
+            kf.setPadding(0, dp(6), 0, 0);
+            keyCard.addView(kf);
+        }
+
+        LinearLayout kbtns = new LinearLayout(this);
+        kbtns.setOrientation(LinearLayout.HORIZONTAL);
+        kbtns.setPadding(0, dp(4), 0, 0);
+        kbtns.addView(linkBtn("🗂 换一把", new View.OnClickListener() {
+            @Override public void onClick(View v) { pickVaultKey(); }
+        }), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        kbtns.addView(linkBtn("🔄 用本机密钥", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                signKeySource = null;
+                signOutBytes = null; signOutFp = null; signOutInfo = null;
+                render(PAGE_SIGN);
+            }
+        }), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        kbtns.addView(linkBtn("⚙️ 管理", new View.OnClickListener() {
+            @Override public void onClick(View v) { render(PAGE_KEY); }
+        }), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        keyCard.addView(kbtns);
+        p.addView(keyCard, cardLp());
+
+        // ---- 选 APK ----
+        LinearLayout step1 = card();
+        step1.addView(sectionTitle("待签名的 APK"));
+        if (signSrcName == null) {
+            TextView none = tv("还没有选择文件", 13, C_MUTED);
+            none.setPadding(0, 0, 0, dp(10));
+            step1.addView(none);
+        } else {
+            TextView nm = tv(signSrcName, 13, C_TEXT);
+            nm.setTextIsSelectable(true);
+            nm.setSingleLine(true);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            step1.addView(nm);
+            TextView sz = tv(sizeText(signSrcBytes == null ? 0 : signSrcBytes.length), 12, C_MUTED);
+            sz.setPadding(0, dp(6), 0, dp(10));
+            step1.addView(sz);
+        }
+        TextView pick = pill(signSrcName == null ? "📦 选择 APK 文件" : "🔄 换一个 APK", false,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { startPickSignSrc(); }
+                });
+        step1.addView(pick, blockLp());
+
+        step1.addView(subHeadLocal("私钥口令（可留空）"));
+        TextView hint = tv(signKeySource == null
+                ? "本机已保存这把的口令，留空自动使用。"
+                : "这条保险箱密钥自带口令，留空即可。", 11, C_MUTED);
+        hint.setPadding(0, 0, 0, dp(8));
+        step1.addView(hint);
+        fSignPw = input("留空 = 用已保存的口令", "");
+        fSignPw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        step1.addView(fSignPw, inputLp());
+        p.addView(step1, cardLp());
+
+        TextView go = pill("🔏 开始签名", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { doSign(); }
+        });
+        p.addView(go, blockLp());
+
+        if (signOutBytes != null) {
+            LinearLayout res = card();
+            LinearLayout rh = new LinearLayout(this);
+            rh.setOrientation(LinearLayout.HORIZONTAL);
+            rh.setGravity(Gravity.CENTER_VERTICAL);
+            TextView rt = tv("签名完成", 14, C_GREEN_LT);
+            rt.setTypeface(Typeface.DEFAULT_BOLD);
+            rh.addView(rt, new LinearLayout.LayoutParams(0, WRAP, 1f));
+            TextView rs = tv(sizeText(signOutBytes.length), 11, C_MUTED);
+            rh.addView(rs);
+            res.addView(rh);
+
+            TextView ri = tv(signOutInfo, 11, C_MUTED);
+            ri.setPadding(0, dp(8), 0, 0);
+            ri.setLineSpacing(dp(3), 1f);
+            res.addView(ri);
+
+            res.addView(subHeadLocal("证书 SHA-256"));
+            res.addView(monoText(signOutFp));
+
+            TextView save = pill("💾 保存签名包", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { startSaveSigned(); }
+            });
+            save.setPadding(dp(10), dp(10), dp(10), dp(10));
+            res.addView(save, blockLp());
+            p.addView(res, cardLp());
+        }
+
+        return p;
+    }
+
+    void startPickSignSrc() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, REQ_SIGN_SRC); }
+        catch (Throwable t) { errDialog("无法打开文件选择器", String.valueOf(t.getMessage())); }
+    }
+
+    void onSignSrcPicked(Uri uri) {
+        try {
+            byte[] all = readAll(uri);
+            String name = uri.getLastPathSegment();
+            if (name == null) name = "input.apk";
+            int slash = name.lastIndexOf('/');
+            if (slash >= 0) name = name.substring(slash + 1);
+            if (all.length < 1024) throw new IllegalArgumentException("文件只有 " + all.length + " B，不像 APK");
+            if (!(all[0] == 'P' && all[1] == 'K')) {
+                throw new IllegalArgumentException("开头不是 PK，这不是 ZIP/APK 结构");
+            }
+            signSrcBytes = all;
+            signSrcName = name;
+            signOutBytes = null;
+            signOutFp = null;
+            signOutInfo = null;
+            render(PAGE_SIGN);
+        } catch (final Throwable t) {
+            errDialog("读取失败", String.valueOf(t.getMessage()));
+        }
+    }
+
+    void pickVaultKey() {
+        final List<Vault.Entry> list = vault.keystoreEntries();
+        if (list.isEmpty()) {
+            shell("保险箱里还没有密钥",
+                    "先到「口令保险箱」点「🔑 存入当前密钥」，把一把 keystore 存进去，再回来选。",
+                    null, "去保险箱", 0, new Act() {
+                        @Override public void run() { render(PAGE_VAULT); }
+                    }, "取消").show();
+            return;
+        }
+        final String[] names = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) names[i] = list.get(i).name;
+        final int[] pick = {-1};
+        listDialog("选择签名用的私钥", null, names, pick, new Act() {
+            @Override public void run() {
+                int w = pick[0];
+                if (w < 0) return;
+                signKeySource = names[w];
+                signOutBytes = null; signOutFp = null; signOutInfo = null;
+                render(PAGE_SIGN);
+            }
+        }).show();
+    }
+
+    void doSign() {
+        if (signSrcBytes == null) {
+            errDialog("还没有选 APK", "先在①里选择一个 APK 文件。");
+            return;
+        }
+
+        byte[] ks;
+        String pass;
+        String typed = fSignPw == null ? "" : fSignPw.getText().toString().trim();
+
+        if (signKeySource == null) {
+            if (!vault.hasKeystore()) {
+                errDialog("本机没有密钥", "先到「生成新密钥」生成一把，或在「导出与备份」里导入 keystore。");
+                return;
+            }
+            ks = vault.readKeystore();
+            pass = typed.length() > 0 ? typed : vault.password();
+        } else {
+            String[] kp = vault.readKeystoreEntry(signKeySource);
+            if (kp == null) {
+                errDialog("条目已失效", "保险箱里找不到这条密钥库，请重新选择。");
+                return;
+            }
+            ks = Base64.decode(kp[0], Base64.NO_WRAP);
+            pass = typed.length() > 0 ? typed : kp[1];
+        }
+        if (pass == null || pass.length() == 0) {
+            errDialog("需要口令", "请手动输入这把私钥的口令。");
+            return;
+        }
+
+        final byte[] src = signSrcBytes;
+        final byte[] ksBytes = ks;
+        final String passWord = pass;
+        final String aliasHint = signKeySource == null ? vault.alias() : null;
+        final Dialog busy = busyDialog("正在本机签名…");
+        busy.show();
+
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    X509Gen.Result r = X509Gen.inspect(ksBytes, passWord, aliasHint);
+                    long t0 = System.currentTimeMillis();
+                    byte[] out = ApkSigner.sign(src, r.privateKey, r.certificate);
+                    long ms = System.currentTimeMillis() - t0;
+
+                    final byte[] fOut = out;
+                    final String fFp = r.fingerprintSha256();
+                    final String fInfo = "输入  " + sizeText(src.length)
+                            + "\n输出  " + sizeText(out.length)
+                            + "\n耗时  " + ms + " ms"
+                            + "\n方案  v2（Android 7.0+）"
+                            + "\n别名  " + r.alias
+                            + "\n私钥  " + (signKeySource == null ? "本机当前密钥" : "保险箱 · " + signKeySource);
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            signOutBytes = fOut;
+                            signOutFp = fFp;
+                            signOutInfo = fInfo;
+                            try {
+                                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                                byte[] d = md.digest(fOut);
+                                StringBuilder hx = new StringBuilder();
+                                for (byte b : d) hx.append(String.format("%02x", b));
+                                String base = signSrcName == null ? "signed.apk" : signSrcName;
+                                addReleaseRecord(fFp, base, fOut.length, hx.toString(), "");
+                            } catch (Exception ignored) {}
+                            render(PAGE_SIGN);
+                            toast("✅ 签名完成");
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            busy.dismiss();
+                            String m = String.valueOf(t.getMessage());
+                            String low = m.toLowerCase(Locale.US);
+                            if (low.contains("password") || low.contains("padding")
+                                    || low.contains("mac check") || low.contains("integrity")) {
+                                m = "口令不对，或这把 keystore 与本机保存的口令不匹配。\n原始信息：" + m;
+                            }
+                            errDialog("签名失败", m);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    void startSaveSigned() {
+        if (signOutBytes == null) return;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/vnd.android.package-archive");
+        String base = signSrcName == null ? "app" : signSrcName;
+        if (base.toLowerCase(Locale.US).endsWith(".apk")) base = base.substring(0, base.length() - 4);
+        i.putExtra(Intent.EXTRA_TITLE, base + "-signed.apk");
+        try { startActivityForResult(i, REQ_SIGN_SAVE); }
+        catch (Throwable t) { errDialog("无法打开保存对话框", String.valueOf(t.getMessage())); }
+    }
+
+    String sizeText(long n) {
+        if (n < 1024) return n + " B";
+        if (n < 1024 * 1024) return String.format(Locale.US, "%.1f KB", n / 1024.0);
+        return String.format(Locale.US, "%.2f MB", n / 1048576.0);
+    }
+
+    // ============================================================
+    // 页 6：导出与备份
+    // ============================================================
+
+    View buildBackupPage() {
+        LinearLayout p = pageBox();
+
+        LinearLayout c1 = card();
+        c1.addView(sectionTitle("导出"));
+        TextView d1 = tv("导出为 .keystore / .p12 文件，可直接给 apksigner、keytool 或 CI 使用。", 12, C_MUTED);
+        d1.setLineSpacing(dp(4), 1f);
+        c1.addView(d1);
+        p.addView(c1, cardLp());
+
+        p.addView(pill("📤 导出 .keystore 文件", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { doExport(); }
+        }), blockLp());
+
+        View g = new View(this);
+        p.addView(g, new LinearLayout.LayoutParams(MATCH, dp(10)));
+
+        p.addView(pill("👁 预览说明内容", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { previewNote(); }
+        }), blockLp());
+
+        p.addView(pill("📄 导出说明 .txt", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { doExportNote(); }
+        }), blockLp());
+
+        LinearLayout repo = card();
+        repo.addView(sectionTitle("异地备份 · 加密存储"));
+        TextView d2 = tv("仓库里是 AES-256 密文，口令不在仓库里。", 11, C_MUTED);
+        d2.setPadding(0, 0, 0, dp(8));
+        repo.addView(d2);
+        final String url = "https://github.com/A-9420/macang-keys";
+        repo.addView(kv("地址", url));
+        repo.addView(linkBtn("📋 复制地址", new View.OnClickListener() {
+            @Override public void onClick(View v) { copy(url); toast("已复制"); }
+        }));
+        p.addView(repo, cardLp());
+
+        final String cmd = "openssl enc -d -aes-256-cbc -pbkdf2 -iter 400000 \\\n"
+                + "  -in macang-release.keystore.enc \\\n"
+                + "  -out macang-release.keystore \\\n"
+                + "  -pass pass:解密口令";
+        LinearLayout cm = card();
+        cm.addView(sectionTitle("解密命令"));
+        cm.addView(monoText(cmd));
+        cm.addView(linkBtn("📋 复制命令", new View.OnClickListener() {
+            @Override public void onClick(View v) { copy(cmd); toast("已复制"); }
+        }));
+        p.addView(cm, cardLp());
+
+        TextView warn = tv("⚠️ 不要把 .keystore 明文和口令发到任何网盘、聊天工具或 CDN 链接。", 11, C_AMBER);
+        warn.setPadding(dp(4), dp(8), dp(4), 0);
+        warn.setLineSpacing(dp(3), 1f);
+        p.addView(warn);
+
+        return p;
+    }
+
+    // ============================================================
+    // 页 6：关于
+    // ============================================================
+
+    String appVer() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    View buildAboutPage() {
+        LinearLayout p = pageBox();
+
+        LinearLayout c = card();
+        c.addView(sectionTitle("码仓钥匙箱 v" + appVer()));
+        TextView d = tv("自签名发布证书生成器。手写 DER 编码生成 X.509 v3 证书，"
+                + "打包成标准 PKCS#12，产物可被 keytool 与 apksigner 直接识别。", 12, C_MUTED);
+        d.setLineSpacing(dp(4), 1f);
+        c.addView(d);
+        p.addView(c, cardLp());
+
+        LinearLayout s = card();
+        s.addView(sectionTitle("安全声明"));
+        s.addView(kv("网络权限", "无（未声明 INTERNET）"));
+        s.addView(kv("数据位置", "本机私有目录"));
+        s.addView(kv("口令加密", "AndroidKeyStore · AES-256-GCM"));
+        s.addView(kv("第三方依赖", "无"));
+        s.addView(kv("备份", "allowBackup=false，不进云备份"));
+        p.addView(s, cardLp());
+
+        LinearLayout t = card();
+        t.addView(sectionTitle("引擎"));
+        t.addView(kv("密钥", "RSA 2048 / 3072 / 4096"));
+        t.addView(kv("摘要", "SHA-256 / SHA-384 with RSA"));
+        t.addView(kv("证书", "X.509 v3 · 自签名 · CA:TRUE"));
+        t.addView(kv("有效期", "最长 60 年"));
+        t.addView(kv("容器", "PKCS#12"));
+        p.addView(t, cardLp());
+
+        LinearLayout z = card();
+        z.addView(sectionTitle("清除"));
+        TextView dd = tv("删掉本机保存的密钥（含口令）。删了只能重新生成或从备份导入。", 12, C_MUTED);
+        dd.setLineSpacing(dp(4), 1f);
+        z.addView(dd);
+        z.addView(linkDanger("🗑 清除本机密钥", new View.OnClickListener() {
+            @Override public void onClick(View v) { confirmWipe(); }
+        }));
+        p.addView(z, cardLp());
+
+        return p;
+    }
+
+    void confirmWipe() {
+        shell("确认清除？",
+                "本机的密钥和口令会被删除。如果没做过备份，将无法找回，已发布的包以后也无法覆盖升级。",
+                null, "仍然清除", 2, new Act() {
+                    @Override public void run() {
+                        vault.clearKeystore();
+                        toast("已清除");
+                        render(PAGE_KEY);
+                    }
+                }, "取消").show();
+    }
+
+    // ============================================================
+    // 导入 / 导出
+    // ============================================================
+
+    void startImport() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        // 直接落在「下载」目录：keystore 不在媒体库里，从「最近」里根本翻不到
+        try {
+            Uri dl = android.provider.DocumentsContract.buildDocumentUri(
+                    "com.android.externalstorage.documents", "primary:Download");
+            i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, dl);
+        } catch (Throwable ignored) {
+        }
+        try { startActivityForResult(i, REQ_IMPORT); }
+        catch (Throwable t) { errDialog("无法打开文件选择器", String.valueOf(t.getMessage())); }
+    }
+
+    void onImportPicked(Uri uri) {
+        try {
+            pendingImport = readAll(uri);
+        } catch (final Throwable t) {
+            errDialog("读取失败", String.valueOf(t.getMessage()));
+            return;
+        }
+        final EditText pw = input("密钥库口令", "");
+        pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+
+        shell("导入 keystore", "文件 " + pendingImport.length + " B，请输入它的口令", pw,
+                "导入", 0, new Act() {
+                    @Override public void run() {
+                        String pass = pw.getText().toString();
+                        try {
+                            X509Gen.Result r = X509Gen.inspect(pendingImport, pass, null);
+                            r.pkcs12 = pendingImport;
+                            r.password = pass;
+                            archiveCurrentKey();
+                            vault.writeKeystore(pendingImport);
+                            vault.saveMeta(r);
+                            pendingImport = null;
+                            toast("✅ 已导入：" + r.alias + "，上一把已归档到保险箱");
+                            render(PAGE_KEY);
+                        } catch (final Throwable t) {
+                            errDialog("导入失败", "口令可能不对，或文件不是 PKCS#12。\n\n" + t.getMessage());
+                        }
+                    }
+                }, "取消").show();
+    }
+
+    void doExport() {
+        final boolean cur = exportTarget == null;
+        if (cur && !vault.hasKeystore()) { toast("本机还没有密钥"); return; }
+        String alias = cur ? vault.alias() : entryAlias(exportTarget);
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, alias + "-release.keystore");
+        try { startActivityForResult(i, REQ_EXPORT); }
+        catch (Throwable t) { errDialog("无法打开保存界面", String.valueOf(t.getMessage())); }
+    }
+
+    void previewNote() {
+        if (vault.meta("sha256", "").length() == 0) {
+            errDialog("还没有密钥", "先生成或导入一把密钥，才有说明内容。");
+            return;
+        }
+        final String txt = noteText();
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        TextView t = monoText(txt);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setBackground(bg(0xFF0B0F14, dp(10), C_BORDER, dp(1)));
+        sv.addView(t);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(MATCH, dp(300)));
+        shell("说明内容", "不用先保存，这里就是最终会导出的全文。", sv,
+                "复制全文", 0, new Act() {
+                    @Override public void run() {
+                        copy(txt);
+                        toast("已复制说明全文");
+                    }
+                }, "关闭").show();
+    }
+
+    void doExportNote() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TITLE, "证书说明.txt");
+        try { startActivityForResult(i, REQ_NOTE); }
+        catch (Throwable t) { errDialog("无法打开保存界面", String.valueOf(t.getMessage())); }
+    }
+
+    String entryAlias(String name) {
+        String[] kp = vault.readKeystoreEntry(name);
+        return kp == null ? "key" : kp[2];
+    }
+
+    byte[] exportP12() throws Exception {
+        if (exportTarget == null) return vault.readKeystore();
+        String[] kp = vault.readKeystoreEntry(exportTarget);
+        if (kp == null) throw new IllegalStateException("这条条目已经不存在了");
+        return Base64.decode(kp[0], Base64.NO_WRAP);
+    }
+
+    String noteText() {
+        if (exportTarget == null) {
+            return noteTextFor(vault.alias(), vault.meta("sigAlg", ""), vault.metaInt("bits", 0),
+                    vault.meta("dn", ""), vault.meta("serial", ""),
+                    vault.metaLong("notBefore", 0), vault.metaLong("notAfter", 0),
+                    vault.meta("sha256", ""), vault.meta("sha1", ""), vault.metaInt("size", 0));
+        }
+        String[] kp = vault.readKeystoreEntry(exportTarget);
+        if (kp == null) return "这条条目已经不存在了。";
+        X509Gen.Result r = inspectEntry(exportTarget, kp);
+        if (r == null) {
+            return noteTextFor(kp[2], "", 0, kp[4], "", 0, 0, kp[3], "", 0);
+        }
+        return noteTextFor(kp[2], r.sigAlg, r.bits, kp[4], r.serialHex(),
+                r.notBefore, r.notAfter, r.fingerprintSha256(), r.fingerprintSha1(),
+                r.pkcs12 == null ? 0 : r.pkcs12.length);
+    }
+
+    String noteTextFor(String alias, String alg, int bits, String dn, String serial,
+                       long nb, long na, String sha256, String sha1, int size) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("码仓 发布签名证书 · 说明\n");
+        sb.append("================================\n\n");
+        sb.append("别名      : ").append(alias).append("\n");
+        sb.append("算法      : ").append(alg.length() > 0 ? alg : "—")
+                .append(" · RSA ").append(bits).append(" 位\n");
+        sb.append("主体 DN   : ").append(dn).append("\n");
+        sb.append("序列号    : ").append(serial.length() > 0 ? serial : "—").append("\n");
+        sb.append("有效期    : ").append(fmtDate(nb)).append(" → ").append(fmtDate(na)).append("\n");
+        sb.append("SHA-256   : ").append(sha256).append("\n");
+        sb.append("SHA-1     : ").append(sha1.length() > 0 ? sha1 : "—").append("\n");
+        sb.append("文件大小  : ").append(size).append(" B (PKCS#12)\n\n");
+        sb.append("重要\n");
+        sb.append("  1. 口令不写在本文件里，单独保管。\n");
+        sb.append("  2. 本密钥丢失，已安装的包将无法覆盖升级（只能换签名 + 卸载重装）。\n");
+        sb.append("  3. 不要上传到网盘、仓库或聊天工具。\n\n");
+        sb.append("签名命令\n");
+        sb.append("  apksigner sign --ks ").append(alias).append("-release.keystore \\\n");
+        sb.append("    --ks-pass pass:口令 --key-pass pass:口令 \\\n");
+        sb.append("    --ks-key-alias ").append(alias).append(" --out out.apk unsigned.apk\n");
+        return sb.toString();
+    }
+
+    byte[] readAll(Uri uri) throws Exception {
+        InputStream is = getContentResolver().openInputStream(uri);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        try {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            bo.flush();
+        } finally {
+            try { is.close(); } catch (Throwable ignored) {}
+        }
+        return bo.toByteArray();
+    }
+
+    void writeAll(Uri uri, byte[] data) throws Exception {
+        OutputStream os = getContentResolver().openOutputStream(uri);
+        try {
+            os.write(data);
+            os.flush();
+        } finally {
+            os.close();
+        }
+    }
+
+    File copyUriToCache(Uri uri, String name) throws Exception {
+        File f = new File(getCacheDir(), name);
+        byte[] all = readAll(uri);
+        FileOutputStream fos = new FileOutputStream(f);
+        try {
+            fos.write(all);
+        } finally {
+            fos.close();
+        }
+        return f;
+    }
+
+    // ============================================================
+    // 通用 UI 组件
+    // ============================================================
+
+    static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+    static final int WRAP  = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+    int dp(float v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
+                getResources().getDisplayMetrics());
+    }
+
+    TextView tv(String s, float sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    /** 等宽字体对部分汉字（如「口」）会画成豆腐块，含中文时退回普通字体 */
+    void applyMono(TextView t, String s) {
+        boolean asciiOnly = true;
+        for (int i = 0; s != null && i < s.length(); i++) {
+            if (s.charAt(i) > 127) { asciiOnly = false; break; }
+        }
+        t.setTypeface(asciiOnly ? Typeface.MONOSPACE : Typeface.SANS_SERIF);
+    }
+
+    TextView monoText(String s) {
+        TextView t = tv(s, 12, C_GREEN_LT);
+        applyMono(t, s);
+        t.setLineSpacing(dp(4), 1f);
+        t.setTextIsSelectable(true);
+        return t;
+    }
+
+    GradientDrawable bg(int fill, int radius, int stroke, int strokeW) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(fill);
+        g.setCornerRadius(radius);
+        if (strokeW > 0) g.setStroke(strokeW, stroke);
+        return g;
+    }
+
+    LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        c.setBackground(bg(C_CARD, dp(14), C_BORDER, dp(1)));
+        return c;
+    }
+
+    LinearLayout.LayoutParams cardLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        lp.bottomMargin = dp(12);
+        return lp;
+    }
+
+    LinearLayout.LayoutParams blockLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, dp(46));
+        return lp;
+    }
+
+    TextView sectionTitle(String s) {
+        TextView t = tv(s, 12, C_MUTED);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLetterSpacing(0.04f);
+        t.setPadding(0, 0, 0, dp(8));
+        return t;
+    }
+
+    TextView label(String s) {
+        TextView t = tv(s, 12, C_MUTED);
+        t.setPadding(dp(2), dp(10), 0, dp(5));
+        return t;
+    }
+
+    TextView kv(String k, String v) {
+        LinearLayout row = new LinearLayout(this);
+        TextView t = tv(k + "：" + v, 12, C_TEXT);
+        t.setLineSpacing(dp(3), 1f);
+        t.setTextIsSelectable(true);
+        t.setPadding(0, dp(4), 0, dp(4));
+        return t;
+    }
+
+    TextView pill(String text, boolean primary, View.OnClickListener l) {
+        TextView t = tv(text, 14, primary ? 0xFFFFFFFF : C_TEXT);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        if (primary) {
+            t.setBackground(new RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+                    bg(C_GREEN, dp(23), C_GREEN, 0),
+                    null));
+        } else {
+            t.setBackground(new RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x22FFFFFF),
+                    bg(C_CARD2, dp(23), C_BORDER, dp(1)),
+                    null));
+        }
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** 危险动作：红字 + 红描边，和绿色主按钮、灰色次按钮一起构成三档 */
+    TextView pillDanger(String text, View.OnClickListener l) {
+        TextView t = tv(text, 14, C_RED);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setBackground(new RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33DA3633),
+                bg(C_CARD2, dp(23), C_RED, dp(1)),
+                null));
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    TextView linkBtn(String text, View.OnClickListener l) {
+        TextView t = tv(text, 12, C_GREEN_LT);
+        t.setPadding(0, dp(8), 0, dp(2));
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** 卡片内的危险文字动作：红字，和详情页的红色胶囊同语义 */
+    TextView linkDanger(String text, View.OnClickListener l) {
+        TextView t = tv(text, 12, C_RED);
+        t.setPadding(0, dp(8), 0, dp(2));
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    TextView chip(String text, boolean on, View.OnClickListener l) {
+        TextView t = tv(text, 13, on ? 0xFFFFFFFF : C_MUTED);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        styleChip(t, on);
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    void styleChip(TextView t, boolean on) {
+        if (on) {
+            t.setBackground(bg(C_GREEN, dp(19), C_GREEN_LT, dp(1)));
+            t.setTextColor(0xFFFFFFFF);
+        } else {
+            t.setBackground(bg(C_CARD2, dp(19), C_BORDER, dp(1)));
+            t.setTextColor(C_MUTED);
+        }
+    }
+
+    LinearLayout.LayoutParams chipLp() {
+        return new LinearLayout.LayoutParams(0, dp(38), 1f);
+    }
+
+    LinearLayout.LayoutParams chipGap() {
+        return new LinearLayout.LayoutParams(dp(8), dp(38));
+    }
+
+    EditText input(String hint, String value) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        e.setTextSize(13);
+        e.setTextColor(C_TEXT);
+        e.setHintTextColor(0xFF6E7681);
+        e.setSingleLine(true);
+        e.setPadding(dp(14), dp(11), dp(14), dp(11));
+        e.setBackground(bg(0xFF0B0F14, dp(10), C_BORDER, dp(1)));
+        return e;
+    }
+
+    LinearLayout.LayoutParams inputLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        lp.bottomMargin = dp(4);
+        return lp;
+    }
+
+
+    View hairline() {
+        View v = new View(this);
+        v.setBackgroundColor(C_BORDER);
+        v.setLayoutParams(new LinearLayout.LayoutParams(MATCH, dp(1)));
+        return v;
+    }
+
+    // ============================================================
+    // 弹窗体系：自绘，跟随 App 的深色圆角语言
+    // ============================================================
+
+    interface Act { void run(); }
+
+    /** 弹窗按钮：0=主色绿 1=普通描边 2=危险红 */
+    TextView dlgBtn(String text, int style, final Dialog d, final Act act) {
+        int fill = style == 2 ? C_RED : (style == 0 ? C_GREEN : C_CARD);
+        int stroke = style == 1 ? C_BORDER : fill;
+        int strokeW = style == 1 ? dp(1) : 0;
+        TextView t = tv(text, 14, style == 1 ? C_TEXT : 0xFFFFFFFF);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+                bg(fill, dp(22), stroke, strokeW), null));
+        t.setClickable(true);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (d != null) d.dismiss();
+                if (act != null) act.run();
+            }
+        });
+        return t;
+    }
+
+    /**
+     * 统一弹窗。okText==null 时不出按钮行（点外部关闭）。
+     */
+    Dialog shell(String title, String msg, View body,
+                 String okText, int okStyle, final Act onOk, String cancelText) {
+        LinearLayout cardBox = new LinearLayout(this);
+        cardBox.setOrientation(LinearLayout.VERTICAL);
+        cardBox.setPadding(dp(20), dp(20), dp(20), dp(18));
+        cardBox.setBackground(bg(C_CARD2, dp(18), C_BORDER, dp(1)));
+        cardBox.setClickable(true);
+
+        if (title != null && title.length() > 0) {
+            TextView t = tv(title, 16, C_TEXT);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            cardBox.addView(t);
+        }
+        if (msg != null && msg.length() > 0) {
+            TextView m = tv(msg, 12, C_MUTED);
+            m.setLineSpacing(dp(4), 1f);
+            m.setPadding(0, dp(9), 0, 0);
+            cardBox.addView(m);
+        }
+        if (body != null) {
+            LinearLayout bw = new LinearLayout(this);
+            bw.setOrientation(LinearLayout.VERTICAL);
+            bw.setPadding(0, dp(14), 0, 0);
+            bw.addView(body, new LinearLayout.LayoutParams(MATCH, WRAP));
+            cardBox.addView(bw);
+        }
+
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        if (okText != null) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, dp(16), 0, 0);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            if (cancelText != null) {
+                row.addView(dlgBtn(cancelText, 1, d, null), blp);
+                View gap = new View(this);
+                row.addView(gap, new LinearLayout.LayoutParams(dp(10), dp(46)));
+            }
+            row.addView(dlgBtn(okText, okStyle, d, onOk), blp);
+            cardBox.addView(row);
+        }
+
+        int width = (int) (getResources().getDisplayMetrics().widthPixels - dp(48));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setBackgroundColor(0xAA000000);
+        wrap.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(width, WRAP, Gravity.CENTER);
+        wrap.addView(cardBox, clp);
+
+        d.setContentView(wrap);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout(MATCH, MATCH);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        return d;
+    }
+
+    /** 列表选择弹窗 */
+    Dialog listDialog(String title, String msg, String[] items, final int[] picked, final Act after) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog[] holder = new Dialog[1];
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(14), dp(13), dp(14), dp(13));
+            row.setBackground(bg(C_CARD, dp(12), C_BORDER, dp(1)));
+            TextView nm = tv(items[i], 13, C_TEXT);
+            nm.setSingleLine(true);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            row.addView(nm, new LinearLayout.LayoutParams(0, WRAP, 1f));
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    picked[0] = idx;
+                    if (holder[0] != null) holder[0].dismiss();
+                    if (after != null) after.run();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            if (i > 0) lp.topMargin = dp(7);
+            body.addView(row, lp);
+        }
+        Dialog d = shell(title, msg, body, null, 0, null, null);
+        holder[0] = d;
+        return d;
+    }
+
+    Dialog busyDialog(String msg) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        TextView t = tv(msg, 13, C_TEXT);
+        t.setLineSpacing(dp(4), 1f);
+        t.setGravity(Gravity.CENTER);
+        b.addView(t);
+        Dialog d = shell(null, null, b, null, 0, null, null);
+        d.setCancelable(false);
+        return d;
+    }
+
+    void errDialog(String title, String msg) {
+        shell(title, msg, null, "知道了", 0, null, null).show();
+    }
+
+    void toast(final String s) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { showToast(s); }
+        });
+    }
+
+    void showToast(String s) {
+        if (root == null) return;
+        if (toastRef != null) {
+            try { root.removeView(toastRef); } catch (Throwable ignored) { }
+            toastRef = null;
+        }
+        TextView t = tv(s, 12, C_TEXT);
+        t.setLineSpacing(dp(3), 1f);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(16), dp(10), dp(16), dp(10));
+        t.setBackground(bg(0xF51A2029, dp(20), C_BORDER, dp(1)));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = dp(96);
+        lp.leftMargin = dp(36);
+        lp.rightMargin = dp(36);
+        root.addView(t, lp);
+        toastRef = t;
+        t.setAlpha(0f);
+        t.animate().alpha(1f).setDuration(130).start();
+        final View vv = t;
+        t.postDelayed(new Runnable() {
+            @Override public void run() {
+                vv.animate().alpha(0f).setDuration(200).withEndAction(new Runnable() {
+                    @Override public void run() {
+                        try { root.removeView(vv); } catch (Throwable ignored) { }
+                        if (toastRef == vv) toastRef = null;
+                    }
+                }).start();
+            }
+        }, 1700);
+    }
+
+    void copy(String s) {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData cd = ClipData.newPlainText("keyvault", s);
+            // 标记成敏感内容：Android 13+ 不弹「打开链接」之类的预览浮层，也不进剪贴板历史
+            if (Build.VERSION.SDK_INT >= 33) {
+                PersistableBundle pb = new PersistableBundle();
+                pb.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                cd.getDescription().setExtras(pb);
+            }
+            cm.setPrimaryClip(cd);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    String fmtDate(long ms) {
+        if (ms <= 0) return "—";
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+        return f.format(new Date(ms));
+    }
+}
