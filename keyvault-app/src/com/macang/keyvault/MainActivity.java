@@ -370,6 +370,16 @@ public class MainActivity extends Activity {
     // ============================================================
     // v3.8.10：待装/待授权状态落盘，进程被系统回收后仍能续装
     // ============================================================
+    /** v3.8.12：复制文本到剪贴板 */
+    void copyText(String v) {
+        try {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("macang", v));
+            toast("已复制：" + v);
+        } catch (Throwable t) { toast("复制失败：" + t); }
+    }
+
     void dismissModal() {
         try { if (modal != null && modal.isShowing()) modal.dismiss(); } catch (Throwable ignored) { }
         modal = null;
@@ -379,10 +389,23 @@ public class MainActivity extends Activity {
     void openSavedDir() {
         if (savedTree() == null) { toast("还没授权保存目录，先点「换一处」或「存到 下载/码仓/私钥」"); return; }
         dismissModal();
+        Uri tree = Uri.parse(savedTree());
+        Uri dir = null;
         try {
-            Uri tree = Uri.parse(savedTree());
+            String did = prefs().getString("saveDirId", null);
+            if (did == null) {
+                String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
+                Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+                Uri d1 = SUB1.equals(docName(root)) ? root : childDir(root, SUB1);
+                Uri d2 = childDir(d1, SUB2);
+                did = android.provider.DocumentsContract.getDocumentId(d2);
+                prefs().edit().putString("saveDirId", did).apply();
+            }
+            dir = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, did);
+        } catch (Throwable ignored) { }
+        try {
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(tree, "vnd.android.document/directory");
+            i.setDataAndType(dir != null ? dir : tree, "vnd.android.document/directory");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
             toast("已打开 下载/码仓/私钥");
@@ -493,7 +516,9 @@ public class MainActivity extends Activity {
     }
 
     /** v3.8.11：从安装器/应用信息页回来后，若「本机已装」的签名变了，预检行要跟着更新 */
-    void refreshPrecheckIfStale() {
+    void refreshPrecheckIfStale() { refreshPrecheckIfStale(0); }
+
+    void refreshPrecheckIfStale(final int attempt) {
         if (signOutBytes == null || current != PAGE_SIGN) return;
         ApkMeta t;
         try { t = metaOf(signOutBytes); } catch (Throwable e) { return; }
@@ -503,6 +528,13 @@ public class MainActivity extends Activity {
         boolean same = (nowFp == null && precheckInstFp == null)
                 || (nowFp != null && nowFp.equalsIgnoreCase(precheckInstFp));
         if (same) return;
+        // v3.8.12：刚装完时包管理器可能还没刷新，先重试两次再下结论
+        if (nowFp == null && precheckInstFp != null && attempt < 2) {
+            ui.postDelayed(new Runnable() {
+                @Override public void run() { refreshPrecheckIfStale(attempt + 1); }
+            }, 1200);
+            return;
+        }
         precheckInstFp = nowFp;
         try { signPrecheck = metaLine(signOutBytes); } catch (Throwable ignored) { }
         render(current);
@@ -2445,9 +2477,16 @@ public class MainActivity extends Activity {
             res.addView(ri);
 
             if (signSavedTo != null) {
-                TextView rsaved = tv("已自动存到  「下载/" + signSavedTo + "」", 11, C_GREEN_LT);
+                final TextView rsaved = tv("已自动存到  「下载/" + signSavedTo + "」", 11, C_GREEN_LT);
                 rsaved.setPadding(0, dp(8), 0, 0);
                 rsaved.setTextIsSelectable(true);
+                // v3.8.12：点一下就把路径复制走
+                rsaved.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { copyText("下载/" + signSavedTo); }
+                });
+                rsaved.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override public boolean onLongClick(View v) { copyText("下载/" + signSavedTo); return true; }
+                });
                 res.addView(rsaved);
             } else if (savedTree() == null) {
                 TextView rno = tv("未授权固定目录；点下面「存到 下载/码仓/私钥」授权一次，之后自动落盘", 11, C_AMBER);
@@ -2485,7 +2524,8 @@ public class MainActivity extends Activity {
             res.addView(save, blockLp());
 
             res.addView(tv("「存到 下载/码仓/私钥」只需授权一次，之后每个签名包都自动落到这个目录。"
-                    + "点「直接安装」则用系统安装器打开；若预检提示签名不同或版本回退，先卸载旧版再装。",
+                    + "点「直接安装」则用系统安装器打开；若预检提示签名不同或版本回退，先卸载旧版再装。"
+                    + "被系统「频繁安装应用」拦下时，点「📂 打开」到目录里手动点这个包也能装。",
                     11, C_MUTED));
             p.addView(res, cardLp());
         }
@@ -3040,6 +3080,11 @@ public class MainActivity extends Activity {
         String treeName = docName(root);
         Uri d1 = SUB1.equals(treeName) ? root : childDir(root, SUB1);
         Uri d2 = childDir(d1, SUB2);
+        // v3.8.12：记住「私钥」目录的 documentId，下次「打开目录」直接落到这里
+        try {
+            prefs().edit().putString("saveDirId",
+                    android.provider.DocumentsContract.getDocumentId(d2)).apply();
+        } catch (Throwable ignored) { }
 
         final String fn = outFileName();
 
