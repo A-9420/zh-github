@@ -78,6 +78,19 @@ public class ReleasesPage extends Page {
         stCard.add(st);
         col.addView(stCard, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.8.0：把本页所有附件导成一行一条的清单，贴到钥匙箱「粘贴清单批量登记」即可锁进私钥
+        RowItem cp = new RowItem(c);
+        cp.set("", "复制发布清单（贴到钥匙箱）", "名称 | 字节数 | SHA-256 | 下载地址　一行一个");
+        cp.setIcon("zip");
+        cp.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { copyInventory(); }
+        };
+        GroupCard cpCard = new GroupCard(c);
+        cpCard.title("", -1, false, false);
+        cpCard.head.setVisibility(View.GONE);
+        cpCard.add(cp);
+        col.addView(cpCard, new LinearLayout.LayoutParams(-1, -2));
+
         if (list != null) {
             String curVer = appVer();
             for (int i = 0; i < list.size(); i++) {
@@ -258,6 +271,74 @@ public class ReleasesPage extends Page {
             cm.setPrimaryClip(ClipData.newPlainText("macang", s));
         } catch (Throwable ignored) {
         }
+    }
+
+    /** 一行一个附件：名称 | 字节数 | SHA-256（Release API 不给，留空由钥匙箱按本机文件补） | 下载地址 */
+    /**
+     * v6.9.0：只导出 APK（zip/说明不再混进来），并且顺着同版本的 `xxx.apk.sha256` 附件
+     * 把指纹补上——清单落到钥匙箱里才是「能核对的包」，而不是只有名字和链接。
+     * 没有 .sha256 附件的老版本留空指纹，钥匙箱会标「缺指纹」。
+     */
+    private void copyInventory() {
+        if (list == null) { host.toast("发布列表还没加载好，稍后再点"); return; }
+        final java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
+        final java.util.List<String> shaUrls = new java.util.ArrayList<String>();
+        for (Map<String, Object> rel : list) {
+            java.util.Map<String, String> sm = new java.util.HashMap<String, String>();
+            for (Object a : Json.arr(rel.get("assets"))) {
+                String nm = Json.str(a, "name");
+                if (nm == null) continue;
+                String low = nm.toLowerCase(java.util.Locale.US);
+                if (low.endsWith(".apk.sha256") || low.endsWith(".sha256")) {
+                    String base = low.substring(0, low.lastIndexOf(".sha256"));
+                    sm.put(base, Json.str(a, "browser_download_url"));
+                }
+            }
+            for (Object a : Json.arr(rel.get("assets"))) {
+                String nm = Json.str(a, "name");
+                if (nm == null || !nm.toLowerCase(java.util.Locale.US).endsWith(".apk")) continue;
+                rows.add(new String[]{nm, String.valueOf(Json.l(a, "size", 0)),
+                        Json.str(a, "browser_download_url")});
+                String su = sm.get(nm.toLowerCase(java.util.Locale.US));
+                shaUrls.add(su == null ? "" : su);
+            }
+        }
+        if (rows.isEmpty()) { host.toast("这个仓库还没有可复制的 APK"); return; }
+        fetchSha(rows, shaUrls, new String[rows.size()], 0);
+    }
+
+    private void fetchSha(final java.util.List<String[]> rows, final java.util.List<String> shaUrls,
+                          final String[] shas, final int i) {
+        if (i >= rows.size()) { emitInventory(rows, shas); return; }
+        String u = shaUrls.get(i);
+        if (u.length() == 0) { fetchSha(rows, shaUrls, shas, i + 1); return; }
+        com.macang.app.core.Http.get(u, Store.get(com.macang.app.core.AppCtx.get()).token(), 15000, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                if (r.ok()) {
+                    String t = r.body == null ? "" : r.body.trim().toLowerCase(java.util.Locale.US);
+                    if (t.length() > 64) t = t.substring(0, 64);
+                    if (t.matches("[0-9a-f]{64}")) shas[i] = t;
+                }
+                fetchSha(rows, shaUrls, shas, i + 1);
+            }
+        });
+    }
+
+    private void emitInventory(java.util.List<String[]> rows, String[] shas) {
+        StringBuilder sb = new StringBuilder();
+        int miss = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            String[] r = rows.get(i);
+            String sha = shas[i] == null ? "" : shas[i];
+            if (sha.length() == 0) miss++;
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(r[0]).append(" | ").append(r[1]).append(" | ").append(sha)
+              .append(" | ").append(r[2]);
+        }
+        copy(sb.toString());
+        host.toast(miss == 0
+                ? "已复制 " + rows.size() + " 个 APK（带指纹），去钥匙箱粘贴登记"
+                : "已复制 " + rows.size() + " 个 APK，其中 " + miss + " 个没挂 .sha256 所以缺指纹");
     }
 
     private void load() {
