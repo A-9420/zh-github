@@ -1,80 +1,20 @@
 {
   "project": "码仓",
-  "version": "v6.2.0",
-  "versionCode": 99,
-  "path": "根目录/码仓/v6.2.0/",
+  "version": "v6.3.0",
+  "versionCode": 100,
+  "path": "根目录/码仓/v6.3.0/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-30T08:40:00+08:00",
+  "uploadedAt": "2026-12-30T09:20:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.2.0/",
-    "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
-    "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.2.0"
+    "dir": "项目工程/码仓/版本迭代记录/v6.3.0/",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.3.0"
   },
   "apk": {
-    "name": "macang-v6.2.0.apk",
-    "size": 427129,
-    "sha256": "1ad3493c951e815863229a2d113ba5177d70e417070c39f651a1d2c8e86e00c2",
-    "url": "https://aka.doubaocdn.com/s/OoxXwUNsNs",
-    "versionCode": 99,
-    "versionName": "6.0.2",
-    "code": 97
-  },
-  "pc": {
-    "name": "码仓-电脑版-v6.0.2.zip",
-    "size": 248271,
-    "sha256": "9f52cf1bb1489e7c",
-    "url": "https://aka.doubaocdn.com/s/bikmxgpihu"
-  },
-  "src": {
-    "name": "码仓-v6.0.2-src.zip",
-    "size": 712881,
-    "sha256": "e0afc991a4b1c363",
-    "url": "https://aka.doubaocdn.com/s/7uGe5swYZA"
-  },
-  "docs": {
-    "name": "码仓-v6.0.2-docs.zip",
-    "size": 15767,
-    "sha256": "a15c83ed1456003a",
-    "url": "https://aka.doubaocdn.com/s/pK7qg12H22"
-  },
-  "note": "首屏不再被外链挡住。① 删掉 jszip@3.10.1 这条同步外链——它在 12189 行里被调用 0 次，是纯死依赖，却每年每版都跟首页一起加载，而且外网不可达时会阻塞后面所有脚本解析。② 字体 CSS 改成非阻塞加载（media=print + onload 切回 all），字体照样是 Noto Sans SC，但加载失败或超时不再挡住首屏渲染。③ 澄清并纠正上一轮的一个误判：assets/trdict.js 与 trpage.js 不是死资源，它们由 WebPageActivity 注入、用于应用内网页中文化，本版没有删，所以包体并未因此变小。",
-  "online": {
-    "app_id": "app_17m3b7tx2p8",
-    "release_id": "7722420143716191226",
-    "url": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-    "status": "finished"
-  },
-  "lanzou": {
-    "url": "https://wwbmq.lanzouv.com/b01bjz0mni",
-    "password": "5r7k",
-    "folderId": "14432868",
-    "note": "v5.37.0b 目录（修订版，含更新后的 pc 使用说明）；旧目录 14432705 未使用"
-  },
-  "verify": {
-    "cases": 76,
-    "passed": 76,
-    "failed": 0,
-    "guard": "通过",
-    "trdict": "4627 词 / 717 短语",
-    "apk": "353405 B / code 80"
-  },
-  "srcGovernance": {
-    "name": "码仓-v5.37.0-源码-含工程规范.zip",
-    "size": 2495369,
-    "sha256": "da66be16f2933b7d006ca1350ccf9fe82f0dca0f79b964fa35fe4a406324e164",
-    "url": "https://aka.doubaocdn.com/s/Fy4TSy1sU4",
-    "note": "G1 门禁整改后的工程快照：含 AGENTS.md / CHANGELOG.md / docs / tests / tools/static-server.py / package.json；不含 archive、backups、dist、构建产物",
-    "gate": "通过 13 · 告警 4 · 阻塞 0",
-    "regression": "76 例全通过 / 0 失败（串行，19:28–20:08）"
-  },
-  "signing": {
-    "cert": "CN=MaCang, OU=Release, O=MaCang, L=Chongqing, ST=Chongqing, C=CN",
-    "sha256": "BC:5D:BB:76:C6:1D:50:7E:3B:1B:32:5D:81:44:60:E7:73:12:18:C7:BE:40:50:FF:3B:FE:C7:4F:38:FF:E7:F7",
-    "algo": "SHA384withRSA",
-    "keySize": 4096,
-    "keyLocation": "GitHub Actions Secrets (not in repo)"
-  },
-  "updated": "2026-12-30"
+    "name": "macang-v6.3.0.apk",
+    "size": 431225,
+    "sha256": "a3bea9b10a53887de36977fdf8361e4ffd9ec50557c034175d20371408ea0233",
+    "url": "https://aka.doubaocdn.com/s/BvFXAHuHnS",
+    "versionCode": 100
+  }
 }
