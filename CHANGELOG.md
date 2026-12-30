@@ -1,3 +1,24 @@
+## v6.2.0 · 2026-12-30 · 稳定性版（code 99）
+
+### 修（真机必现缺陷）
+- **点底栏切 tab 必崩**：`IllegalStateException: The specified child already has a parent`（`showTop:136 ← open:123 ← switchTab:200`）。根因 `Page.build()` 返回字段 `scroll`，`build()` 尾部 `load()` 命中缓存时同步回调 → `host.rebuild()` → 再进 `build()` 改写字段并挂载，外层 `showTop` 又 addView 同一视图。
+  - 三处一并改：① Home/Cloud/Trend/Org 的 `build()` 返回本地变量 `sv`；② `GhApi` 全部缓存早回调改 `Handler.post` 异步；③ `showTop`/`rebuild` addView 前若 `getParent()!=null` 先 `removeView`。
+- **「热门」列表恒空**：搜索 API 返回 `{total_count,items}`，原走 `getList()`（顶层数组解析）→ 0 条。改 `trending()` 直接 `Http.get` + `srItems()`。
+- **热门失败无限重试环**：`fail()` 未置 `loaded=true`，`rebuild→build→load→fail→rebuild` 死循环。已修。
+- **首页首次点分组头偶发不生效**：随缓存回调异步化一并消失（冷启后第一次点即展开，真机复测通过）。
+
+### 功能（随 6.1.0 一并交付）
+- `LineIcon` 线稿图标库（20+ 几何键），全站 emoji 图标换线稿
+- 云端：`CloudPage`/`OrgPage` 真实组织与协作仓库取数 + 空态说明
+- 热门：`TrendPage` 真实趋势榜（50 条，按星标降序）
+- 自更新：`Updater` 拉 version.json → 比 code → 下载 → sha256 → 交安装器
+- 建仓：`NewRepoPage` 原生表单；上传发布：`NewReleasePage` 建 Release + 流式上传附件
+
+### 真机验收（Redmi Note 12 Turbo / Android 15）
+- 自更新全链路实测：App 内「检查更新」→ 发现 v6.2.0（code 99）→ 下载并安装 → 系统安装器显示「6.1.0 -> 6.2.0，安装来源：码仓」→ 安装成功，`versionCode=99 / 6.2.0`
+- 冷启 → 首次点「我建立的（8）」立即展开（收起 ▲ + 8 行）
+- 冷启 → 点「热门」不崩，50 条真实数据；云端/仓库/仓库/我的连续切换不崩，crash buffer 无 FATAL
+
 ## v5.40.11 (2026-12-30 · code 94)
 
 - 删除 `jszip@3.10.1` 同步外链：全文件 12 189 行 `JSZip(` 命中 **0 次**，是纯死依赖，却每版跟着首屏加载，且外网不可达时会阻塞其后所有脚本解析
