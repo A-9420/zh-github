@@ -46,6 +46,10 @@ public class PullPage extends Page {
     private boolean revDone = false, revBusy = false;
     private final java.util.HashSet<String> openFiles = new java.util.HashSet<String>();
     private String err = "";
+    // v6.12.14：就地改标题/正文（PATCH /pulls/{n}）
+    private boolean editOpen = false, editBusy = false;
+    private String editNote = "", editTitle = "", editBody = "";
+    private EditText edT, edB;
 
     public PullPage(NativeActivity h, String full, int num) {
         super(h);
@@ -151,6 +155,50 @@ public class PullPage extends Page {
             stG.add(stRow);
             col.addView(stG, new LinearLayout.LayoutParams(-1, -2));
         }
+
+        // v6.12.14：就地改标题/正文（与议题页同口径，PATCH 只送 title/body）
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard edg = new GroupCard(c);
+        edg.title("改标题与正文", -1, false, false);
+        edg.head.setVisibility(View.GONE);
+        RowItem edRow = new RowItem(c);
+        edRow.set("", editOpen ? "收起编辑框" : "编辑这个合并请求",
+                editOpen ? "改完点「保存修改」" : "标题与正文就地改，不用跳网页版");
+        edRow.setIcon("gear");
+        edRow.right = editOpen ? "收起" : "编辑";
+        edRow.subLines(2);
+        edRow.divider = editOpen;
+        edRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (!editOpen) { editTitle = title; editBody = Json.str(pull, "body"); }
+                editOpen = !editOpen;
+                host.rebuild();
+            }
+        };
+        edg.add(edRow);
+        if (editOpen) {
+            edT = Ui.edit(c, th, "标题");
+            edT.setText(editTitle.length() > 0 ? editTitle : title);
+            edg.body.addView(edT, new LinearLayout.LayoutParams(-1, -2));
+            edB = Ui.editMulti(c, th, "正文（纯文本 / Markdown 源码）", 6);
+            edB.setText(editBody.length() > 0 ? editBody : Json.str(pull, "body"));
+            LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(-1, -2);
+            blp2.topMargin = Ui.dpi(c, 8);
+            edg.body.addView(edB, blp2);
+            final TextView save = Ui.button(c, th, editBusy ? "保存中…" : "保存修改");
+            save.setOnClickListener(new android.view.View.OnClickListener() {
+                public void onClick(android.view.View v) { saveEdit(save); }
+            });
+            LinearLayout.LayoutParams blp3 = new LinearLayout.LayoutParams(-1, -2);
+            blp3.topMargin = Ui.dpi(c, 8);
+            edg.body.addView(save, blp3);
+            if (editNote.length() > 0) {
+                TextView nt = Ui.label(c, th, editNote);
+                nt.setTextColor(editNote.startsWith("失败") ? th.danger() : th.ok_());
+                edg.body.addView(nt, new LinearLayout.LayoutParams(-1, -2));
+            }
+        }
+        col.addView(edg, new LinearLayout.LayoutParams(-1, -2));
 
         if (files.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
@@ -344,6 +392,38 @@ public class PullPage extends Page {
         tail.add(web);
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
         return sv;
+    }
+
+    /** v6.12.14：保存标题/正文（PATCH /pulls/{n}），成功后用返回对象覆盖本地，页面立即反映 */
+    private void saveEdit(final TextView btn) {
+        if (editBusy) { host.toast("上一次还在保存"); return; }
+        final String t2 = edT.getText().toString().trim();
+        final String b2 = edB.getText().toString();
+        if (t2.length() == 0 && b2.trim().length() == 0) {
+            editNote = "失败：标题和正文都空，没有可保存的内容";
+            host.rebuild();
+            return;
+        }
+        editBusy = true;
+        btn.setText("保存中…");
+        btn.setEnabled(false);
+        GhApi.editPull(full, num, t2, b2, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                editBusy = false;
+                editNote = "已保存";
+                editOpen = false;
+                pull = item;
+                host.toast("已保存修改");
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                editBusy = false;
+                editNote = "失败：" + GhApi.errText(code, msg);
+                host.toast("保存失败：" + GhApi.errText(code, msg));
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.7：发评论（PR 与问题共用 /issues/{n}/comments），成功就地追加 */
