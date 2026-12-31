@@ -166,6 +166,21 @@ public class CommitPage extends Page {
                 };
                 fg.add(r);
                 if (open) {
+                    // v6.12.16：看这个文件「在这次提交时」的完整内容（?ref=sha），不是默认分支最新版
+                    RowItem openFile = new RowItem(c);
+                    openFile.set("", "看 " + name + " 在这次提交时的内容",
+                            "带 ref=" + (Json.str(commit, "sha").length() >= 7
+                                    ? Json.str(commit, "sha").substring(0, 7) : "本提交") + " 取，能看到当时的样子");
+                    openFile.setIcon("code");
+                    openFile.right = "打开";
+                    openFile.subLines(2);
+                    openFile.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            String sha2 = Json.str(commit, "sha");
+                            host.open(new FilePage(host, full, name, sha2), false);
+                        }
+                    };
+                    fg.add(openFile);
                     java.util.List<String> lines = com.macang.app.core.Patch.hunks(patch, 8);
                     for (String ln : lines) {
                         RowItem hr = new RowItem(c);
