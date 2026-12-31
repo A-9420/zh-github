@@ -77,14 +77,25 @@ public class BranchesPage extends Page {
                 r.set("", name, (sha.length() >= 7 ? sha.substring(0, 7) : sha)
                         + (prot ? "　·　受保护" : "") + (isDef ? "　·　默认分支" : ""));
                 r.setIcon(isDef ? "check" : "fork");
-                r.right = isDef ? "默认" : (prot ? "保护" : "");
+                r.right = "复制";
                 r.subLines(1);
+                // v6.12.19：点行 = 复制分支名（切分支仍走网页版，但名字能直接粘）
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
-                        host.openWeb("#/ghx/repo/" + full + "/code?ref=" + android.net.Uri.encode(name));
+                        android.content.ClipboardManager cm =
+                                (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-branch", name));
+                        host.toast("已复制分支名：" + name);
                     }
                 };
+                r.setOnLongClickListener(new View.OnLongClickListener() {
+                    public boolean onLongClick(View v) {
+                        host.openWeb("#/ghx/repo/" + full + "/code?ref=" + android.net.Uri.encode(name));
+                        return true;
+                    }
+                });
                 g.add(r);
+
             }
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
