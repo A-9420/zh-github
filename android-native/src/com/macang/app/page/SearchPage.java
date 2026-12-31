@@ -38,6 +38,9 @@ public class SearchPage extends Page {
     private List<Map<String, Object>> byLang = new ArrayList<Map<String, Object>>();
     // v6.12.22：第四档 —— 全站代码搜索（/search/code，只索引默认分支）
     private List<Map<String, Object>> codes = new ArrayList<Map<String, Object>>();
+    // v6.12.23：代码档修饰符（对齐网页版的 language: / path:）
+    private String codeLang = "";
+    private String codePath = "";
     // v6.12.10：历史改为「档 + 词」一起存（原来不分档，从「用户」档点回历史会按仓库档去搜）
     private List<String[]> hist = new ArrayList<String[]>();   // {mode, lang, kw}
     private boolean cacheTried = false;                       // 本页生命期内只尝试回填一次
@@ -133,6 +136,48 @@ public class SearchPage extends Page {
         lp5.leftMargin = Ui.dpi(c, 8);
         row.addView(tc, lp5);
         col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.23：代码档的 language: / path: 修饰（等价网页版右上角的语言与路径限定）
+        if (mode == 3) {
+            GroupCard md = new GroupCard(c);
+            md.title("", -1, false, false);
+            md.head.setVisibility(View.GONE);
+            RowItem m1 = new RowItem(c);
+            m1.set("", "语言限定", codeLang.length() == 0 ? "不限定" : "language:" + codeLang
+                    + "　·　点一下换下一个（常用几档循环）");
+            m1.setIcon("code");
+            m1.right = "切换";
+            m1.subLines(2);
+            m1.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    String[] cyc = {"", "java", "javascript", "python", "go", "kotlin", "html"};
+                    int i = 0;
+                    for (int k = 0; k < cyc.length; k++) if (cyc[k].equals(codeLang)) { i = k; break; }
+                    codeLang = cyc[(i + 1) % cyc.length];
+                    host.toast("语言：" + (codeLang.length() == 0 ? "不限" : codeLang));
+                    search();
+                }
+            };
+            md.add(m1);
+            final EditText pe = Ui.edit(c, th, "路径限定（path:，可空）");
+            pe.setText(codePath);
+            RowItem m2 = new RowItem(c);
+            m2.set("", "路径限定", codePath.length() == 0 ? "不限定 · 点这里展开输入框"
+                    : "path:" + codePath + " · 点「用这个路径」重搜");
+            m2.setIcon("folder");
+            m2.right = "用这个路径";
+            m2.subLines(2);
+            m2.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    codePath = pe.getText().toString().trim().replaceAll("^/+", "");
+                    host.toast(codePath.length() == 0 ? "路径不限" : "路径：" + codePath);
+                    search();
+                }
+            };
+            md.add(m2);
+            col.addView(md, new LinearLayout.LayoutParams(-1, -2));
+            col.addView(pe, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         // v6.12.18：最近搜索（本机 10 条，点一下回填并重搜）
         final java.util.List<String> recent = recentList();
@@ -433,7 +478,7 @@ public class SearchPage extends Page {
                 }
             });
         } else if (mode == 3) {
-            GhApi.searchCodeAll(kw, new GhApi.ListCb() {
+            GhApi.searchCodeAll(kw, codeLang, codePath, new GhApi.ListCb() {
                 public void ok(List<Map<String, Object>> items, boolean fromCache) {
                     codes = items;
                     busy = false;
