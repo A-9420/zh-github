@@ -88,7 +88,8 @@ public class GistsPage extends Page {
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
                         if (id.length() == 0) return;
-                        host.openWeb("#/ghx/gist/" + id);
+                        // v6.12.5：详情原生化（多文件切换 + 等宽预览），不再整段甩网页版
+                        host.open(new GistPage(host, id), false);
                     }
                 };
                 g.add(r);
