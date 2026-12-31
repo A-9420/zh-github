@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import com.macang.app.NativeActivity;
 import com.macang.app.core.Json;
+import com.macang.app.core.Pin;
 import com.macang.app.net.GhApi;
 import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
@@ -37,6 +38,7 @@ public class PullsPage extends Page {
     private boolean busy = false;
     private boolean loadingMore = false;
     private String err = "";
+    private boolean pinMode = false;
 
     public PullsPage(NativeActivity h, String full) {
         super(h);
@@ -102,11 +104,35 @@ public class PullsPage extends Page {
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
         if (items.size() > 0) {
+            GroupCard pinG = new GroupCard(c);
+            pinG.title("置顶", -1, false, false);
+            pinG.head.setVisibility(View.GONE);
+            RowItem pinRow = new RowItem(c);
+            pinRow.set("", pinMode ? "退出置顶管理" : "置顶管理",
+                    pinMode ? "点一行 = 置顶或取消置顶（不打开详情）"
+                            : "已置顶 " + Pin.count(Pin.PULL) + " 条 · 置顶的排最前，翻页后也认编号");
+            pinRow.setIcon("star");
+            pinRow.right = pinMode ? "退出" : "管理";
+            pinRow.subLines(2);
+            pinRow.divider = false;
+            pinRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { pinMode = !pinMode; host.rebuild(); }
+            };
+            pinG.add(pinRow);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+            plp.topMargin = Ui.dpi(c, 8);
+            col.addView(pinG, plp);
+        }
+
+        if (items.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard g = new GroupCard(c);
             g.title(state.equals("open") ? "进行中" : (state.equals("closed") ? "已关闭" : "全部"), items.size(), false, true);
             g.head.setVisibility(View.GONE);
-            for (final Map<String, Object> m : items) {
+            List<Map<String, Object>> view = Pin.reorder(Pin.PULL, items, new Pin.IdOf<Map<String, Object>>() {
+                public String id(Map<String, Object> m) { return full + "#" + Json.i(m, "number", 0); }
+            });
+            for (final Map<String, Object> m : view) {
                 final int num = Json.i(m, "number", 0);
                 String title = Json.str(m, "title");
                 String user = Json.str(Json.obj(m.get("user")), "login");
@@ -115,15 +141,18 @@ public class PullsPage extends Page {
                 String stt = Json.str(m, "state");
                 String upd = Json.str(m, "updated_at");
                 String stateText = merged ? "已合并" : ("open".equals(stt) ? "进行中" : "已关闭");
+                boolean pinned = Pin.has(Pin.PULL, full + "#" + num);
                 RowItem r = new RowItem(c);
-                r.set("", "#" + num + "  " + title + (draft ? "（草稿）" : ""),
+                r.set(pinned ? "★" : "", "#" + num + "  " + title + (draft ? "（草稿）" : ""),
                         "@" + user + "　·　" + stateText
                                 + (upd.length() >= 10 ? "　·　" + upd.substring(0, 10) : ""));
                 r.subLines(2);
                 r.setIcon("pull");
-                r.right = merged ? "已合并" : stateText;
+                r.right = pinMode ? (pinned ? "取消置顶" : "置顶") : (merged ? "已合并" : stateText);
+                if (pinned) r.emojiColor = th.accent();
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
+                        if (pinMode) { Pin.toggle(Pin.PULL, full + "#" + num); host.rebuild(); return; }
                         host.open(new PullPage(host, full, num), false);    // v6.12.2：文件与评论原生
                     }
                 };
