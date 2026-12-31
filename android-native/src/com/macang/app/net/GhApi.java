@@ -1041,6 +1041,132 @@ public final class GhApi {
         });
     }
 
+    /* ---------- v6.12.21：GraphQL 通用入口 / 讨论区 / 团队 / Insights 统计 ---------- */
+
+    /**
+     * 通用 GraphQL 查询：**HTTP 200 + errors[] 也算失败**（GraphQL 的错误形态），
+     * 所以这里显式判 errors 再判 data，不做「状态码 200 就当成功」的假设。
+     */
+    public static void gqlObj(String query, final ObjCb cb) {
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("query", query);
+        Http.post(API + "/graphql", tok(), Json.write(body), "application/json", new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                Map<String, Object> root = Json.obj(Json.parse(r.body));
+                java.util.List<Object> errs = Json.arr(root.get("errors"));
+                if (errs.size() > 0) {
+                    Map<String, Object> e0 = Json.obj(errs.get(0));
+                    cb.fail(0, "GraphQL：" + Json.str(e0, "message"));
+                    return;
+                }
+                Map<String, Object> data = Json.obj(root.get("data"));
+                if (data.size() == 0) { cb.fail(0, "GraphQL 没有返回 data（令牌可能不支持 GraphQL）"); return; }
+                cb.ok(data, false);
+            }
+        });
+    }
+
+    /** 讨论区分页（GraphQL 才给全部字段；REST 没有 discussions） */
+    public static void discussions(String full, String cursor, final ListCb cb) {
+        String[] o = full.split("/");
+        String owner = o.length > 0 ? o[0] : full;
+        String name = o.length > 1 ? o[1] : "";
+        String after = cursor == null || cursor.length() == 0 ? "" : ",after:\"" + cursor + "\"";
+        String query = "query{repository(owner:\"" + owner + "\",name:\"" + name + "\"){discussions("
+                + "first:30" + after + ",orderBy:{field:UPDATED_AT,direction:DESC}){"
+                + "pageInfo{hasNextPage endCursor} "
+                + "nodes{number title updatedAt isAnswered url category{name} "
+                + "comments{totalCount} author{login}}}}}";
+        gqlObj(query, new ObjCb() {
+            public void ok(Map<String, Object> data, boolean fromCache) {
+                Map<String, Object> repo = Json.obj(Json.obj(data.get("repository")).get("discussions"));
+                java.util.List<Map<String, Object>> out = new java.util.ArrayList<Map<String, Object>>();
+                for (Object it : Json.arr(repo.get("nodes"))) {
+                    Map<String, Object> m = Json.obj(it);
+                    m.put("_hasNext", ((Map<String, Object>) Json.obj(repo.get("pageInfo"))).get("hasNextPage"));
+                    m.put("_cursor", Json.obj(repo.get("pageInfo")).get("endCursor"));
+                    out.add(m);
+                }
+                Map<String, Object> pi = Json.obj(repo.get("pageInfo"));
+                if (out.size() > 0) {
+                    // 把分页游标挂在最后一条上交给页面（ListCb 只回列表，没有 meta 位）
+                    Map<String, Object> last = out.get(out.size() - 1);
+                    last.put("_cursor", Json.str(pi, "endCursor"));
+                    last.put("_hasNext", Json.str(pi, "hasNextPage"));
+                }
+                cb.ok(out, false);
+            }
+
+            public void fail(int code, String msg) { cb.fail(code, msg); }
+        });
+    }
+
+    /** 讨论分类（筛选用；拿不到就当作没有分类，不编造） */
+    public static void discussionCategories(String full, final ListCb cb) {
+        String[] o = full.split("/");
+        String query = "query{repository(owner:\"" + (o.length > 0 ? o[0] : "")
+                + "\",name:\"" + (o.length > 1 ? o[1] : "") + "\"){discussionCategories(first:20){"
+                + "nodes{name}}}}";
+        gqlObj(query, new ObjCb() {
+            public void ok(Map<String, Object> data, boolean fromCache) {
+                Map<String, Object> repo = Json.obj(data.get("repository"));
+                Map<String, Object> cats = Json.obj(repo.get("discussionCategories"));
+                java.util.List<Map<String, Object>> out = new java.util.ArrayList<Map<String, Object>>();
+                for (Object it : Json.arr(cats.get("nodes"))) out.add(Json.obj(it));
+                cb.ok(out, false);
+            }
+
+            public void fail(int code, String msg) { cb.fail(code, msg); }
+        });
+    }
+
+    /** 讨论详情（正文 + 前 30 条评论；回答标记也一并取） */
+    public static void discussionDetail(String full, final int number, final ObjCb cb) {
+        String[] o = full.split("/");
+        String query = "query{repository(owner:\"" + (o.length > 0 ? o[0] : "")
+                + "\",name:\"" + (o.length > 1 ? o[1] : "") + "\"){discussion(number:" + number + "){"
+                + "number title url isAnswered createdAt bodyText "
+                + "category{name} author{login} "
+                + "comments(first:30){totalCount nodes{author{login} createdAt bodyText isAnswer}}}}}";
+        gqlObj(query, new ObjCb() {
+            public void ok(Map<String, Object> data, boolean fromCache) {
+                Map<String, Object> repo = Json.obj(data.get("repository"));
+                Map<String, Object> d = Json.obj(repo.get("discussion"));
+                if (d.size() == 0) { cb.fail(0, "这条讨论取不到（可能已删除或编号不对）"); return; }
+                cb.ok(d, false);
+            }
+
+            public void fail(int code, String msg) { cb.fail(code, msg); }
+        });
+    }
+
+    /** 团队直接成员（REST /orgs/{org}/teams/{slug}/members） */
+    public static void teamMembers(String org, String slug, int page, final ListCb cb) {
+        getList(API + "/orgs/" + org + "/teams/" + slug + "/members?per_page=50&page=" + page,
+                "team:" + org + ":" + slug + ":" + page, 60000, cb);
+    }
+
+    /**
+     * Insights 统计（REST /stats/*）。注意：仓库统计首次请求会返回 202 且 body 为空 ——
+     * GitHub 在后台算，几秒后再来就有了。这里如实把 202 当「还在算」，不当成零数据。
+     */
+    public static void repoStats(String full, String kind, final ObjCb cb) {
+        Http.get(API + "/repos/" + full + "/stats/" + kind, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.code == 202) { cb.fail(202, "GitHub 正在后台算统计，几秒后再点一次刷新"); return; }
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                Object parsed = Json.parse(r.body);
+                if (parsed == null) { cb.fail(0, "统计返回空（还在计算）"); return; }
+                cb.ok(Json.obj(new java.util.LinkedHashMap<String, Object>() {{
+                    put("raw", parsed);
+                }}), false);
+            }
+        });
+    }
+
     private static Http.Resp emptyResp(String msg) {
         Http.Resp r = new Http.Resp();
         r.code = 0;
