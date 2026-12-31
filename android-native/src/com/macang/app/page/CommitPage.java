@@ -109,8 +109,25 @@ public class CommitPage extends Page {
         t2.setIcon("code");
         t2.arrow = false;
         t2.subLines(1);
-        t2.divider = false;
+        t2.divider = true;
         head.add(t2);
+        // v6.12.19：复制完整 sha（行里只显示 7 位，要贴给别人得用全的）
+        RowItem t3 = new RowItem(c);
+        t3.set("", "复制完整 sha", sha.length() > 0 ? sha : "（这个页面没带 sha）");
+        t3.setIcon("link");
+        t3.right = "复制";
+        t3.subLines(2);
+        t3.divider = false;
+        t3.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (sha.length() == 0) { host.toast("这个页面没带 sha"); return; }
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-sha", sha));
+                host.toast("完整 sha 已复制");
+            }
+        };
+        head.add(t3);
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         if (rest.length() > 0) {
