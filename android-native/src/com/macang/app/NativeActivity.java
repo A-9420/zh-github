@@ -468,6 +468,17 @@ public class NativeActivity extends Activity {
             case NativeRouter.GIST_DETAIL:
                 open(new com.macang.app.page.GistPage(this, r.path), false);
                 break;
+            case NativeRouter.NOTIFY_DETAIL:
+                open(new com.macang.app.page.NotifyDetailPage(this, r.path), false);
+                break;
+            case NativeRouter.FOLLOWING:
+                open(new UserPage(this, r.owner), false);
+                open(new com.macang.app.page.FollowPage(this, r.owner, com.macang.app.page.FollowPage.MODE_FOLLOWING), false);
+                break;
+            case NativeRouter.FOLLOWERS:
+                open(new UserPage(this, r.owner), false);
+                open(new com.macang.app.page.FollowPage(this, r.owner, com.macang.app.page.FollowPage.MODE_FOLLOWERS), false);
+                break;
             case NativeRouter.CACHE:
                 open(new com.macang.app.page.CachePage(this), false);
                 break;
