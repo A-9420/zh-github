@@ -252,6 +252,42 @@ public final class GhApi {
                 "uev:" + login, 60000, cb);
     }
 
+    /* ---------- v6.12.3：仓库设置 / 协作者 / 代码搜索 / Gist ---------- */
+
+    /** 改仓库设置（描述 / 可见性 / 默认分支 / 归档）：PATCH /repos/{full} */
+    public static void patchRepo(String full, Map<String, Object> fields, final ObjCb cb) {
+        Http.req("PATCH", API + "/repos/" + full, tok(), Json.write(fields), null, 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 仓库协作者（含各自权限位） */
+    public static void collaborators(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/collaborators?per_page=100&affiliation=all",
+                "cols:" + full, 60000, cb);
+    }
+
+    /** 仓库内代码搜索（搜索接口 items 包装；结果只给路径，正文看网页版） */
+    public static void codeSearch(String kw, String full, final ListCb cb) {
+        String url = API + "/search/code?q=" + q(kw + " repo:" + full) + "&per_page=50";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(srItems(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 我的代码片段（Gist） */
+    public static void gists(final ListCb cb) {
+        getList(API + "/gists?per_page=50", "gists", 60000, cb);
+    }
+
     /** 星标状态：HTTP 204 = 已星标，404 = 未星标 */
     public static void starOf(String full, final Http.Cb cb) {
         Http.get(API + "/user/starred/" + full, tok(), 20000, new Http.Cb() {
