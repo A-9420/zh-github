@@ -1,0 +1,33 @@
+{
+  "_说明": "v6.12.30 新增：路由别名回归表。emu-matrix.ps1 会逐个深链跑一遍，判据是「焦点落 NativeActivity + 恰好 1 条活动记录」；expect 是给人看的期望落地页，自绘界面读不到文本时以截图为准。新增别名必须同时加在这里，否则别名表改动会漏测。",
+  "version": "6.12.30",
+  "routes": [
+    { "alias": "home",        "uri": "macang://home",        "expect": "仓库 tab 根页" },
+    { "alias": "mine",        "uri": "macang://mine",        "expect": "我的 tab 根页" },
+    { "alias": "cloud",       "uri": "macang://cloud",       "expect": "云端 tab 根页" },
+    { "alias": "settings",    "uri": "macang://settings",    "expect": "外观与主题" },
+    { "alias": "login",       "uri": "macang://login",       "expect": "登录页（令牌框 + 粘贴/显示明文）" },
+    { "alias": "trend",       "uri": "macang://trend",       "expect": "热门页" },
+    { "alias": "hot",         "uri": "macang://hot",         "expect": "热门页" },
+    { "alias": "trending",    "uri": "macang://trending",    "expect": "热门页（D10/T26 的写法）" },
+    { "alias": "new",         "uri": "macang://new",         "expect": "新建仓库页" },
+    { "alias": "stars",       "uri": "macang://stars",       "expect": "我的星标" },
+    { "alias": "search",      "uri": "macang://search",      "expect": "搜索页" },
+    { "alias": "notifications","uri": "macang://notifications","expect": "通知页" },
+    { "alias": "crash",       "uri": "macang://crash",       "expect": "崩溃日志详情页" },
+    { "alias": "crashlog",    "uri": "macang://crashlog",    "expect": "崩溃日志详情页" },
+    { "alias": "crash-log",   "uri": "macang://crash-log",   "expect": "崩溃日志详情页" },
+    { "alias": "updates",     "uri": "macang://updates",     "expect": "版本信息页" },
+    { "alias": "gists",       "uri": "macang://gists",       "expect": "代码片段列表" },
+    { "alias": "packages",    "uri": "macang://packages",    "expect": "包管理页" },
+    { "alias": "keys",        "uri": "macang://keys",        "expect": "SSH 密钥页" },
+    { "alias": "ssh-keys",    "uri": "macang://ssh-keys",    "expect": "SSH 密钥页" },
+    { "alias": "cache",       "uri": "macang://cache",       "expect": "缓存管理页" },
+    { "alias": "caches",      "uri": "macang://caches",      "expect": "缓存管理页" },
+    { "alias": "status",      "uri": "macang://status",      "expect": "仓库状态页" },
+    { "alias": "myissues",    "uri": "macang://myissues",    "expect": "我的问题" },
+    { "alias": "my-issues",   "uri": "macang://my-issues",   "expect": "我的问题" },
+    { "alias": "debugunlock", "uri": "macang://debug/unlock","expect": "解锁调试区并进设置页（v6.12.30）" },
+    { "alias": "debugcrash",  "uri": "macang://debug/crash", "expect": "3 秒后造崩（v6.12.30，验机专用）" }
+  ]
+}
