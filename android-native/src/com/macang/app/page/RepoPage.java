@@ -122,8 +122,25 @@ public class RepoPage extends Page {
             public void onRow(RowItem it) { host.open(new IssuesPage(host, full), false); }
         };
         tabs.add(iss);
-        for (String[] t : new String[][]{{"code", "代码", "code"}, {"commit", "提交", "commits"},
-                {"pull", "合并", "pulls"}, {"bolt", "Actions", "actions"}, {"gear", "设置", "settings"}}) {
+        // v6.12.1：提交 / 合并 也走原生列表（diff 详情仍留 H5）
+        final RowItem cmR = new RowItem(c);
+        cmR.set("", "提交", "最近 30 条（原生列表）");
+        cmR.setIcon("commit");
+        cmR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new CommitsPage(host, full), false); }
+        };
+        tabs.add(cmR);
+
+        final RowItem prR = new RowItem(c);
+        prR.set("", "合并请求", "进行中 / 已关闭 / 全部（原生列表）");
+        prR.setIcon("pull");
+        prR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new PullsPage(host, full), false); }
+        };
+        tabs.add(prR);
+
+        for (String[] t : new String[][]{{"code", "代码", "code"},
+                {"bolt", "Actions", "actions"}, {"gear", "设置", "settings"}}) {
             tabs.add(go(t[0], t[1], "在网页版打开", hx + "/" + t[2]));
         }
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
