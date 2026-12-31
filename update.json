@@ -1,22 +1,22 @@
 {
-  "version": "6.12.6",
-  "code": 117,
+  "version": "6.12.7",
+  "code": 118,
   "date": "2026-12-31",
   "minVersion": "6.10.0",
   "force": false,
-  "note": "v6.12.6：通知详情、问题/合并开关、附件删除、关注粉丝列表，搜索直达文件",
-  "apk": "https://aka.doubaocdn.com/s/vscdjOpdsv",
-  "apk_name": "macang-v6.12.6-native.apk",
-  "size": 504953,
-  "sha256": "4f20223e5174b440e95bd912f7ae81446a7806c55e837f602ad12729a9124065",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.6",
+  "note": "v6.12.7：通知两档、README 顶部折叠、评论引用与 PR 评论、组织成员团队、搜索按语言、缓存额度总览",
+  "apk": "https://aka.doubaocdn.com/s/mfXD3jAiqt",
+  "apk_name": "macang-v6.12.7-native.apk",
+  "size": 513145,
+  "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.7",
   "notes": [
-    "代码搜索直达文件预览（带行号）",
-    "文件页行号 + 复制路径与链接",
-    "通知详情原生：先看再标已读，按类型跳原生实体页",
-    "问题/合并请求关闭与重开原生（已合并不给重开）",
-    "Release 附件长按删除（DELETE assets）",
-    "用户关注的人 / 粉丝列表原生"
+    "通知两档：未读 / 全部（含已读历史）",
+    "README 在仓库页顶部纯文本折叠，可展开",
+    "评论引用原文 + 回复草稿不丢字",
+    "合并请求也能原生评论（共用 issues/comments）",
+    "组织成员 / 团队原生列表",
+    "搜索三档：仓库 / 用户 / 按语言；新增缓存与额度总览页"
   ],
   "native": true
 }
