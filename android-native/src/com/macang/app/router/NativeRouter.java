@@ -44,6 +44,11 @@ public final class NativeRouter {
     public static final int ACTIONS = 28;
     public static final int BRANCHES = 29;
     public static final int LABELS = 30;
+    // v6.12.5：代码浏览 / 新建问题 / Gist 详情
+    public static final int FILES = 31;
+    public static final int FILE_VIEW = 32;
+    public static final int NEW_ISSUE = 33;
+    public static final int GIST_DETAIL = 34;
 
     public static final class Route {
         public int kind = HOME;
@@ -53,6 +58,7 @@ public final class NativeRouter {
         public String tail = "";           // 子页（releases / issues / code …）
         public int no = 0;                 // 详情页编号（issue / pull）
         public String sha = "";            // 详情页提交 sha
+        public String path = "";           // v6.12.5：仓库内相对路径 / Gist id
         public String hash = "";           // 交回 H5 的原始 hash
         public String raw = "";
 
@@ -103,6 +109,8 @@ public final class NativeRouter {
         if ("gists".equals(head)) { r.kind = GISTS; return r; }
         if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
         if ("myissues".equals(head) || "my-issues".equals(head)) { r.kind = MY_ISSUES; return r; }
+        // v6.12.5：Gist 详情（#/ghx/gist/{id}）
+        if ("gist".equals(head) && seg.length >= 2) { r.kind = GIST_DETAIL; r.path = seg[1]; return r; }
         if ("user".equals(head) && seg.length >= 2) {
             r.owner = seg[1];
             // v6.12.2：/user/{login}/events 直接进动态页
@@ -112,6 +120,12 @@ public final class NativeRouter {
         }
         if ("events".equals(head) || "activity".equals(head)) { r.kind = EVENTS; return r; }
 
+        // #/ghx/gist/{id} —— 也走 Gist 详情（旧链接是这道形状）
+        if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3 && "gist".equals(seg[1])) {
+            r.kind = GIST_DETAIL;
+            r.path = seg[2];
+            return r;
+        }
         // ghx | repo：{owner}/{name}[ /releases | /issues | /code … ]
         int base = ("ghx".equals(head) || "repo".equals(head)) ? 1 : 0;
         if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3) {
@@ -132,6 +146,20 @@ public final class NativeRouter {
             else if ("actions".equals(r.tail)) r.kind = ACTIONS;
             else if ("branches".equals(r.tail)) r.kind = BRANCHES;
             else if ("labels".equals(r.tail)) r.kind = LABELS;
+            else if ("newissue".equals(r.tail) || "new-issue".equals(r.tail)) r.kind = NEW_ISSUE;
+            // v6.12.5：代码浏览（/code[/a/b/c] 目录或文件，逐段取末段是否为文件由页面自己判）
+            else if ("code".equals(r.tail)) {
+                r.kind = FILES;
+                StringBuilder b2 = new StringBuilder();
+                for (int i = 4; i < seg.length; i++) {
+                    if (b2.length() > 0) b2.append('/');
+                    b2.append(seg[i]);
+                }
+                r.path = b2.toString();
+                // 末段带点号按文件直开（目录名不带扩展名，这条判据只在深链兜底时用）
+                String last = r.path.length() == 0 ? "" : r.path.substring(r.path.lastIndexOf('/') + 1);
+                if (last.indexOf('.') > 0) r.kind = FILE_VIEW;
+            }
             else if (r.tail.length() == 0) r.kind = REPO;
             else { r.kind = WEB; r.hash = "#/ghx/" + r.full + "/" + r.tail + suffixTail(seg, 4, hash); }
             return r;
