@@ -337,6 +337,12 @@ public class LogsPage extends Page {
             b.append("# 码仓接口日志\n");
             b.append("# 条数 ").append(ApiLog.count()).append("　导出时间 ").append(f.format(new java.util.Date())).append("\n");
             b.append("# 令牌与响应正文不在此文件内，只留方法/地址/状态码/原因\n\n");
+            java.util.List<String> slow2 = com.macang.app.core.Http.slowest();
+            if (!slow2.isEmpty()) {
+                b.append("# 最慢 5 次请求（成功失败都算，按耗时降序）\n");
+                for (int i = 0; i < slow2.size(); i++) b.append("#   ").append(i + 1).append(". ").append(slow2.get(i)).append("\n");
+                b.append("\n");
+            }
             b.append(ApiLog.text()).append("\n");
             java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
             try {
