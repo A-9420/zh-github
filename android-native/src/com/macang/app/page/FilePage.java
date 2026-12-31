@@ -65,9 +65,22 @@ public class FilePage extends Page {
         return i >= 0 ? path.substring(i + 1) : path;
     }
 
-    public String subtitle() { return full; }
+    public String subtitle() {
+        // v6.12.17：标题栏直接标出看的是哪个版本，别让人误以为是默认分支最新
+        String r = refShort();
+        return r.length() == 0 ? full : full + " @ " + r;
+    }
 
-    public String path() { return "#/ghx/repo/" + full + "/code/" + path; }
+    public String path() {
+        return "#/ghx/repo/" + full + "/code/" + path
+                + (ref.length() == 0 ? "" : "?ref=" + ref);
+    }
+
+    /** ref 短显示：sha 取 7 位，分支/tag 原样 */
+    private String refShort() {
+        if (ref.length() == 0) return "";
+        return ref.length() >= 40 ? ref.substring(0, 7) : ref;
+    }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -112,6 +125,19 @@ public class FilePage extends Page {
         GroupCard meta = new GroupCard(c);
         meta.title("", -1, false, false);
         meta.head.setVisibility(View.GONE);
+        // v6.12.17：ref 版本提示条 —— 明确「看的是那一刻」并给一键回最新
+        if (ref.length() > 0) {
+            RowItem rf = new RowItem(c);
+            rf.set("", "正在看 " + refShort() + " 时的版本",
+                    "这是那次提交的内容，不是默认分支最新版；点这里回到最新版");
+            rf.setIcon("commit");
+            rf.right = "回最新";
+            rf.subLines(2);
+            rf.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { host.open(new FilePage(host, full, path, ""), false); }
+            };
+            meta.add(rf);
+        }
         RowItem p = new RowItem(c);
         p.set("", "路径", path);
         p.setIcon("code");
