@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import com.macang.app.NativeActivity;
 import com.macang.app.core.Json;
+import com.macang.app.core.Pin;
 import com.macang.app.net.GhApi;
 import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
@@ -33,7 +34,9 @@ public class FilesPage extends Page {
     private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
     private String err = "";
-    private boolean probed = false;   // 文件兜底只探一次，避免来回跳
+    private boolean probed = false;
+    // v6.12.14：本地置顶（文件维度，id=仓库内路径）
+    private boolean pinMode = false;   // 文件兜底只探一次，避免来回跳
 
     public FilesPage(NativeActivity h, String full, String path) {
         super(h);
@@ -90,6 +93,25 @@ public class FilesPage extends Page {
         }
 
         if (items.size() > 0) {
+            GroupCard pinG = new GroupCard(c);
+            pinG.title("置顶", -1, false, false);
+            pinG.head.setVisibility(View.GONE);
+            RowItem pinRow = new RowItem(c);
+            pinRow.set("", pinMode ? "退出置顶管理" : "置顶管理",
+                    pinMode ? "点文件行 = 置顶或取消置顶（不会打开文件）；只在本机记"
+                            : "已置顶 " + Pin.count(Pin.FILE) + " 个文件 · 置顶的排在最前，换目录也认路径");
+            pinRow.setIcon("star");
+            pinRow.right = pinMode ? "退出" : "管理";
+            pinRow.subLines(2);
+            pinRow.divider = false;
+            pinRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { pinMode = !pinMode; host.rebuild(); }
+            };
+            pinG.add(pinRow);
+            col.addView(pinG, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        if (items.size() > 0) {
             List<Map<String, Object>> dirs = new ArrayList<Map<String, Object>>();
             List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
             for (Map<String, Object> m : items) {
@@ -102,6 +124,13 @@ public class FilesPage extends Page {
             };
             Collections.sort(dirs, byName);
             Collections.sort(files, byName);
+            // v6.12.14：置顶文件排最前（置顶顺序优先，其余保持名字序）
+            files = Pin.reorder(Pin.FILE, files, new Pin.IdOf<Map<String, Object>>() {
+                public String id(Map<String, Object> m) {
+                    String n = Json.str(m, "name");
+                    return path.length() == 0 ? n : path + "/" + n;
+                }
+            });
 
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard g = new GroupCard(c);
@@ -130,17 +159,24 @@ public class FilesPage extends Page {
     private RowItem rowFor(final Map<String, Object> m, final boolean dir) {
         String name = Json.str(m, "name");
         long size = Json.l(m, "size", 0);
+        final String selfPath = path.length() == 0 ? name : path + "/" + name;
+        boolean pinned = !dir && Pin.has(Pin.FILE, selfPath);
         RowItem r = new RowItem(host);
-        r.set("", name, dir ? "文件夹" : (sizeText(size) + "　·　" + Json.str(m, "sha").substring(
-                0, Math.min(7, Json.str(m, "sha").length()))));
+        r.set(pinned ? "★" : "", name, dir ? "文件夹" : (sizeText(size) + "　·　" + Json.str(m, "sha").substring(
+                0, Math.min(7, Json.str(m, "sha").length())) + (pinned ? "　·　已置顶" : "")));
         r.setIcon(dir ? "folder" : "code");
-        r.right = dir ? "进入" : "看";
+        r.right = dir ? "进入" : (pinMode ? (pinned ? "取消置顶" : "置顶") : "看");
         r.subLines(1);
+        if (pinned) r.emojiColor = th.accent();
         r.onRow = new RowItem.OnRow() {
             public void onRow(RowItem it) {
-                String p = path.length() == 0 ? Json.str(m, "name") : path + "/" + Json.str(m, "name");
-                if (dir) host.open(new FilesPage(host, full, p), false);
-                else host.open(new FilePage(host, full, p), false);
+                if (pinMode && !dir) {
+                    Pin.toggle(Pin.FILE, selfPath);
+                    host.rebuild();
+                    return;
+                }
+                if (dir) host.open(new FilesPage(host, full, selfPath), false);
+                else host.open(new FilePage(host, full, selfPath), false);
             }
         };
         return r;
