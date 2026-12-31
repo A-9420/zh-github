@@ -50,7 +50,8 @@ public class GistPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { data = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); data = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -63,7 +64,7 @@ public class GistPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (data == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取片段…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -322,10 +323,11 @@ public class GistPage extends Page {
 
     private RowItem webRow() {
         RowItem r = new RowItem(host);
-        r.set("", "在网页版打开", "看完整内容 / 改动历史 / 原始文件");
-        r.setIcon("link");
+        r.set("", "看完整内容", "原生全文渲染 + 改正文 + 原始文件入口");
+        r.setIcon("file");
+        r.right = "全文";
         r.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/gist/" + id); }
+            public void onRow(RowItem it) { host.open(new GistFullPage(host, id), false); }
         };
         return r;
     }
