@@ -79,7 +79,7 @@ public class CodeSearchPage extends Page {
         TextView tip = Ui.label(c, th, busy ? "正在搜…" : (err.length() > 0 ? err
                 : (kw.length() == 0 ? "在这个仓库里找代码：输关键词后点「搜」"
                 : (items.size() == 0 ? "没搜到（小仓库可能未被索引，可去网页版试）"
-                : items.size() + " 个文件命中 · 点一条去网页版看具体行"))));
+                : items.size() + " 个文件命中 · 点一条直接看全文（带行号）"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -99,7 +99,8 @@ public class CodeSearchPage extends Page {
                 r.subLines(2);
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
-                        host.openWeb("#/ghx/repo/" + full + "/code?path=" + android.net.Uri.encode(path2));
+                        // v6.12.6：命中文件直开原生预览（带行号），不再等 WebView
+                        host.open(new FilePage(host, full, path2), false);
                     }
                 };
                 g.add(r);
