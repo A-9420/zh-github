@@ -61,7 +61,7 @@ public class StarredPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) reset();
+        if ("refresh".equals(key)) { autoLoadReset(); reset(); }
     }
 
     /** v6.12.13：视图记忆（排序档 + 语言筛选），下次进来沿用，避免每次重选 */
@@ -281,7 +281,7 @@ public class StarredPage extends Page {
         pg.add(moreRow);
         col.addView(pg, new LinearLayout.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
 
         sv.getViewTreeObserver().addOnScrollChangedListener(new ViewTreeObserver.OnScrollChangedListener() {
             public void onScrollChanged() {
