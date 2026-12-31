@@ -56,7 +56,8 @@ public class NotifyDetailPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { data = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); data = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -69,7 +70,7 @@ public class NotifyDetailPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (data == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取通知…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -127,9 +128,8 @@ public class NotifyDetailPage extends Page {
             open.right = "进入";
             final String hp = kindPath;
             open.onRow = new RowItem.OnRow() {
-                public void onRow(RowItem it) { host.openWeb(hp); }
+                public void onRow(RowItem it) { host.openHash(hp); }   // v6.12.31：走单点路由，命中就是原生页
             };
-            // 内部已经是原生 hash，走的仍是同一个单点路由，不会被甩回网页版
             ops.add(open);
         }
 
@@ -172,7 +172,7 @@ public class NotifyDetailPage extends Page {
         subInfo.onRow = new RowItem.OnRow() {
             public void onRow(RowItem it) {
                 if (subBusy) return;
-                loadSub();
+                if (autoLoad("sub")) loadSub();
                 host.toast("重新读订阅状态");
             }
         };
