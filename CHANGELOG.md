@@ -1,3 +1,20 @@
+## v6.12.2 — 原生 · code 113（2026-12-31）
+
+六项一次改完（都在 v6.12.1 已经原生化之后仍留着 WebView 一跳的位置）：
+
+1. **问题详情原生**：新增 `page/IssuePage.java` + `GhApi.issue / issueComments`。标题、状态、标签、作者、时间、正文原样（纯文本，不假渲染 Markdown）、评论（作者 + 日期 + 正文）。`IssuesPage` 点行不再 `openWeb`。
+2. **合并请求详情原生**：新增 `page/PullPage.java` + `GhApi.pull / pullFiles`（`/pulls/{n}/files`）。分支从哪到哪、可合并/有冲突、`+a -d`、改动文件数、逐文件增删与状态、说明、评论（PR 与 issue 共用编号，评论走 `/issues/{n}/comments`）。
+3. **提交详情原生**：新增 `page/CommitPage.java` + `GhApi.commit`。短 sha / 作者 / 日期、`stats` 合计、`files[]` 逐文件统计、多行提交说明。
+4. **用户最近动态原生**：新增 `page/EventsPage.java` + `GhApi.userEvents`（`/users/{login}/events/public`）。类型翻人话：推送 / 点亮星标 / 建仓建分支建标签 / 发版 / 提问题 / 合并请求变动 / 复刻；点条目进原生仓库页。`UserPage` 增「最近动态」行。
+5. **断网统一横幅 + 统一重试**：新增 `core/Net.java` 与 `ui/NetBanner.java`；宿主在顶栏下挂一条琥珀横幅，断网才显示、点击统一重试、`onResume` 与每次 `showTop/rebuild` 同步，联网立刻收起（不留空白占位）。三个详情页错误态都带「再试一次」。
+6. **接口日志**：新增 `core/ApiLog.java`（环形 120 条，时间 / 方法 / 路径 / 码 / 原因，只记路径不记 query，存 SharedPreferences 单键）+ `page/LogsPage.java`；`Http.doReq` 所有非 2xx 与网络异常自动入库；设置页「接口日志」入口，可整段复制、可清空。
+
+同时补齐深链：`repo/{o}/{n}/issue/{num}`、`/pull/{num}`、`/commit/{sha}`、`user/{login}/events` 全部进原生详情页（`NativeRouter` 新增 `ISSUE_DETAIL / PULL_DETAIL / COMMIT_DETAIL / EVENTS` 四个 kind，`NativeActivity.dispatch` 接上，入栈先压仓库页再压详情，返回分层正确）。
+
+产物：`dist/6.12.2/macang-v6.12.2-native.apk` 468 089 B / sha256 `a21f8618e0831eec666eae3c13069a9e23b43695c8874a01b06f88b38d50affa`；CDN `https://aka.doubaocdn.com/s/0aJw4vSDlg`；Release `v6.12.2`（504909190）。静态门禁 14/14，版本一致性通过。
+
+真机验收未做（手机 USB 断连），待办并入同一批。
+
 ## v6.12.1 — 原生 · code 112（2026-12-31）
 
 六项一次改完：
