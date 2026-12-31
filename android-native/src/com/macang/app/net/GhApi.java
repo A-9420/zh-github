@@ -39,6 +39,21 @@ public final class GhApi {
         return "没有令牌：去「我的 → 切换账号 / 重新填令牌」填一个（这期间不发请求）";
     }
 
+    /**
+     * v6.12.33（P0 中心化修复）：所有「前置闸」的失败结论一律异步投递到主线程。
+     * 根因：页面 build() 里同步发请求，前置闸（没令牌 / 额度用尽）在同一条主线程栈里
+     * 立刻回调 fail，fail 里再 host.rebuild() → 又进 build() → 又同步失败，
+     * StarredPage/GistsPage 实测递归 6358 层，开屏永远画不出第一帧（mCurrentFocus=null）。
+     * 口径：GhApi 对外的回调只准异步，任何同步早退都必须走 later()。
+     */
+    private static void later(final Runnable r) {
+        try {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(r);
+        } catch (Throwable t) {
+            r.run();   // 极端情况下（无 Looper）退回同步，但不能静默吞掉
+        }
+    }
+
     private static String q(String s) {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }
@@ -1541,10 +1556,16 @@ public final class GhApi {
     private static void getList(final String url, final String cacheKey, long ttl, final ListCb cb) {
         com.macang.app.core.Trace.noteReq(cacheKey);
         // v6.12.27（D8）：无令牌先给结论，不发匿名请求；缓存照旧可用
-        if (noToken()) { cb.fail(401, noTokenText()); return; }
+        if (noToken()) {
+            later(new Runnable() { public void run() { cb.fail(401, noTokenText()); } });
+            return;
+        }
         // v6.12.25：额度已用尽且未到重置时刻，直接给结论，不再发一次注定 403 的请求
         final String exhausted = rateExhaustedText();
-        if (exhausted != null) { cb.fail(429, exhausted); return; }
+        if (exhausted != null) {
+            later(new Runnable() { public void run() { cb.fail(429, exhausted); } });
+            return;
+        }
         final Store st = Store.get(com.macang.app.core.AppCtx.get());
         long at = st.cacheAt(cacheKey);
         String cached = st.cache(cacheKey);
@@ -1572,7 +1593,10 @@ public final class GhApi {
 
     private static void getObj(final String url, final String cacheKey, final ObjCb cb) {
         com.macang.app.core.Trace.noteReq(cacheKey);
-        if (noToken()) { cb.fail(401, noTokenText()); return; }
+        if (noToken()) {
+            later(new Runnable() { public void run() { cb.fail(401, noTokenText()); } });
+            return;
+        }
         final Store st = Store.get(com.macang.app.core.AppCtx.get());
         String cached = st.cache(cacheKey);
         if (cached != null && cached.length() > 2) {
@@ -1601,6 +1625,152 @@ public final class GhApi {
         Object o = Json.parse(json);
         for (Object it : Json.arr(o)) out.add(Json.obj(it));
         return out;
+    }
+
+    // ================= v6.12.31：30 个网页跳转点原生化所需接口 =================
+
+    /** 单次运行的作业与步骤（GET /repos/{full}/actions/runs/{id}/jobs） */
+    public static void runJobs(String full, long runId, final ListCb cb) {
+        getList(API + "/repos/" + full + "/actions/runs/" + runId + "/jobs?per_page=50",
+                "runjobs:" + full + ":" + runId, 20000, cb);
+    }
+
+    /** 贡献者榜（GET /repos/{full}/contributors） */
+    public static void contributors(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/contributors?per_page=30", "contrib:" + full, 120000, cb);
+    }
+
+    /** fork 列表（GET /repos/{full}/forks） */
+    public static void forks(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/forks?per_page=30&sort=newest", "forks:" + full, 120000, cb);
+    }
+
+    /** 仓库协作者分页（GET /repos/{full}/collaborators?page=N） */
+    public static void collaboratorsPaged(String full, int page, final ListCb cb) {
+        getList(API + "/repos/" + full + "/collaborators?per_page=100&affiliation=all&page=" + page,
+                "colsp:" + full + ":" + page, 60000, cb);
+    }
+
+    /** 组织成员分页（GET /orgs/{org}/members?page=N） */
+    public static void orgMembersPaged(String org, int page, final ListCb cb) {
+        getList(API + "/orgs/" + org + "/members?per_page=100&page=" + page,
+                "orgmp:" + org + ":" + page, 60000, cb);
+    }
+
+    /** 新增公钥（POST /user/keys）—— 账号安全写操作，只在用户明确操作时调用 */
+    public static void addSshKey(String title, String key, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("title", title);
+        b.put("key", key);
+        Http.req("POST", API + "/user/keys", tok(), Json.write(b), "application/vnd.github+json", 20000,
+                new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 删除公钥（DELETE /user/keys/{id}） */
+    public static void deleteSshKey(long id, final Http.Cb cb) {
+        Http.req("DELETE", API + "/user/keys/" + id, tok(), null, "application/vnd.github+json", 20000, cb);
+    }
+
+    /** 新建里程碑（POST /repos/{full}/milestones） */
+    public static void createMilestone(String full, String title, String dueOn, String desc, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("title", title);
+        b.put("state", "open");
+        if (desc != null && desc.length() > 0) b.put("description", desc);
+        if (dueOn != null && dueOn.length() >= 10) b.put("due_on", dueOn.substring(0, 10) + "T00:00:00Z");
+        Http.req("POST", API + "/repos/" + full + "/milestones", tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 改里程碑（PATCH /repos/{full}/milestones/{n}）：送什么改什么 */
+    public static void patchMilestone(String full, int number, Map<String, Object> fields, final ObjCb cb) {
+        Http.req("PATCH", API + "/repos/" + full + "/milestones/" + number, tok(), Json.write(fields),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 删除仓库（DELETE /repos/{full}）—— 不可逆，页面必须二次确认 */
+    public static void deleteRepo(String full, final Http.Cb cb) {
+        Http.req("DELETE", API + "/repos/" + full, tok(), null, "application/vnd.github+json", 20000, cb);
+    }
+
+    /** 合并合并请求（PUT /repos/{full}/pulls/{n}/merge） */
+    public static void mergePull(String full, int num, String method, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("merge_method", method == null || method.length() == 0 ? "merge" : method);
+        Http.req("PUT", API + "/repos/" + full + "/pulls/" + num + "/merge", tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 合并请求的行内评审意见（GET /pulls/{n}/comments） */
+    public static void pullComments(String full, int num, final ListCb cb) {
+        getList(API + "/repos/" + full + "/pulls/" + num + "/comments?per_page=50",
+                "prc:" + full + ":" + num, 30000, cb);
+    }
+
+    /** 关闭 Dependabot 告警（PATCH /dependabot/alerts/{n}） */
+    public static void dismissDependabot(String full, long num, String reason, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("state", "dismissed");
+        b.put("dismissed_reason", reason == null || reason.length() == 0 ? "not_used" : reason);
+        Http.req("PATCH", API + "/repos/" + full + "/dependabot/alerts/" + num, tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 解决 Secret scanning 告警（PATCH /secret-scanning/alerts/{n}） */
+    public static void resolveSecretAlert(String full, long num, String resolution, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("state", "resolved");
+        b.put("resolution", resolution == null || resolution.length() == 0 ? "revoked" : resolution);
+        Http.req("PATCH", API + "/repos/" + full + "/secret-scanning/alerts/" + num, tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 改代码片段（PATCH /gists/{id}）—— 写操作，页面必须确认 */
+    public static void patchGist(String id, Map<String, Object> fields, final ObjCb cb) {
+        Http.req("PATCH", API + "/gists/" + id, tok(), Json.write(fields),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
     }
 
     /** 仓库行需要的字段，一次取全（避免页面各自散取） */
