@@ -1,335 +1,343 @@
 {
-  "updated": "2026-12-31",
-  "note": "真机 v6.12.23 验收抓到 5 个缺陷全修：repo 深链归原生、自绘行无障碍、H5 兜底单实例、额度重置单位、包列表按类型拉",
-  "items": [
-    {
-      "tag": "v6.12.24",
-      "name": "macang-v6.12.24-native.apk",
-      "size": 615545,
-      "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.24/macang-v6.12.24-native.apk"
-    },
-    {
-      "tag": "v6.12.23",
-      "name": "macang-v6.12.23-native.apk",
-      "size": 619641,
-      "sha256": "2d3cbe6993ffaba6a94827d5124654f17f1f9be0290e9e293c3013d56da607a3",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.23/macang-v6.12.23-native.apk"
-    },
-    {
-      "tag": "v6.12.22",
-      "name": "macang-v6.12.22-native.apk",
-      "size": 615545,
-      "sha256": "9b0ac6c8ac2bb18b9e5a780584e6400f6154bbccc15a44193b7a8c683672827a",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.22/macang-v6.12.22-native.apk"
-    },
-    {
-      "tag": "v6.12.21",
-      "name": "macang-v6.12.21-native.apk",
-      "size": 607353,
-      "sha256": "f97f8fd5c6b7922ed13b6aa2169322092ba2575c3f3788fd5dfacd747e6df2c8",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.21/macang-v6.12.21-native.apk"
-    },
-    {
-      "tag": "v6.12.20",
-      "name": "macang-v6.12.20-native.apk",
-      "size": 595065,
-      "sha256": "4bc8384f59a7096e84b600663926e8978eaf3103824a5c3a26401ce7dfa715d7",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.20/macang-v6.12.20-native.apk"
-    },
-    {
-      "tag": "v6.12.19",
-      "name": "macang-v6.12.19-native.apk",
-      "size": 590969,
-      "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.19/macang-v6.12.19-native.apk"
-    },
-    {
-      "tag": "v6.12.18",
-      "name": "macang-v6.12.18-native.apk",
-      "size": 586873,
-      "sha256": "fbac22871552102ccc1b8208a7de882f902546902951e96c413da13b35452b63",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.18/macang-v6.12.18-native.apk"
-    },
-    {
-      "tag": "v6.12.17",
-      "name": "macang-v6.12.17-native.apk",
-      "size": 586873,
-      "sha256": "be021c27e92577c1bff1d91885c82aae129054badc509a8b9ae03d2aac3335ea",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.17/macang-v6.12.17-native.apk"
-    },
-    {
-      "tag": "v6.12.16",
-      "name": "macang-v6.12.16-native.apk",
-      "size": 586873,
-      "sha256": "ff367b9a270f0663b183a8a9593868371ce2575bad33f644c49e7a59cdc9c9d7",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.16/macang-v6.12.16-native.apk"
-    },
-    {
-      "tag": "v6.12.15",
-      "name": "macang-v6.12.15-native.apk",
-      "size": 578681,
-      "sha256": "a5f623f0d4783e508f00ff1cc0bc2c37b6f2566954cc8964844dadbff0d70c16",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.15/macang-v6.12.15-native.apk"
-    },
-    {
-      "tag": "v6.12.14",
-      "name": "macang-v6.12.14-native.apk",
-      "size": 570489,
-      "sha256": "4419e348267b612592038fe9eda3a014fb81e823406a7d9bbfca468be553373d",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.14/macang-v6.12.14-native.apk"
-    },
-    {
-      "tag": "v6.12.13",
-      "name": "macang-v6.12.13-native.apk",
-      "size": 558201,
-      "sha256": "c203bd9679abb81a06aeddb5e8391951e93a2d4cdbea370eeed4bd09a048f890",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.13/macang-v6.12.13-native.apk"
-    },
-    {
-      "tag": "v6.12.12",
-      "name": "macang-v6.12.12-native.apk",
-      "size": 554105,
-      "sha256": "958e94e8e9afdd1449ac8a69177aea1551120eedc150490f3d43ea36a40c1727",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.12/macang-v6.12.12-native.apk"
-    },
-    {
-      "tag": "v6.12.11",
-      "name": "macang-v6.12.11-native.apk",
-      "size": 550009,
-      "sha256": "2cd75497587f7de001425fd4d5637264b7b72a70712ef360b7d613aa69fbd233",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.11/macang-v6.12.11-native.apk"
-    },
-    {
-      "tag": "v6.12.10",
-      "name": "macang-v6.12.10-native.apk",
-      "size": 541817,
-      "sha256": "6ca9921484a01553d6a66d1c87cd38699005b2d6b8f1091ad5bf22c1587f84a0",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.10/macang-v6.12.10-native.apk"
-    },
-    {
-      "tag": "v6.12.9",
-      "name": "macang-v6.12.9-native.apk",
-      "size": 533625,
-      "sha256": "823d0135d7d903d67e9a88fcc656dc6e68753a2a93d27deb8f625753879873bf",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.9/macang-v6.12.9-native.apk"
-    },
-    {
-      "tag": "v6.12.8",
-      "name": "macang-v6.12.8-native.apk",
-      "size": 521337,
-      "sha256": "26ee40f2eeb109f264eef5c72b272b0624796f2c838e9de1ecceb1a344a105f8",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.8/macang-v6.12.8-native.apk"
-    },
-    {
-      "tag": "v6.12.7",
-      "name": "macang-v6.12.7-native.apk",
-      "size": 513145,
-      "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.7/macang-v6.12.7-native.apk"
-    },
-    {
-      "tag": "v6.12.6",
-      "name": "macang-v6.12.6-native.apk",
-      "size": 504953,
-      "sha256": "4f20223e5174b440e95bd912f7ae81446a7806c55e837f602ad12729a9124065",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.6/macang-v6.12.6-native.apk"
-    },
-    {
-      "tag": "v6.12.5",
-      "name": "macang-v6.12.5-native.apk",
-      "size": 496761,
-      "sha256": "5eb43fc49fba786fe86738739cf7d3d84fa0f59cf03fe22fa93873eaf1c7f4e2",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.5/macang-v6.12.5-native.apk"
-    },
-    {
-      "tag": "v6.12.4",
-      "name": "macang-v6.12.4-native.apk",
-      "size": 488569,
-      "sha256": "43448cbdec5af69b5d974da55cd36b8a63652c8595d88f7ff9daa36c11cd2cf0",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.4/macang-v6.12.4-native.apk"
-    },
-    {
-      "tag": "v6.12.3",
-      "name": "macang-v6.12.3-native.apk",
-      "size": 476281,
-      "sha256": "bbb72d3935dbba1a6d7097360dcd9ebec6e042b1aafce798b165c292502c271d",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.3/macang-v6.12.3-native.apk"
-    },
-    {
-      "tag": "v6.12.2",
-      "name": "macang-v6.12.2-native.apk",
-      "size": 468089,
-      "sha256": "a21f8618e0831eec666eae3c13069a9e23b43695c8874a01b06f88b38d50affa",
-      "url": "https://github.com/A-9420/zh-github/releases/tag/v6.12.2/macang-v6.12.2-native.apk"
-    },
-    {
-      "tag": "v6.12.1",
-      "name": "macang-v6.12.1-native.apk",
-      "size": 455801,
-      "sha256": "09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.1/macang-v6.12.1-native.apk"
-    },
-    {
-      "tag": "v6.12.0",
-      "name": "macang-v6.12.0-native.apk",
-      "size": 447609,
-      "sha256": "56dc3912066ae7643ba2419daab687bfa11bc9a91fb1438af9c71c179ac3c21e",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.0/macang-v6.12.0-native.apk"
-    },
-    {
-      "tag": "v6.11.1",
-      "name": "macang-v6.11.1.apk",
-      "size": 435321,
-      "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.11.1/macang-v6.11.1.apk"
-    },
-    {
-      "tag": "v6.10.1",
-      "name": "macang-v6.10.1.apk",
-      "size": 435321,
-      "sha256": "5a3fea13f7d3774c02d054f27eda98649ff7513f794a57c03dcf174b30f3010f",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.10.1/macang-v6.10.1.apk"
-    },
-    {
-      "tag": "v6.10.0",
-      "name": "macang-v6.10.0.apk",
-      "size": 435321,
-      "sha256": "840c11e82762b03cb5028535c8793cb40f9ce5378b6b1c67dcd2236c0a7267d5",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.10.0/macang-v6.10.0.apk"
-    },
-    {
-      "tag": "v6.9.0",
-      "name": "macang-v6.9.0.apk",
-      "size": 435321,
-      "sha256": "2f8bd2d58f46e1bb67e1ae88a8f9fb12339caf0a103501dd569bf53184b72183",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.9.0/macang-v6.9.0.apk"
-    },
-    {
-      "tag": "v6.7.0",
-      "name": "macang-v6.7.0.apk",
-      "size": 431225,
-      "sha256": "e5881a2b0ce869fe96d7efc917a73cfdd2cf857cbdca8ebeac685e42701fa468",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.7.0/macang-v6.7.0.apk"
-    },
-    {
-      "tag": "v6.6.0",
-      "name": "macang-v6.6.0.apk",
-      "size": 431225,
-      "sha256": "f7a71d62a936e419d0b1a1bf853003dd0481873de7e2eb2b71c0a8c471245bf1",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.6.0/macang-v6.6.0.apk"
-    },
-    {
-      "tag": "v6.5.0",
-      "name": "macang-v6.5.0.apk",
-      "size": 431225,
-      "sha256": "a1e264632c218bb7c55f57b03107ef05ee58ca6af799077a3e8ededd6f310890",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.5.0/macang-v6.5.0.apk"
-    },
-    {
-      "tag": "v6.4.0",
-      "name": "macang-v6.4.0.apk",
-      "size": 431225,
-      "sha256": "8480864863eab513c1bfe28ec139446ae2a3c32398469d72c4c0e3b564d22b5c",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.4.0/macang-v6.4.0.apk"
-    },
-    {
-      "tag": "v6.3.0",
-      "name": "macang-v6.3.0.apk",
-      "size": 431225,
-      "sha256": "a3bea9b10a53887de36977fdf8361e4ffd9ec50557c034175d20371408ea0233",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.3.0/macang-v6.3.0.apk"
-    },
-    {
-      "tag": "v6.2.0",
-      "name": "macang-v6.2.0.apk",
-      "size": 427129,
-      "sha256": "1ad3493c951e815863229a2d113ba5177d70e417070c39f651a1d2c8e86e00c2",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.2.0/macang-v6.2.0.apk"
-    },
-    {
-      "tag": "v6.0.2",
-      "name": "macang-v6.0.2.apk",
-      "size": 406649,
-      "sha256": "8fc2cf922a1140d076db4321abde54ac9398d4b7439ee8feda98b67bfcafb66b",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v6.0.2/macang-v6.0.2.apk"
-    },
-    {
-      "tag": "v5.40.11",
-      "name": "macang-v5.40.11.apk",
-      "size": 369785,
-      "sha256": "6c17b0e58cb233b3c75d310c44802aa61bedd99792bc502ff75d0861aef9bd1b",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.11/macang-v5.40.11.apk"
-    },
-    {
-      "tag": "v5.40.10",
-      "name": "macang-v5.40.10.apk",
-      "size": 369785,
-      "sha256": "75afc93ef50ee0adb8a99d0d30f93356b440808fc94254a262bb18ada3deda47",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.10/macang-v5.40.10.apk"
-    },
-    {
-      "tag": "v5.40.6",
-      "name": "macang-v5.40.6.apk",
-      "size": 365689,
-      "sha256": "f8c8cdc60ea3b58ec48bc3925916f8d394dc45492fcfc1ecf8b28dfbfcfe0ef7",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.6/macang-v5.40.6.apk"
-    },
-    {
-      "tag": "v5.40.5",
-      "name": "macang-v5.40.5.apk",
-      "size": 361593,
-      "sha256": "93c856ffe8b1b6ec43c90874cae960ae4db1cd89db6f35636f996a93a9d78475",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.5/macang-v5.40.5.apk"
-    },
-    {
-      "tag": "v5.40.4",
-      "name": "macang-v5.40.4.apk",
-      "size": 361593,
-      "sha256": "e5188fcb428970a09a06d1fdb18dc72f92b8da5ecedabc5612752382038bebfc",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.4/macang-v5.40.4.apk"
-    },
-    {
-      "tag": "v5.40.3",
-      "name": "macang-v5.40.3.apk",
-      "size": 361593,
-      "sha256": "5e3dcc2d5c5b50cea4b9a3e2e97dc58363a0af72627531584faeb234debf1ec0",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.3/macang-v5.40.3.apk"
-    },
-    {
-      "tag": "v5.40.2",
-      "name": "macang-v5.40.2.apk",
-      "size": 361593,
-      "sha256": "4814bc77a69df91bb30790e1b81f52b54732d1e756eae26ae3d14a807a0ef01d",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.2/macang-v5.40.2.apk"
-    },
-    {
-      "tag": "v5.40.1",
-      "name": "macang-v5.40.1.apk",
-      "size": 361593,
-      "sha256": "00dd73c81050a0aebd91e9de749ba2dee3dcdcb48c834da5c1596b62ff90a645",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.1/macang-v5.40.1.apk"
-    },
-    {
-      "tag": "v5.40.0",
-      "name": "macang-v5.40.0.apk",
-      "size": 361593,
-      "sha256": "b58587f75b051ce483f4e1f2fbe6f6b2ee13716dcbee3d221bfd33d4c3119a02",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.0/macang-v5.40.0.apk"
-    },
-    {
-      "tag": "v5.39.0",
-      "name": "macang-v5.39.0.apk",
-      "size": 361593,
-      "sha256": "d4f4c8ccf44a167858f68f277e2ff7dccf9b553617ff08f809e3a1c353e0368f",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.39.0/macang-v5.39.0.apk"
-    },
-    {
-      "tag": "v5.38.0",
-      "name": "macang-v5.38.0.apk",
-      "size": 357501,
-      "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
-      "url": "https://github.com/A-9420/zh-github/releases/download/v5.38.0/macang-v5.38.0.apk"
-    }
-  ]
+ "updated": "2026-12-31",
+ "note": "包列表停在「正在取包列表…」查清根因（空结果被当成未加载，无限重拉）并修掉；H5 壳白屏给原生出口；H5 版本号改由原生注入；底部导航与顶栏补无障碍描述；额度耗尽不再空发请求",
+ "items": [
+  {
+   "tag": "v6.12.25",
+   "name": "macang-v6.12.25-native.apk",
+   "size": 619641,
+   "sha256": "b1936152ec8f01436665317c968fc936bb926a526b0e379b40b8853cecf488ab",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.25/macang-v6.12.25-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/jfmliBaUJw"
+  },
+  {
+   "tag": "v6.12.24",
+   "name": "macang-v6.12.24-native.apk",
+   "size": 615545,
+   "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.24/macang-v6.12.24-native.apk"
+  },
+  {
+   "tag": "v6.12.23",
+   "name": "macang-v6.12.23-native.apk",
+   "size": 619641,
+   "sha256": "2d3cbe6993ffaba6a94827d5124654f17f1f9be0290e9e293c3013d56da607a3",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.23/macang-v6.12.23-native.apk"
+  },
+  {
+   "tag": "v6.12.22",
+   "name": "macang-v6.12.22-native.apk",
+   "size": 615545,
+   "sha256": "9b0ac6c8ac2bb18b9e5a780584e6400f6154bbccc15a44193b7a8c683672827a",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.22/macang-v6.12.22-native.apk"
+  },
+  {
+   "tag": "v6.12.21",
+   "name": "macang-v6.12.21-native.apk",
+   "size": 607353,
+   "sha256": "f97f8fd5c6b7922ed13b6aa2169322092ba2575c3f3788fd5dfacd747e6df2c8",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.21/macang-v6.12.21-native.apk"
+  },
+  {
+   "tag": "v6.12.20",
+   "name": "macang-v6.12.20-native.apk",
+   "size": 595065,
+   "sha256": "4bc8384f59a7096e84b600663926e8978eaf3103824a5c3a26401ce7dfa715d7",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.20/macang-v6.12.20-native.apk"
+  },
+  {
+   "tag": "v6.12.19",
+   "name": "macang-v6.12.19-native.apk",
+   "size": 590969,
+   "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.19/macang-v6.12.19-native.apk"
+  },
+  {
+   "tag": "v6.12.18",
+   "name": "macang-v6.12.18-native.apk",
+   "size": 586873,
+   "sha256": "fbac22871552102ccc1b8208a7de882f902546902951e96c413da13b35452b63",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.18/macang-v6.12.18-native.apk"
+  },
+  {
+   "tag": "v6.12.17",
+   "name": "macang-v6.12.17-native.apk",
+   "size": 586873,
+   "sha256": "be021c27e92577c1bff1d91885c82aae129054badc509a8b9ae03d2aac3335ea",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.17/macang-v6.12.17-native.apk"
+  },
+  {
+   "tag": "v6.12.16",
+   "name": "macang-v6.12.16-native.apk",
+   "size": 586873,
+   "sha256": "ff367b9a270f0663b183a8a9593868371ce2575bad33f644c49e7a59cdc9c9d7",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.16/macang-v6.12.16-native.apk"
+  },
+  {
+   "tag": "v6.12.15",
+   "name": "macang-v6.12.15-native.apk",
+   "size": 578681,
+   "sha256": "a5f623f0d4783e508f00ff1cc0bc2c37b6f2566954cc8964844dadbff0d70c16",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.15/macang-v6.12.15-native.apk"
+  },
+  {
+   "tag": "v6.12.14",
+   "name": "macang-v6.12.14-native.apk",
+   "size": 570489,
+   "sha256": "4419e348267b612592038fe9eda3a014fb81e823406a7d9bbfca468be553373d",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.14/macang-v6.12.14-native.apk"
+  },
+  {
+   "tag": "v6.12.13",
+   "name": "macang-v6.12.13-native.apk",
+   "size": 558201,
+   "sha256": "c203bd9679abb81a06aeddb5e8391951e93a2d4cdbea370eeed4bd09a048f890",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.13/macang-v6.12.13-native.apk"
+  },
+  {
+   "tag": "v6.12.12",
+   "name": "macang-v6.12.12-native.apk",
+   "size": 554105,
+   "sha256": "958e94e8e9afdd1449ac8a69177aea1551120eedc150490f3d43ea36a40c1727",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.12/macang-v6.12.12-native.apk"
+  },
+  {
+   "tag": "v6.12.11",
+   "name": "macang-v6.12.11-native.apk",
+   "size": 550009,
+   "sha256": "2cd75497587f7de001425fd4d5637264b7b72a70712ef360b7d613aa69fbd233",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.11/macang-v6.12.11-native.apk"
+  },
+  {
+   "tag": "v6.12.10",
+   "name": "macang-v6.12.10-native.apk",
+   "size": 541817,
+   "sha256": "6ca9921484a01553d6a66d1c87cd38699005b2d6b8f1091ad5bf22c1587f84a0",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.10/macang-v6.12.10-native.apk"
+  },
+  {
+   "tag": "v6.12.9",
+   "name": "macang-v6.12.9-native.apk",
+   "size": 533625,
+   "sha256": "823d0135d7d903d67e9a88fcc656dc6e68753a2a93d27deb8f625753879873bf",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.9/macang-v6.12.9-native.apk"
+  },
+  {
+   "tag": "v6.12.8",
+   "name": "macang-v6.12.8-native.apk",
+   "size": 521337,
+   "sha256": "26ee40f2eeb109f264eef5c72b272b0624796f2c838e9de1ecceb1a344a105f8",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.8/macang-v6.12.8-native.apk"
+  },
+  {
+   "tag": "v6.12.7",
+   "name": "macang-v6.12.7-native.apk",
+   "size": 513145,
+   "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.7/macang-v6.12.7-native.apk"
+  },
+  {
+   "tag": "v6.12.6",
+   "name": "macang-v6.12.6-native.apk",
+   "size": 504953,
+   "sha256": "4f20223e5174b440e95bd912f7ae81446a7806c55e837f602ad12729a9124065",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.6/macang-v6.12.6-native.apk"
+  },
+  {
+   "tag": "v6.12.5",
+   "name": "macang-v6.12.5-native.apk",
+   "size": 496761,
+   "sha256": "5eb43fc49fba786fe86738739cf7d3d84fa0f59cf03fe22fa93873eaf1c7f4e2",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.5/macang-v6.12.5-native.apk"
+  },
+  {
+   "tag": "v6.12.4",
+   "name": "macang-v6.12.4-native.apk",
+   "size": 488569,
+   "sha256": "43448cbdec5af69b5d974da55cd36b8a63652c8595d88f7ff9daa36c11cd2cf0",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.4/macang-v6.12.4-native.apk"
+  },
+  {
+   "tag": "v6.12.3",
+   "name": "macang-v6.12.3-native.apk",
+   "size": 476281,
+   "sha256": "bbb72d3935dbba1a6d7097360dcd9ebec6e042b1aafce798b165c292502c271d",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.3/macang-v6.12.3-native.apk"
+  },
+  {
+   "tag": "v6.12.2",
+   "name": "macang-v6.12.2-native.apk",
+   "size": 468089,
+   "sha256": "a21f8618e0831eec666eae3c13069a9e23b43695c8874a01b06f88b38d50affa",
+   "url": "https://github.com/A-9420/zh-github/releases/tag/v6.12.2/macang-v6.12.2-native.apk"
+  },
+  {
+   "tag": "v6.12.1",
+   "name": "macang-v6.12.1-native.apk",
+   "size": 455801,
+   "sha256": "09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.1/macang-v6.12.1-native.apk"
+  },
+  {
+   "tag": "v6.12.0",
+   "name": "macang-v6.12.0-native.apk",
+   "size": 447609,
+   "sha256": "56dc3912066ae7643ba2419daab687bfa11bc9a91fb1438af9c71c179ac3c21e",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.0/macang-v6.12.0-native.apk"
+  },
+  {
+   "tag": "v6.11.1",
+   "name": "macang-v6.11.1.apk",
+   "size": 435321,
+   "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.11.1/macang-v6.11.1.apk"
+  },
+  {
+   "tag": "v6.10.1",
+   "name": "macang-v6.10.1.apk",
+   "size": 435321,
+   "sha256": "5a3fea13f7d3774c02d054f27eda98649ff7513f794a57c03dcf174b30f3010f",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.10.1/macang-v6.10.1.apk"
+  },
+  {
+   "tag": "v6.10.0",
+   "name": "macang-v6.10.0.apk",
+   "size": 435321,
+   "sha256": "840c11e82762b03cb5028535c8793cb40f9ce5378b6b1c67dcd2236c0a7267d5",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.10.0/macang-v6.10.0.apk"
+  },
+  {
+   "tag": "v6.9.0",
+   "name": "macang-v6.9.0.apk",
+   "size": 435321,
+   "sha256": "2f8bd2d58f46e1bb67e1ae88a8f9fb12339caf0a103501dd569bf53184b72183",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.9.0/macang-v6.9.0.apk"
+  },
+  {
+   "tag": "v6.7.0",
+   "name": "macang-v6.7.0.apk",
+   "size": 431225,
+   "sha256": "e5881a2b0ce869fe96d7efc917a73cfdd2cf857cbdca8ebeac685e42701fa468",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.7.0/macang-v6.7.0.apk"
+  },
+  {
+   "tag": "v6.6.0",
+   "name": "macang-v6.6.0.apk",
+   "size": 431225,
+   "sha256": "f7a71d62a936e419d0b1a1bf853003dd0481873de7e2eb2b71c0a8c471245bf1",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.6.0/macang-v6.6.0.apk"
+  },
+  {
+   "tag": "v6.5.0",
+   "name": "macang-v6.5.0.apk",
+   "size": 431225,
+   "sha256": "a1e264632c218bb7c55f57b03107ef05ee58ca6af799077a3e8ededd6f310890",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.5.0/macang-v6.5.0.apk"
+  },
+  {
+   "tag": "v6.4.0",
+   "name": "macang-v6.4.0.apk",
+   "size": 431225,
+   "sha256": "8480864863eab513c1bfe28ec139446ae2a3c32398469d72c4c0e3b564d22b5c",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.4.0/macang-v6.4.0.apk"
+  },
+  {
+   "tag": "v6.3.0",
+   "name": "macang-v6.3.0.apk",
+   "size": 431225,
+   "sha256": "a3bea9b10a53887de36977fdf8361e4ffd9ec50557c034175d20371408ea0233",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.3.0/macang-v6.3.0.apk"
+  },
+  {
+   "tag": "v6.2.0",
+   "name": "macang-v6.2.0.apk",
+   "size": 427129,
+   "sha256": "1ad3493c951e815863229a2d113ba5177d70e417070c39f651a1d2c8e86e00c2",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.2.0/macang-v6.2.0.apk"
+  },
+  {
+   "tag": "v6.0.2",
+   "name": "macang-v6.0.2.apk",
+   "size": 406649,
+   "sha256": "8fc2cf922a1140d076db4321abde54ac9398d4b7439ee8feda98b67bfcafb66b",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.0.2/macang-v6.0.2.apk"
+  },
+  {
+   "tag": "v5.40.11",
+   "name": "macang-v5.40.11.apk",
+   "size": 369785,
+   "sha256": "6c17b0e58cb233b3c75d310c44802aa61bedd99792bc502ff75d0861aef9bd1b",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.11/macang-v5.40.11.apk"
+  },
+  {
+   "tag": "v5.40.10",
+   "name": "macang-v5.40.10.apk",
+   "size": 369785,
+   "sha256": "75afc93ef50ee0adb8a99d0d30f93356b440808fc94254a262bb18ada3deda47",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.10/macang-v5.40.10.apk"
+  },
+  {
+   "tag": "v5.40.6",
+   "name": "macang-v5.40.6.apk",
+   "size": 365689,
+   "sha256": "f8c8cdc60ea3b58ec48bc3925916f8d394dc45492fcfc1ecf8b28dfbfcfe0ef7",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.6/macang-v5.40.6.apk"
+  },
+  {
+   "tag": "v5.40.5",
+   "name": "macang-v5.40.5.apk",
+   "size": 361593,
+   "sha256": "93c856ffe8b1b6ec43c90874cae960ae4db1cd89db6f35636f996a93a9d78475",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.5/macang-v5.40.5.apk"
+  },
+  {
+   "tag": "v5.40.4",
+   "name": "macang-v5.40.4.apk",
+   "size": 361593,
+   "sha256": "e5188fcb428970a09a06d1fdb18dc72f92b8da5ecedabc5612752382038bebfc",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.4/macang-v5.40.4.apk"
+  },
+  {
+   "tag": "v5.40.3",
+   "name": "macang-v5.40.3.apk",
+   "size": 361593,
+   "sha256": "5e3dcc2d5c5b50cea4b9a3e2e97dc58363a0af72627531584faeb234debf1ec0",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.3/macang-v5.40.3.apk"
+  },
+  {
+   "tag": "v5.40.2",
+   "name": "macang-v5.40.2.apk",
+   "size": 361593,
+   "sha256": "4814bc77a69df91bb30790e1b81f52b54732d1e756eae26ae3d14a807a0ef01d",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.2/macang-v5.40.2.apk"
+  },
+  {
+   "tag": "v5.40.1",
+   "name": "macang-v5.40.1.apk",
+   "size": 361593,
+   "sha256": "00dd73c81050a0aebd91e9de749ba2dee3dcdcb48c834da5c1596b62ff90a645",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.1/macang-v5.40.1.apk"
+  },
+  {
+   "tag": "v5.40.0",
+   "name": "macang-v5.40.0.apk",
+   "size": 361593,
+   "sha256": "b58587f75b051ce483f4e1f2fbe6f6b2ee13716dcbee3d221bfd33d4c3119a02",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.40.0/macang-v5.40.0.apk"
+  },
+  {
+   "tag": "v5.39.0",
+   "name": "macang-v5.39.0.apk",
+   "size": 361593,
+   "sha256": "d4f4c8ccf44a167858f68f277e2ff7dccf9b553617ff08f809e3a1c353e0368f",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.39.0/macang-v5.39.0.apk"
+  },
+  {
+   "tag": "v5.38.0",
+   "name": "macang-v5.38.0.apk",
+   "size": 357501,
+   "sha256": "c36df3595363ac166c787dc8c25bb5c9ca6f1be1048e4ac8b0a4db992b802e17",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v5.38.0/macang-v5.38.0.apk"
+  }
+ ]
 }
