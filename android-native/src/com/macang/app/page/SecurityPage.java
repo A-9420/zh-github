@@ -49,7 +49,8 @@ public class SecurityPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { dep = null; sec = null; depErr = ""; secErr = ""; left = 2; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); dep = null; sec = null; depErr = ""; secErr = ""; left = 2; host.rebuild(); }
     }
 
     public View build() {
@@ -62,37 +63,34 @@ public class SecurityPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         boolean busy = (dep == null || sec == null) && depErr.length() == 0 && secErr.length() == 0;
-        if (dep == null && sec == null && left == 2) load(busy);
+        if (dep == null && sec == null && left == 2) load(busy && autoLoad("b1"));
 
         TextView tip = Ui.label(c, th, busy ? "正在取安全告警…"
-                : "只读视图 · 修复与关闭告警仍留网页版");
+                : "点击任意告警进原生详情 · 处置（关闭 / 标记撤销）也在原生里做");
         tip.setTextColor(busy ? th.sub() : th.faint());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
         addSection(c, col, "Dependabot（依赖漏洞）", dep, depErr,
-                "依赖版本问题：按 severity / package / 是否有修复版本列出，详情去网页版");
+                "依赖版本问题：点任意一条进原生详情，可以直接给关闭理由", SecurityAlertPage.KIND_DEP);
         addSection(c, col, "Secret scanning（密钥泄漏）", sec, secErr,
-                "仓库里被识别出的密钥或令牌：这里只报「哪个文件、什么类型」，处置必须去网页版");
+                "仓库里被识别出的密钥或令牌：点任意一条进原生详情，可标记已撤销 / 误报", SecurityAlertPage.KIND_SECRET);
 
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         GroupCard note = new GroupCard(c);
         note.title("", -1, false, false);
         note.head.setVisibility(View.GONE);
         RowItem w = new RowItem(c);
-        w.set("", "打开网页版安全页", "告警详情、修复建议、关闭理由都在那里");
-        w.setIcon("globe");
-        w.right = "网页";
+        w.set("", "怎么处置告警", "点任意一条告警进详情：关闭理由 / 标记已撤销都在原生里做");
+        w.setIcon("shield");
+        w.arrow = false;
         w.subLines(2);
-        w.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/" + full + "/security"); }
-        };
         note.add(w);
         col.addView(note, new LinearLayout.LayoutParams(-1, -2));
         return sv;
     }
 
     private void addSection(Context c, LinearLayout col, String head, List<Map<String, Object>> list,
-                            String err, String why) {
+                            String err, String why, final String kind) {
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         col.addView(GroupCard.section(c, head + (list == null ? "" : "（" + list.size() + "）")),
                 new LinearLayout.LayoutParams(-1, -2));
@@ -132,8 +130,13 @@ public class SecurityPage extends Page {
                         + (path.length() > 0 ? "　·　" + path : "");
                 r.set("", title, sub);
                 r.setIcon("lock");
-                r.arrow = false;
+                r.right = "详情";
                 r.subLines(2);
+                final long anum = Json.l(m, "number", 0);
+                final Map<String, Object> snap = m;
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { host.open(new SecurityAlertPage(host, full, kind, anum, snap), false); }
+                };
                 g.add(r);
             }
         }
