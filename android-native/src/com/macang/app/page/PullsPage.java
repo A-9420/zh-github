@@ -2,6 +2,7 @@ package com.macang.app.page;
 
 import android.content.Context;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -14,19 +15,27 @@ import com.macang.app.ui.RowItem;
 import com.macang.app.ui.Ui;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 合并请求列表（原生，v6.12.1）：GET /repos/{full}/pulls，开 / 关 / 全部三档。
- * 列表给编号、标题、作者、草稿标记、更新时间；点一条交回网页版看 diff 与评论。
+ * 列表给编号、标题、作者、草稿标记、更新时间；点一条进原生 PullPage 看文件与评论。
+ *
+ * v6.12.8：补分页 —— 原来只取第一页 30 条，滚到底也没有下一页；现在滚到底自动续（按编号去重）。
  */
 public class PullsPage extends Page {
 
     private final String full;
     private String state = "open";
     private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+    private final Set<Integer> seen = new HashSet<Integer>();
+    private int page = 1;
+    private boolean more = true;
     private boolean busy = false;
+    private boolean loadingMore = false;
     private String err = "";
 
     public PullsPage(NativeActivity h, String full) {
@@ -38,15 +47,26 @@ public class PullsPage extends Page {
 
     public String subtitle() { return full; }
 
+    public String path() { return "#/ghx/repo/" + full + "/pulls"; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); load(); }
+        if ("refresh".equals(key)) reset();
+    }
+
+    private void reset() {
+        items.clear();
+        seen.clear();
+        page = 1;
+        more = true;
+        err = "";
+        load();
     }
 
     public View build() {
         Context c = host;
-        ScrollView sv = Ui.scroll(c);
+        final ScrollView sv = Ui.scroll(c);
         sv.setBackgroundColor(th.bg());
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -62,6 +82,9 @@ public class PullsPage extends Page {
                 public void onClick(View v) {
                     state = st2[0];
                     items.clear();
+                    seen.clear();
+                    page = 1;
+                    more = true;
                     err = "";
                     host.rebuild();
                 }
@@ -72,8 +95,8 @@ public class PullsPage extends Page {
         }
         col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView tip = Ui.label(c, th, busy ? "正在取合并请求…" : (err.length() > 0 ? err
-                : (items.size() == 0 ? "没有符合条件的分支合并" : items.size() + " 条 · 点一条看改了哪些文件")));
+        TextView tip = Ui.label(c, th, busy && items.isEmpty() ? "正在取合并请求…" : (err.length() > 0 ? err
+                : (items.size() == 0 ? "没有符合条件的分支合并" : items.size() + " 条（第 " + page + " 页已取）· 点一条看改了哪些文件")));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -109,7 +132,42 @@ public class PullsPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
+        // v6.12.8：续页行（滚到底自动、也可手点）
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        GroupCard pg = new GroupCard(c);
+        pg.title("", -1, false, false);
+        pg.head.setVisibility(View.GONE);
+        RowItem moreRow = new RowItem(c);
+        moreRow.setIcon("refresh");
+        if (loadingMore) {
+            moreRow.set("", "正在取下一页…", "第 " + (page + 1) + " 页");
+            moreRow.right = "取中";
+        } else if (!more) {
+            moreRow.set("", "已经到底了", "共 " + items.size() + " 条，没有更多合并请求");
+            moreRow.right = "完";
+            moreRow.arrow = false;
+        } else {
+            moreRow.set("", "加载下一页", "滚到底自动加载 · 也可点这里");
+            moreRow.right = "下一页";
+            moreRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { loadMore(); }
+            };
+        }
+        pg.add(moreRow);
+        col.addView(pg, new LinearLayout.LayoutParams(-1, -2));
+
         if (items.isEmpty() && !busy) load();
+
+        sv.getViewTreeObserver().addOnScrollChangedListener(new ViewTreeObserver.OnScrollChangedListener() {
+            public void onScrollChanged() {
+                if (!more || loadingMore || busy) return;
+                View ch = sv.getChildCount() > 0 ? sv.getChildAt(0) : null;
+                if (ch == null) return;
+                int slack = Ui.dpi(host, 240);
+                if (ch.getHeight() <= sv.getHeight() + Ui.dpi(host, 8)) return;
+                if (sv.getScrollY() + sv.getHeight() >= ch.getHeight() - slack) loadMore();
+            }
+        });
         return sv;
     }
 
@@ -117,16 +175,50 @@ public class PullsPage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.pulls(full, state, new GhApi.ListCb() {
+        GhApi.pullsPaged(full, state, page, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
                 items = list;
+                seen.clear();
+                for (Map<String, Object> m : list) seen.add(Json.i(m, "number", 0));
+                more = list.size() >= 30;
                 host.rebuild();
             }
 
             public void fail(int code, String msg) {
                 busy = false;
                 err = "取合并请求失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.8：续下一页，按编号去重后追加 */
+    private void loadMore() {
+        if (loadingMore || busy || !more) return;
+        loadingMore = true;
+        final int want = page + 1;
+        host.rebuild();
+        GhApi.pullsPaged(full, state, want, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                loadingMore = false;
+                int add = 0;
+                for (Map<String, Object> m : list) {
+                    int n = Json.i(m, "number", 0);
+                    if (seen.contains(n)) continue;
+                    seen.add(n);
+                    items.add(m);
+                    add++;
+                }
+                page = want;
+                more = list.size() >= 30;
+                if (add == 0 && !more) host.toast("已经到底了");
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                loadingMore = false;
+                err = "取第 " + want + " 页失败：" + GhApi.errText(code, msg);
                 host.rebuild();
             }
         });
