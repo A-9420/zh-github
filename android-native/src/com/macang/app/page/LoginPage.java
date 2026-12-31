@@ -114,6 +114,25 @@ public class LoginPage extends Page {
             }
         });
         tools.addView(eye, eyeLp);
+
+        // v6.12.30：调试区解锁后才出现 —— 设备上没有 `cmd clipboard set-text`（AOSP ATD 返回
+        // No shell command implementation），粘贴路径在自建设备上一直验不到。这里改成 App 自己写剪贴板
+        // 再立刻走一次 doPaste()，把「写入→读取→清洗→回填」整条链自证一遍。
+        if (Store.get(c).b("macang-dev-unlocked", false)) {
+            TextView dbg = new TextView(c);
+            dbg.setText("填入测试令牌");
+            dbg.setGravity(Gravity.CENTER);
+            dbg.setTextSize(th.fontSp() - 2);
+            dbg.setTextColor(th.faint());
+            dbg.setBackground(Ui.round(th.card(), 8, th.line(), 0.8f, c));
+            dbg.setPadding(Ui.dpi(c, 10), Ui.dpi(c, 8), Ui.dpi(c, 10), Ui.dpi(c, 8));
+            LinearLayout.LayoutParams dbgLp = new LinearLayout.LayoutParams(-2, -2);
+            dbgLp.leftMargin = Ui.dpi(c, 10);
+            dbg.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { fillTestToken(); }
+            });
+            tools.addView(dbg, dbgLp);
+        }
         col.addView(tools, new LinearLayout.LayoutParams(-1, -2));
 
         TextView btn = new TextView(c);
@@ -213,4 +232,34 @@ public class LoginPage extends Page {
             }
         });
     }
+    /**
+     * v6.12.30：调试区专用 —— 自写剪贴板（带一段换行与首尾空白，顺带验「清洗空白」这条）后立刻粘贴。
+     * 只写内存态剪贴板，不落盘、不进日志、不发给任何服务；点一次就能自证粘贴链路。
+     */
+    public void fillTestToken() {
+        if (input == null) {
+            android.util.Log.i("MACANG-DBG", "paste-check=NG reason=input-not-built");
+            host.toast("页面还没建好，稍后再试");
+            return;
+        }
+        final String tk = "ghp_dbgtoken0000000000000000000000000000";
+        try {
+            ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) { host.toast("取不到剪贴板服务"); return; }
+            cm.setPrimaryClip(ClipData.newPlainText("macang-debug-token", "  " + tk + "\n"));
+            doPaste();
+            boolean ok = tk.equals(input.getText().toString());
+            // 自建云设备没有剪贴板 CLI，取证靠这一行 logcat（脚本 grep paste-check=OK）
+            android.util.Log.i("MACANG-DBG", "paste-check=" + (ok ? "OK" : "NG")
+                    + " len=" + input.getText().toString().length() + " expect=" + tk.length());
+            if (ok) {
+                host.toast("粘贴链路自证通过：回填 " + tk.length() + " 个字符（含清洗空白）");
+            } else {
+                host.toast("粘贴链路异常：回填内容与预期不一致");
+            }
+        } catch (Throwable e) {
+            host.toast("填入测试令牌失败：" + e);
+        }
+    }
+
 }
