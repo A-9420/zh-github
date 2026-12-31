@@ -385,10 +385,85 @@ public final class GhApi {
         getList(API + "/repos/" + full + "/contents/" + encodePath(p), "tree:" + full + ":" + p, 60000, cb);
     }
 
+    /** v6.12.20：按任意 ref（分支 / tag / 提交）取目录，用于「按分支看代码」 */
+    public static void contentsAt(String full, String path, String ref, final ListCb cb) {
+        String p = path == null ? "" : path.replaceAll("^/+", "");
+        String r = ref == null ? "" : ref.trim();
+        String url = API + "/repos/" + full + "/contents/" + encodePath(p)
+                + (r.length() > 0 ? "?ref=" + q(r) : "");
+        getList(url, "tree:" + full + ":" + p + (r.length() > 0 ? "@" + r : ""), 60000, cb);
+    }
+
     /** 单个文件条目（含 base64 内容、sha、大小）；path 必须指向文件 */
     public static void contentOf(String full, String path, final ObjCb cb) {
         String p = path == null ? "" : path.replaceAll("^/+", "");
         getObj(API + "/repos/" + full + "/contents/" + encodePath(p), "file:" + full + ":" + p, cb);
+    }
+
+    /**
+     * v6.12.16：按某个提交/分支看文件内容（`?ref=`）。
+     * 提交详情里点文件要看到「那一刻的文件」，不是默认分支的最新版——两者在重构后会差很远。
+     */
+    public static void contentOf(String full, String path, String ref, final ObjCb cb) {
+        String p = path == null ? "" : path.replaceAll("^/+", "");
+        String r2 = ref == null ? "" : ref.trim();
+        String url = API + "/repos/" + full + "/contents/" + encodePath(p)
+                + (r2.length() > 0 ? "?ref=" + q(r2) : "");
+        getObj(url, "file:" + full + ":" + p + (r2.length() > 0 ? "@" + r2 : ""), cb);
+    }
+
+    /**
+     * v6.12.16：锁定 / 解锁对话（PUT / DELETE /repos/{full}/issues/{n}/lock）。
+     * 注意：合并请求也用 **issues** 这一套端点（PR 在 GitHub 里就是 issue），不是 /pulls。
+     * 锁定需要 push 权限；没权限时返回 403，页面要如实说，而不是按钮点了没反应。
+     */
+    public static void lockThread(String full, int num, boolean lock, final Http.Cb cb) {
+        String url = API + "/repos/" + full + "/issues/" + num + "/lock";
+        if (lock) {
+            Map<String, Object> b = new LinkedHashMap<String, Object>();
+            b.put("lock_reason", "resolved");        // off-topic / too_heated / resolved / spam 四选一
+            Http.req("PUT", url, tok(), Json.write(b), "application/vnd.github+json", 20000,
+                    new Http.Cb() {
+                public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+            });
+        } else {
+            Http.req("DELETE", url, tok(), null, "application/vnd.github+json", 20000,
+                    new Http.Cb() {
+                public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+            });
+        }
+    }
+
+    /**
+     * v6.12.16：重跑「失败的任务」（POST /actions/runs/{id}/rerun-failed-jobs，成功 201/204）。
+     * 只对真有失败 job 的运行有效；全成功的运行会 403 或 409，所以要如实报错码。
+     */
+    public static void rerunFailedJobs(String full, long runId, final Http.Cb cb) {
+        Http.req("POST", API + "/repos/" + full + "/actions/runs/" + runId + "/rerun-failed-jobs",
+                tok(), null, "application/vnd.github+json", 25000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /**
+     * v6.12.16：单条通知线程的订阅开关（PUT / DELETE /notifications/threads/{id}/subscription）。
+     * 与 v6.12.10 的「整仓静音」不是一回事：这条只管这一个线程。
+     */
+    public static void threadSubscription(String id, boolean on, final Http.Cb cb) {
+        String url = API + "/notifications/threads/" + q(id) + "/subscription";
+        if (on) {
+            Map<String, Object> b = new LinkedHashMap<String, Object>();
+            b.put("ignored", false);
+            Http.req("PUT", url, tok(), Json.write(b), "application/vnd.github+json", 20000,
+                    new Http.Cb() {
+                public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+            });
+        } else {
+            Http.req("DELETE", url, tok(), null, "application/vnd.github+json", 20000,
+                    new Http.Cb() {
+                public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+            });
+        }
     }
 
     /** 分支内相对路径要逐段编码（斜杠必须保留，空格/中文要转义） */
