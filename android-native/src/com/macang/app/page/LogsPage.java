@@ -159,6 +159,16 @@ public class LogsPage extends Page {
         };
         act.add(cp);
 
+        RowItem ex = new RowItem(c);      // v6.12.16：导出成 txt 走分享面板
+        ex.set("", "导出成文件并分享", "生成 txt（只含方法/地址/状态码/原因，不含令牌与正文）");
+        ex.setIcon("upload");
+        ex.right = "导出";
+        ex.subLines(2);
+        ex.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { exportShare(); }
+        };
+        act.add(ex);
+
         RowItem cl = new RowItem(c);
         cl.set("", "清空日志", "只清本地记录，不影响账号与缓存");
         cl.setIcon("broom");
@@ -286,6 +296,54 @@ public class LogsPage extends Page {
         if (code == 422) return "多为字段缺省或格式不对，改参数再试";
         if (code >= 500) return "GitHub 侧问题，等一会儿再试";
         return "按原因一列看具体是哪条";
+    }
+
+    /** v6.12.16：把日志落成 .txt 走系统分享面板（微信 / 邮件 / 文件管理器都能接） */
+    private void exportShare() {
+        try {
+            java.io.File dir = new java.io.File(host.getCacheDir(), "share");
+            if (!dir.exists()) dir.mkdirs();
+            com.macang.app.ShareProvider.shareDir = dir;
+            String ver = com.macang.app.core.Store.get(host).s("mc-ver-label", "");
+            if (ver.length() == 0) ver = "v" + com.macang.app.core.Store.get(host).s("versionName", "");
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.CHINA);
+            final String name = "macang-log-" + f.format(new java.util.Date()) + ".txt";
+            java.io.File out = new java.io.File(dir, name);
+            StringBuilder b = new StringBuilder();
+            b.append("# 码仓接口日志\n");
+            b.append("# 条数 ").append(ApiLog.count()).append("　导出时间 ").append(f.format(new java.util.Date())).append("\n");
+            b.append("# 令牌与响应正文不在此文件内，只留方法/地址/状态码/原因\n\n");
+            b.append(ApiLog.text()).append("\n");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
+            try {
+                fo.write(b.toString().getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                fo.close();
+            }
+            final String path2 = out.getAbsolutePath();
+            final long size = out.length();
+            note = "已导出 " + name + "（" + size + " B）";
+            host.runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                        i.setType("text/plain");
+                        i.putExtra(android.content.Intent.EXTRA_STREAM,
+                                com.macang.app.ShareProvider.uriFor(name));
+                        i.putExtra(android.content.Intent.EXTRA_SUBJECT, "码仓接口日志");
+                        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        host.startActivity(android.content.Intent.createChooser(i, "导出日志到"));
+                    } catch (Throwable e) {
+                        host.toast("没有可用的分享应用，文件已存：" + path2);
+                    }
+                }
+            });
+        } catch (Throwable e) {
+            note = "导出失败：" + e;
+            host.toast(note);
+        }
+        host.rebuild();
     }
 
     private void copy() {
