@@ -25,6 +25,8 @@ public class RepoPage extends Page {
     private final String full;
     private Map<String, Object> data;
     private boolean starred = false, starKnown = false, starBusy = false;
+    // v6.12.5：订阅状态 / 复刻在途（互不干扰，各自一把门闩）
+    private boolean watched = false, watchKnown = false, watchBusy = false, forkBusy = false;
 
     public RepoPage(NativeActivity h, String full) {
         super(h);
@@ -99,7 +101,28 @@ public class RepoPage extends Page {
             public void onRow(RowItem it) { toggleStar(it); }
         };
         ops.add(starRow);
-        ops.add(go("fork", "复刻", "创建复刻仓库（仍需网页版表单）", hx));
+        // v6.12.5：复刻改原生（POST /repos/{full}/forks，成功直接进自己的复刻仓）
+        final RowItem forkRow = new RowItem(c);
+        forkRow.set("", forkBusy ? "正在复刻…" : "复刻到自己账号",
+                "在自己名下建一份动手改 · 目标名 " + full.replace('/', '-'));
+        forkRow.setIcon("fork");
+        forkRow.right = forkBusy ? "处理中" : "";
+        forkRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { doFork(); }
+        };
+        ops.add(forkRow);
+        // v6.12.5：订阅改原生（GET /subscription 判状态，PUT/DELETE 切换）
+        final RowItem watchRow = new RowItem(c);
+        watchRow.set("", watchKnown ? (watched ? "取消关注这个仓库" : "关注这个仓库的动态")
+                        : "关注 / 取消关注动态",
+                watchKnown ? (watched ? "已订阅：问题、发布、提交都会推通知" : "未订阅：不推这个仓库的通知")
+                        : "正在读订阅状态…");
+        watchRow.setIcon("bell");
+        watchRow.right = watchKnown ? (watched ? "已订阅" : "未订阅") : "";
+        watchRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { toggleWatch(); }
+        };
+        ops.add(watchRow);
         ops.add(go("link", "分享", "复制或分享仓库链接", hx));
         col.addView(ops, new LinearLayout.LayoutParams(-1, -2));
 
@@ -191,12 +214,78 @@ public class RepoPage extends Page {
         };
         tabs.add(lbR);
 
-        tabs.add(go("code", "代码", "在网页版打开", hx + "/code"));
+        // v6.12.5：代码浏览原生化（目录列表 + 文本预览），不再是「在网页版打开」
+        final RowItem codeR = new RowItem(c);
+        codeR.set("", "代码", "目录浏览 + 文本预览（原生）");
+        codeR.setIcon("code");
+        codeR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new FilesPage(host, full, ""), false); }
+        };
+        tabs.add(codeR);
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
         if (data == null) load();
         if (!starKnown && !starBusy) loadStar();
+        if (!watchKnown && !watchBusy) loadWatch();
         return sv;
+    }
+
+    /** v6.12.5：读订阅状态（200 有订阅对象 / 404 未订阅） */
+    private void loadWatch() {
+        watchBusy = true;
+        GhApi.subscription(full, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                watchBusy = false;
+                if (r.ok()) { watched = true; watchKnown = true; host.rebuild(); }
+                else if (r.code == 404) { watched = false; watchKnown = true; host.rebuild(); }
+                else {
+                    watchKnown = false;      // 未授权/限流：保持未知，不谎报
+                    if (r.code != 0) host.toast("读订阅状态失败：" + GhApi.errText(r.code, r.msg()));
+                }
+            }
+        });
+    }
+
+    /** v6.12.5：切换订阅 */
+    private void toggleWatch() {
+        if (watchBusy) { host.toast("上一请求还在跑"); return; }
+        if (!watchKnown) { loadWatch(); host.toast("先读一下当前订阅状态"); return; }
+        final boolean want = !watched;
+        watchBusy = true;
+        GhApi.setWatch(full, want, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                watchBusy = false;
+                if (r.ok()) {
+                    watched = want;
+                    host.toast(want ? "已订阅这个仓库的动态" : "已取消订阅");
+                } else {
+                    host.toast((want ? "订阅失败：" : "取消失败：") + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.5：复刻（POST /repos/{full}/forks → 直接进自己的复刻仓） */
+    private void doFork() {
+        if (forkBusy) { host.toast("上一请求还在跑"); return; }
+        forkBusy = true;
+        host.rebuild();
+        GhApi.forkRepo(full, "", new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                forkBusy = false;
+                String newFull = Json.str(item, "full_name");
+                host.toast("已复刻为 " + (newFull.length() > 0 ? newFull : "你的账号下同名仓库"));
+                if (newFull.length() > 0) host.open(new RepoPage(host, newFull), false);
+                else host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                forkBusy = false;
+                host.toast("复刻失败：" + GhApi.errText(code, msg));
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.0：读星标状态（204 已星标 / 404 未星标） */
