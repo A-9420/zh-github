@@ -1177,44 +1177,60 @@ public final class GhApi {
      */
     private static final String[] PKG_TYPES = {"container", "npm", "maven", "nuget", "rubygems", "docker"};
 
-    public static void packages(int page, final ListCb cb) {
-        java.util.List<Map<String, Object>> all = new java.util.ArrayList<Map<String, Object>>();
-        int[] failCode = {0};
-        String[] failMsg = {""};
-        fetchPkgTypes(page, 0, all, failCode, failMsg, cb);
+    /** v6.12.25：包列表按类型分组 + 单类型失败隔离（某类 403/500 只在该组头标注，其它组照常出） */
+    public interface PkgCb {
+        void ok(java.util.LinkedHashMap<String, java.util.List<Map<String, Object>>> byType,
+                java.util.LinkedHashMap<String, String> typeErr);
+        void fail(int code, String msg);
+    }
+
+    public static void packagesByType(int page, final PkgCb cb) {
+        fetchPkgTypes(page, 0, new java.util.LinkedHashMap<String, java.util.List<Map<String, Object>>>(),
+                new java.util.LinkedHashMap<String, String>(), cb);
     }
 
     private static void fetchPkgTypes(final int page, final int idx,
-                                      final java.util.List<Map<String, Object>> all,
-                                      final int[] failCode, final String[] failMsg, final ListCb cb) {
+                                      final java.util.LinkedHashMap<String, java.util.List<Map<String, Object>>> byType,
+                                      final java.util.LinkedHashMap<String, String> errs,
+                                      final PkgCb cb) {
         if (idx >= PKG_TYPES.length) {
-            // 去重：不同类型下同 id 的包只留一次
-            java.util.LinkedHashMap<String, Map<String, Object>> uniq =
-                    new java.util.LinkedHashMap<String, Map<String, Object>>();
-            for (Map<String, Object> m : all) {
-                String k = String.valueOf(Json.str(m, "html_url"));
-                if (k.length() == 0 || "null".equals(k)) k = Json.str(m, "name") + "|" + Json.str(m, "package_type");
-                if (!uniq.containsKey(k)) uniq.put(k, m);
+            if (byType.isEmpty() && !errs.isEmpty()) {
+                String k = errs.keySet().iterator().next();
+                // code=0 约定：msg 已经是人话，上层别再套一层 errText
+                cb.fail(0, errs.get(k));
+                return;
             }
-            java.util.List<Map<String, Object>> out = new java.util.ArrayList<Map<String, Object>>(uniq.values());
-            if (out.isEmpty() && failCode[0] != 0 && failCode[0] != 404) { cb.fail(failCode[0], failMsg[0]); return; }
-            cb.ok(out, false);
+            cb.ok(byType, errs);
             return;
         }
         final String type = PKG_TYPES[idx];
         getList(API + "/user/packages?package_type=" + type + "&per_page=30&page=" + page,
                 "pkgs:" + type + ":" + page, 60000, new ListCb() {
                     public void ok(List<Map<String, Object>> list, boolean fromCache) {
-                        if (list != null) all.addAll(list);
-                        fetchPkgTypes(page, idx + 1, all, failCode, failMsg, cb);
+                        // 同 id 的包只留一次（先到的类型为准）
+                        java.util.HashSet<String> seen = new java.util.HashSet<String>();
+                        for (java.util.List<Map<String, Object>> v : byType.values())
+                            for (Map<String, Object> m : v) seen.add(pkgKey(m));
+                        java.util.List<Map<String, Object>> out = new java.util.ArrayList<Map<String, Object>>();
+                        if (list != null) for (Map<String, Object> m : list) {
+                            if (seen.add(pkgKey(m))) out.add(m);
+                        }
+                        if (!out.isEmpty()) byType.put(type, out);
+                        fetchPkgTypes(page, idx + 1, byType, errs, cb);
                     }
 
                     public void fail(int code, String msg) {
-                        // 404 = 该账号这一类型没有包（或该类型已停用），不算错；其它错误记下，全挂才报
-                        if (code != 404 && failCode[0] == 0) { failCode[0] = code; failMsg[0] = msg; }
-                        fetchPkgTypes(page, idx + 1, all, failCode, failMsg, cb);
+                        // 404 = 该账号这一类型没有包（或该类型已停用），不算错
+                        if (code != 404) errs.put(type, errText(code, msg));
+                        fetchPkgTypes(page, idx + 1, byType, errs, cb);
                     }
                 });
+    }
+
+    private static String pkgKey(Map<String, Object> m) {
+        String k = String.valueOf(Json.str(m, "html_url"));
+        if (k.length() == 0 || "null".equals(k)) k = Json.str(m, "name") + "|" + Json.str(m, "package_type");
+        return k;
     }
 
     /** Dependabot 告警（/repos/{full}/dependabot/alerts，需 dependabot_alerts 权限） */
@@ -1445,6 +1461,20 @@ public final class GhApi {
         } catch (Throwable ignored) { }
     }
 
+    /**
+     * v6.12.25：额度耗尽降级。
+     * 剩余 0 且未到重置时刻时返回一句人话（带恢复时刻），否则返回 null。
+     * 依据只来自服务器回的 x-ratelimit-* 头，不猜。
+     */
+    public static String rateExhaustedText() {
+        if (rateLimit < 0 || rateRemain > 0) return null;
+        long d = rateResetAt - System.currentTimeMillis();
+        if (rateResetAt <= 0 || d <= 0) return null;
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA);
+        return "API 额度已用尽（" + rateRemain + "/" + rateLimit + "），" + f.format(new java.util.Date(rateResetAt))
+                + " 后恢复；这期间不出请求，恢复后点刷新即可";
+    }
+
     /** 额度文案（我的页/关于页用） */
     public static String rateText() {
         if (rateLimit < 0) return "还没请求过（进任意列表后就有数）";
@@ -1458,6 +1488,7 @@ public final class GhApi {
     public static String errText(int code, String msg) {
         String m = msg == null ? "" : msg;
         String low = m.toLowerCase();
+        if (code == 429) return m.length() > 0 ? m : "请求过于频繁或额度已用尽，稍后再试";
         if (code == 401) return "令牌失效或未授权：去「我的 → 退出登录」换一个能用的令牌";
         if (code == 403) {
             if (low.contains("rate limit") || low.contains("abuse") || rateRemain == 0)
@@ -1474,6 +1505,9 @@ public final class GhApi {
     /* ---------- 通用 ---------- */
 
     private static void getList(final String url, final String cacheKey, long ttl, final ListCb cb) {
+        // v6.12.25：额度已用尽且未到重置时刻，直接给结论，不再发一次注定 403 的请求
+        final String exhausted = rateExhaustedText();
+        if (exhausted != null) { cb.fail(429, exhausted); return; }
         final Store st = Store.get(com.macang.app.core.AppCtx.get());
         long at = st.cacheAt(cacheKey);
         String cached = st.cache(cacheKey);
