@@ -32,6 +32,9 @@ public class ActionsPage extends Page {
     private String err = "";
     // v6.12.13：筛选档（0=全部 1=只看失败 2=只看成功），接口没有「按结论筛」的参数，只能本地筛
     private int filter = 0;
+    // v6.12.16：重跑失败任务
+    private boolean rerunBusy = false;
+    private String rerunNote = "";
 
     public ActionsPage(NativeActivity h, String full) {
         super(h);
@@ -76,6 +79,44 @@ public class ActionsPage extends Page {
             fr.addView(b, lp3);
         }
         col.addView(fr, frLp);
+
+        // v6.12.16：重跑失败任务（只对最近一次失败的运行；接口只接受有失败 job 的 run）
+        Map<String, Object> failRun = null;
+        for (Map<String, Object> m : items) {
+            String c2 = Json.str(m, "conclusion");
+            if ("failure".equals(c2) || "timed_out".equals(c2)) { failRun = m; break; }
+        }
+        if (failRun != null) {
+            final long runId = Json.l(failRun, "id", 0);
+            GroupCard rr = new GroupCard(c);
+            rr.title("", -1, false, false);
+            rr.head.setVisibility(android.view.View.GONE);
+            if (rerunNote.length() > 0) {
+                RowItem nt = new RowItem(c);
+                nt.set("", "结果", rerunNote);
+                nt.setIcon("info");
+                nt.arrow = false;
+                nt.subLines(3);
+                nt.divider = true;
+                rr.add(nt);
+            }
+            RowItem rb = new RowItem(c);
+            rb.set("", rerunBusy ? "正在提交重跑…" : "重跑最近一次失败的运行",
+                    "只重跑失败的 job，不会把跑成功的再跑一遍（run #" + Json.l(failRun, "run_number", 0) + "）");
+            rb.setIcon("refresh");
+            rb.right = rerunBusy ? "…" : "重跑";
+            rb.subLines(2);
+            rb.divider = false;
+            if (!rerunBusy) {
+                rb.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { rerun(runId); }
+                };
+            }
+            rr.add(rb);
+            LinearLayout.LayoutParams rrlp = new LinearLayout.LayoutParams(-1, -2);
+            rrlp.topMargin = Ui.dpi(c, 8);
+            col.addView(rr, rrlp);
+        }
 
         List<Map<String, Object>> view = filtered();
         TextView tip = Ui.label(c, th, busy ? "正在取运行记录…" : (err.length() > 0 ? err
@@ -146,6 +187,30 @@ public class ActionsPage extends Page {
             }
         }
         return out;
+    }
+
+    /** v6.12.16：重跑失败 job。全成功或无失败 job 的 run 会 403/409，如实回显码与原因 */
+    private void rerun(long runId) {
+        if (rerunBusy || runId <= 0) return;
+        rerunBusy = true;
+        host.rebuild();
+        GhApi.rerunFailedJobs(full, runId, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rerunBusy = false;
+                if (r.ok()) {
+                    rerunNote = "已提交重跑（" + r.code + "），新的运行稍后出现在列表里，点刷新能看到";
+                    host.toast("已提交重跑");
+                    // 稍等再拉，太早拉还是旧列表
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                        public void run() { items.clear(); load(); }
+                    }, 2500);
+                } else {
+                    rerunNote = "重跑失败：" + r.code + " · " + GhApi.errText(r.code, r.msg())
+                            + (r.code == 403 ? "（这条 run 可能没有失败的 job，或令牌缺 actions:write）" : "");
+                    host.rebuild();
+                }
+            }
+        });
     }
 
     private void load() {
