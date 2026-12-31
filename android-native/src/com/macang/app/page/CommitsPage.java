@@ -63,7 +63,7 @@ public class CommitsPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) reset();
+        if ("refresh".equals(key)) { autoLoadReset(); reset(); }
     }
 
     private void reset() {
@@ -201,7 +201,7 @@ public class CommitsPage extends Page {
         pg.add(moreRow);
         col.addView(pg, new LinearLayout.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
 
         sv.getViewTreeObserver().addOnScrollChangedListener(new ViewTreeObserver.OnScrollChangedListener() {
             public void onScrollChanged() {
