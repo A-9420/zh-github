@@ -1,41 +1,41 @@
 {
  "project": "码仓",
- "version": "6.12.33",
- "versionCode": 144,
- "path": "根目录/码仓/v6.12.33/",
+ "version": "6.12.34",
+ "versionCode": 145,
+ "path": "根目录/码仓/v6.12.34/",
  "lanzouFolderId": "14432868",
  "uploadedAt": "2027-01-01T07:30:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
-  "dir": "项目工程/码仓/版本迭代记录/v6.12.33/",
+  "dir": "项目工程/码仓/版本迭代记录/v6.12.34/",
   "commit": "",
   "versionJsonCommit": "",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.33"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.34"
  },
  "apk": {
-  "name": "macang-v6.12.33-native.apk",
-  "version": "6.12.33",
-  "code": 144,
+  "name": "macang-v6.12.34-native.apk",
+  "version": "6.12.34",
+  "code": 145,
   "date": "2027-01-01",
   "minVersion": "6.10.0",
   "force": false,
-  "note": "v6.12.33：把「失败→重建→再失败」彻底掐死——GhApi 前置闸（没令牌 / 额度用尽）改成异步回调，任何页面 build() 里发请求都不会在同一条主线程栈里同步失败；其余 39 个页面 53 个自动加载点全部接 autoLoad 闸，宿主 rebuild 再加 2 秒 6 次的重建风暴熔断，漏接闸的页面也不会再刷屏",
-  "apk": "https://aka.doubaocdn.com/s/GOfJaUh9b3",
-  "apk_name": "macang-v6.12.33-native.apk",
-  "size": 672889,
-  "sha256": "c25a68b784b1c16b0ff0faea76c16c473e517f340f740cb60f35c96944adb4f8",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.33",
-  "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.33/macang-v6.12.33-native.apk",
+  "note": "v6.12.34：体感与省电一版——首次取数出骨架屏（5 个列表页）不再大片空白；重建保留滚动位置不再回顶；接口级失败退避 2s/5s/15s，退避窗口内不再真发注定失败的请求，状态页可看「退避中」清单，点刷新立即解除",
+  "apk": "https://aka.doubaocdn.com/s/lviP7aWpx7",
+  "apk_name": "macang-v6.12.34-native.apk",
+  "size": 676985,
+  "sha256": "ab87d6253fa377c5e99b62d4b721f39e6e8e8df9cad1cd5bc972bd287ad43b4a",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.34",
+  "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.34/macang-v6.12.34-native.apk",
   "notes": [
-   "定责补全（v6.12.32 的 41 条深链全量实跑抓到 2 条 NG）：macang://stars、macang://gists 冷启照样停在 Splash——栈里是 StarredPage.build → GhApi.getList → StarredPage$11.fail → NativeActivity.rebuild 递归 6358 层；两条漏网原因是写法为 if (items.isEmpty() && !busy) load()，不在上一版 21 个已接闸的匹配模式里",
-   "根因收敛到一处而不是逐个页面打补丁：GhApi 的前置闸（noToken / 额度用尽）在调用线程同步回 fail，页面 build() 又是在主线程里同步调 GhApi，于是「build → 同步 fail → rebuild → build」形成自激。本版新增 GhApi.later()，把 getList / getObj 的同步早退一律投递到主线程消息队列，从中心点断掉自激链",
-   "页面侧补齐：按扫描结果一次性接闸 39 个文件 53 个自动加载点（含 RepoPage 的 8 个子加载、UserPage.loadFollow、MinePage.loadMe、SettingsPage 的包信息/额度/令牌、NotifyDetailPage.loadSub 等），并在 36 个页面的 onAction「refresh」里补 autoLoadReset()（单语句与花括号两种写法都覆盖），保证用户刷新仍能重新取数",
-   "宿主侧兜底：NativeActivity.rebuild() 增加「2 秒窗口内最多 6 次」的重建风暴熔断——超限只记 CrashLog 并提示一次「页面反复重建，已停止自动重试」，用户点刷新即 resetStormGate() 复位；rebuildPending 的补跑从直接递归改成 post 到消息队列，pending 再也不会自激成深栈",
-   "实测（自建 AVD Android 14 x86_64）：41 条深链逐条 force-stop 冷启全量复跑；三条历史卡死链（ghx/user/*、stars、gists）均已落地出图（截图 ≥78KB，焦点在 com.macang.app/.NativeActivity），无令牌态稳定显示红字错误提示而不是卡开屏"
+   "骨架屏（新增 ui/Skeleton）：首次取数、列表还一条数据都没有时，先按页面结构画出占位（列表行 / 卡片 / 正文行三种形态），整块慢速呼吸；数据到就地换真内容。已接入 5 个高频列表页：星标（StarredPage）、代码片段（GistsPage）、问题（IssuesPage）、合并请求（PullsPage）、通知（NotifyPage）",
+   "重建保留滚动位置（NativeActivity.rebuild）：重建前记下内容区第一个 ScrollView 的 scrollY，新视图挂上一帧后还原。原来任何一次 refresh/rebuild 都把长列表打回顶部，翻到第 20 屏点个刷新就全白翻",
+   "接口级失败退避（GhApi）：同一接口连续失败按 2s → 5s → 15s 退避，退避窗口内的调用不再发真请求，直接把「先不重试，约 N 秒后再试，点刷新可立即重来」异步回给页面；一次成功即清零。没令牌 / 离线 / 被限流时不再白烧额度",
+   "退避可见 + 可解（状态页 + 宿主）：状态页「接口额度」卡新增「退避中」一行，列出正在退避的接口与剩余秒数；用户点刷新（dispatchAction refresh）会调 GhApi.clearBackoff() 立即解除全部退避",
+   "实测（自建 AVD emulator-5558 / Android 14 x86_64）：卸载旧版清数据后全新安装，41 条深链逐条 force-stop 冷启全量复跑全部落地出图；另定向复核骨架屏、滚动位置、错误态重试文案与状态页退避行"
   ],
   "native": true,
-  "versionCode": 144,
-  "cdn": "https://aka.doubaocdn.com/s/GOfJaUh9b3"
+  "versionCode": 145,
+  "cdn": "https://aka.doubaocdn.com/s/lviP7aWpx7"
  },
  "assets": {
   "apk": "macang-v6.12.19-native.apk",
