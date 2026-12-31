@@ -1,34 +1,35 @@
 {
- "project": "码仓",
- "package": "com.macang.app",
- "version": "6.12.19",
- "code": 130,
- "size": 590969,
- "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7",
- "date": "2026-12-31",
- "native": true,
- "apk": {
-  "version": "6.12.19",
-  "code": 130,
+  "project": "码仓",
+  "package": "com.macang.app",
+  "version": "6.12.20",
+  "code": 131,
+  "size": 595065,
+  "sha256": "4bc8384f59a7096e84b600663926e8978eaf3103824a5c3a26401ce7dfa715d7",
   "date": "2026-12-31",
-  "minVersion": "6.10.0",
-  "force": false,
-  "note": "v6.12.19：ref 目录回归修复 / 分支名复制 / 提交 sha 复制 / Release 链接复制 / Gist 链接 / 日志导出补最慢 5 次",
-  "apk": "https://aka.doubaocdn.com/s/i73G2tOsgZ",
-  "apk_name": "macang-v6.12.19-native.apk",
-  "size": 590969,
-  "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.19",
-  "url": "https://aka.doubaocdn.com/s/i73G2tOsgZ",
-  "notes": [
-   "修 v6.12.18 的连带回归：code?ref=<branch> 交回网页版，原生目录页不再静默吃掉 ref",
-   "分支行点按复制分支名，长按去网页版看该分支的代码",
-   "提交详情新增「复制完整 sha」（列表只显 7 位）",
-   "发布记录头部点按复制该条 Release 链接",
-   "Gist 页复制主页链接与当前文件 raw 链接",
-   "日志导出的 txt 里补一段「最慢 5 次请求」"
-  ],
-  "native": true
- },
- "apk_name": "macang-v6.12.19-native.apk"
+  "native": true,
+  "apk": {
+    "version": "6.12.20",
+    "code": 131,
+    "date": "2026-12-31",
+    "minVersion": "6.10.0",
+    "force": false,
+    "note": "v6.12.20：目录页原生支持任意 ref 浏览；新增里程碑原生页；通知详情线程内回复；复制浅克隆命令；设置页本机包信息；草稿箱按类型分组",
+    "apk": "https://aka.doubaocdn.com/s/GlSC2Q1igf",
+    "apk_name": "macang-v6.12.20-native.apk",
+    "size": 595065,
+    "sha256": "4bc8384f59a7096e84b600663926e8978eaf3103824a5c3a26401ce7dfa715d7",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.20",
+    "url": "https://aka.doubaocdn.com/s/GlSC2Q1igf",
+    "notes": [
+      "目录页原生支持任意 ref（分支 / tag / 提交）浏览，撤掉 v6.12.19 交回网页版的补丁",
+      "新增里程碑原生页（完成 x/y、还差几条、到期与过期红字），建与改仍留网页版",
+      "通知详情「在这条线程里回复」，issue / PR 都走 /issues/{n}/comments",
+      "仓库页复制浅克隆命令 git clone --depth 1",
+      "设置页「本机包信息」：版本 / 路径 / 大小 / SHA-256",
+      "草稿箱按评论与新议题分栏，带条数与字数统计"
+    ],
+    "native": true
+  },
+  "apk_name": "macang-v6.12.20-native.apk",
+  "versionCode": 131
 }
