@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import com.macang.app.NativeActivity;
 import com.macang.app.core.Json;
+import com.macang.app.core.Pin;
 import com.macang.app.net.GhApi;
 import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
@@ -42,6 +43,8 @@ public class IssuesPage extends Page {
     // v6.12.9：服务端筛选（关键词走搜索接口，标签/指派人走列表接口参数）
     private String kw = "", labels = "", assignee = "";
     private boolean filterOpen = false;
+    // v6.12.14：本地置顶（id = 仓库全名#编号）
+    private boolean pinMode = false;
 
     public IssuesPage(NativeActivity h, String full) {
         super(h);
@@ -204,26 +207,53 @@ public class IssuesPage extends Page {
         col.addView(nb, new LinearLayout.LayoutParams(-1, -2));
 
         if (items.size() > 0) {
+            GroupCard pinG = new GroupCard(c);
+            pinG.title("置顶", -1, false, false);
+            pinG.head.setVisibility(View.GONE);
+            RowItem pinRow = new RowItem(c);
+            pinRow.set("", pinMode ? "退出置顶管理" : "置顶管理",
+                    pinMode ? "点一行 = 置顶或取消置顶（不打开详情）"
+                            : "已置顶 " + Pin.count(Pin.ISSUE) + " 条 · 置顶的排最前，翻页后也认编号");
+            pinRow.setIcon("star");
+            pinRow.right = pinMode ? "退出" : "管理";
+            pinRow.subLines(2);
+            pinRow.divider = false;
+            pinRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { pinMode = !pinMode; host.rebuild(); }
+            };
+            pinG.add(pinRow);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+            plp.topMargin = Ui.dpi(c, 8);
+            col.addView(pinG, plp);
+        }
+
+        if (items.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard g = new GroupCard(c);
             g.title(state.equals("open") ? "未关闭" : (state.equals("closed") ? "已关闭" : "全部"), items.size(), false, true);
             g.head.setVisibility(View.GONE);
-            for (final Map<String, Object> m : items) {
+            List<Map<String, Object>> view = Pin.reorder(Pin.ISSUE, items, new Pin.IdOf<Map<String, Object>>() {
+                public String id(Map<String, Object> m) { return full + "#" + Json.i(m, "number", 0); }
+            });
+            for (final Map<String, Object> m : view) {
                 final int num = Json.i(m, "number", 0);
                 String title = Json.str(m, "title");
                 String user = Json.str(Json.obj(m.get("user")), "login");
                 String labels = labelText(m);
                 String upd = Json.str(m, "updated_at");
                 int comments = Json.i(m, "comments", 0);
+                boolean pinned = Pin.has(Pin.ISSUE, full + "#" + num);
                 RowItem r = new RowItem(c);
-                r.set("", "#" + num + "  " + title,
+                r.set(pinned ? "★" : "", "#" + num + "  " + title,
                         (labels.length() > 0 ? labels + "\n" : "") + "@" + user + "　·　💬" + comments
                                 + (upd.length() >= 10 ? "　·　" + upd.substring(0, 10) : ""));
                 r.subLines(labels.length() > 0 ? 2 : 1);
                 r.setIcon("issue");
-                r.right = "看";
+                r.right = pinMode ? (pinned ? "取消置顶" : "置顶") : "看";
+                if (pinned) r.emojiColor = th.accent();
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
+                        if (pinMode) { Pin.toggle(Pin.ISSUE, full + "#" + num); host.rebuild(); return; }
                         host.open(new IssuePage(host, full, num), false);   // v6.12.2：正文与评论原生
                     }
                 };
