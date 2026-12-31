@@ -108,6 +108,16 @@ public class MinePage extends Page {
         };
         set.add(updInfo);
 
+        // v6.12.1：星标列表（v6.12.0 只能点星标，看不到星到哪了）
+        RowItem stars = new RowItem(c);
+        stars.set("", "我的星标", "星标过的仓库，点进去可取消");
+        stars.setIcon("star");
+        stars.right = "查看";
+        stars.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new StarredPage(host), false); }
+        };
+        set.add(stars);
+
         // v6.12.0：原生通知
         RowItem notify = new RowItem(c);
         notify.set("", "通知", unread > 0 ? ("有 " + unread + " 条未读，点进去逐条标已读")
