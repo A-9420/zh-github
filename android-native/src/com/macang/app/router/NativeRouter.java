@@ -33,6 +33,12 @@ public final class NativeRouter {
     public static final int PULL_DETAIL = 19;
     public static final int COMMIT_DETAIL = 20;
     public static final int EVENTS = 21;
+    // v6.12.3：仓库设置 / 协作者 / 仓库内搜索 / 代码片段 / 缓存管理
+    public static final int REPO_SETTINGS = 22;
+    public static final int COLLABORATORS = 23;
+    public static final int CODE_SEARCH = 24;
+    public static final int GISTS = 25;
+    public static final int CACHE = 26;
 
     public static final class Route {
         public int kind = HOME;
@@ -89,6 +95,8 @@ public final class NativeRouter {
         if ("search".equals(head)) { r.kind = SEARCH; return r; }
         if ("notifications".equals(head)) { r.kind = NOTIFY; return r; }
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
+        if ("gists".equals(head)) { r.kind = GISTS; return r; }
+        if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
         if ("user".equals(head) && seg.length >= 2) {
             r.owner = seg[1];
             // v6.12.2：/user/{login}/events 直接进动态页
@@ -112,6 +120,9 @@ public final class NativeRouter {
             else if ("issue".equals(r.tail) && seg.length >= 5) { r.kind = ISSUE_DETAIL; r.no = atoi(seg[4]); }
             else if ("pull".equals(r.tail) && seg.length >= 5) { r.kind = PULL_DETAIL; r.no = atoi(seg[4]); }
             else if ("commit".equals(r.tail) && seg.length >= 5) { r.kind = COMMIT_DETAIL; r.sha = seg[4]; }
+            else if ("settings".equals(r.tail)) r.kind = REPO_SETTINGS;
+            else if ("collaborators".equals(r.tail)) r.kind = COLLABORATORS;
+            else if ("search".equals(r.tail)) r.kind = CODE_SEARCH;
             else if (r.tail.length() == 0) r.kind = REPO;
             else { r.kind = WEB; r.hash = "#/ghx/" + r.full + "/" + r.tail + suffixTail(seg, 4, hash); }
             return r;
