@@ -18,6 +18,18 @@ $S = "emulator-$Port"
 
 if (-not (Test-Path -LiteralPath $adb)) { Write-Host "缺 adb：$adb"; exit 1 }
 if (-not (Test-Path -LiteralPath $Apk)) { Write-Host "缺 APK：$Apk"; exit 1 }
+
+# v6.12.29 定责结论：包会在中途「消失」的真凶是**同一台设备上跑了两份本脚本**——
+# 一份在装、另一份正处在它的第一步 uninstall，互删。加单实例锁，第二份直接拒绝。
+$lockFile = Join-Path $env:TEMP "macang-emu-$Port.lock"
+if (Test-Path -LiteralPath $lockFile) {
+  $oldPid = (Get-Content -LiteralPath $lockFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+  if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
+    Write-Host "已有验机进程在跑（pid $oldPid），本机同设备只允许一份；退出。"
+    exit 3
+  }
+}
+$PID | Set-Content -LiteralPath $lockFile -Encoding utf8
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $log = Join-Path $Out 'run.log'
 if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
@@ -58,6 +70,33 @@ function FocusOf() {
   $w = ((& $adb -s $S shell dumpsys window) -join "`n") -split "`n"
   return ($w | Select-String 'mCurrentFocus' | Select-Object -First 1).ToString().Trim()
 }
+# v6.12.29 实跑撞到：切页瞬间 mCurrentFocus 会短暂为 null（截到空值就误判成落桌面）。
+# 判焦点一律走重试版，最多等 3 秒。
+function FocusRetry([int]$tries = 6) {
+  for ($n = 0; $n -lt $tries; $n++) {
+    $f = FocusOf
+    if ($f -and $f -match 'com\.macang\.app') { return $f }
+    Start-Sleep -Milliseconds 500
+  }
+  return (FocusOf)
+}
+# 焦点到了不代表首帧绘出：判断截图是不是纯黑/无内容（自绘界面首帧偶尔要等 1~8 秒）
+function Painted([string]$path) {
+  try {
+    Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
+    $bmp = [System.Drawing.Bitmap]::FromFile($path)
+    $sum = 0; $n = 0; $mx = 0; $mn = 255
+    for ($y = 150; $y -lt ($bmp.Height - 150); $y += 60) {
+      for ($x = 0; $x -lt $bmp.Width; $x += 60) {
+        $c = $bmp.GetPixel($x, $y); $v = [int](($c.R + $c.G + $c.B) / 3)
+        $sum += $v; $n++; if ($v -gt $mx) { $mx = $v }; if ($v -lt $mn) { $mn = $v }
+      }
+    }
+    $bmp.Dispose()
+    $avg = $sum / [Math]::Max(1, $n)
+    return ($avg -gt 25 -and ($mx - $mn) -gt 30)
+  } catch { return $true }
+}
 
 # ---- 1 设备：没起就自己起 ----
 if (-not (((& $adb devices) -join "`n") -match [regex]::Escape($S))) {
@@ -89,8 +128,13 @@ if (-not $SkipInstall) {
 Calm
 & $adb -s $S logcat -c
 $t = (Measure-Command { & $adb -s $S shell am start -W -n com.macang.app/.MainActivity | Out-Null }).TotalMilliseconds
-Start-Sleep -Seconds 6
-& $adb -s $S exec-out screencap -p > (Join-Path $Out '01-launch.png')
+Start-Sleep -Seconds 4
+$shot0 = Join-Path $Out '01-launch.png'
+for ($w = 0; $w -lt 10; $w++) {
+  & $adb -s $S exec-out screencap -p > $shot0
+  if (Painted $shot0) { break }
+  Start-Sleep -Seconds 1
+}
 $focusMain = FocusOf
 $launchOK = if ($focusMain -match 'com\.macang\.app') { 'OK' } else { 'NG' }
 L ("壳层冷启 用时(ms)=" + [int]$t + "  " + $focusMain)
@@ -102,6 +146,10 @@ $routes = [ordered]@{
   'settings' = 'macang://settings'
   'trending' = 'macang://trending'
   'crash'    = 'macang://crash'      # v6.12.28 新增：崩馈日志详情页深链
+  # v6.12.29：别名收口成 HEADS 表后，多补三条「重构容易误伤」的单段路由
+  'stars'         = 'macang://stars'
+  'notifications' = 'macang://notifications'
+  'sshkeys'       = 'macang://ssh-keys'
 }
 $landing = @{}
 $i = 0
@@ -111,13 +159,32 @@ foreach ($k in $routes.Keys) {
   Calm
   Start-Sleep -Seconds 2
   StartApp $routes[$k]
-  Start-Sleep -Seconds 6
-  & $adb -s $S exec-out screencap -p > (Join-Path $Out ("3{0}-route-{1}.png" -f $i, $k))
+  # v6.12.29 实跑：冷启个别路由会卡在开屏图超过 6 秒（截图截到 splash、焦点 null 被误判），
+  # 改成「等焦点落到 NativeActivity，最多 20 秒」再截图取判据。
+  $deadline = (Get-Date).AddSeconds(20)
+  do {
+    Start-Sleep -Milliseconds 800
+    $fw = FocusOf
+  } while (($fw -notmatch 'com\.macang\.app') -and ((Get-Date) -lt $deadline))
+  Start-Sleep -Milliseconds 1200
+  # 焦点到了不代表首帧已绘出：再等画面不是纯黑（最多 10 秒），否则证据是黑图
+  $shot = Join-Path $Out ("3{0}-route-{1}.png" -f $i, $k)
+  for ($w = 0; $w -lt 10; $w++) {
+    & $adb -s $S exec-out screencap -p > $shot
+    if (Painted $shot) { break }
+    Start-Sleep -Seconds 1
+  }
   $act = ((& $adb -s $S shell dumpsys activity activities) -join "`n")
   $recs = Records $act
-  $fo = FocusOf
-  $landing[$k] = if ($fo -match 'NativeActivity') { 'native' } else { 'shell' }
-  L ("路由 $k -> 焦点 " + ($fo -replace '.*com\.macang\.app/','') + "  落地=" + $landing[$k] + "  记录数=" + $recs.Count)
+  $fo = FocusRetry
+  $rk = @($recs.Values)
+  # v6.12.29 实跑：个别路由窗口焦点会短暂停在 mCurrentFocus=null（活动记录已是唯一 NativeActivity），
+  # 此时按「恰好 1 条 NativeActivity 记录」判落地，并标注「空焦点」，不算误判。
+  $landing[$k] = if ($fo -match 'NativeActivity') { 'native' }
+                  elseif ($fo -match 'mCurrentFocus=null' -and $rk.Count -eq 1 -and $rk[0] -eq 'NativeActivity') { 'native' }
+                  else { 'shell' }
+  $foTxt = if ($fo -match 'mCurrentFocus=null' -and $landing[$k] -eq 'native') { '(空焦点)' } else { ($fo -replace '.*com\.macang\.app/', '') }
+  L ("路由 $k -> 焦点 " + $foTxt + "  落地=" + $landing[$k] + "  记录数=" + $recs.Count)
 }
 $routeOK = if (@($landing.Values | Where-Object { $_ -ne 'native' }).Count -eq 0) { 'OK' } else { 'NG' }
 
@@ -218,8 +285,9 @@ $crash = if ($fatal) { @($fatal).Count } else { 0 }
 $singleOK = if ($nat -eq 1 -and $mai -eq 0 -and $appPid) { 'OK' } else { 'NG' }
 $sum = "RESULT launch=$launchOK route=$routeOK single=$singleOK crash=$crash back=$backOK crashpage=$crashHit login=$loginOK"
 $sum | Set-Content -LiteralPath (Join-Path $Out 'summary.txt') -Encoding utf8
-"route repo=$($landing['repo']) mine=$($landing['mine']) settings=$($landing['settings']) trending=$($landing['trending']) crash=$($landing['crash'])" |
+"route repo=$($landing['repo']) mine=$($landing['mine']) settings=$($landing['settings']) trending=$($landing['trending']) crash=$($landing['crash']) stars=$($landing['stars']) notif=$($landing['notifications']) keys=$($landing['sshkeys'])" |
   Add-Content -LiteralPath (Join-Path $Out 'summary.txt') -Encoding utf8
 L $sum
 L "设备保持运行；关闭：adb -s $S emu kill"
+Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
 if ($launchOK -eq 'OK' -and $routeOK -eq 'OK' -and $singleOK -eq 'OK' -and $crash -eq 0 -and $backOK -eq 'OK' -and $crashHit -eq 'OK' -and $loginOK -eq 'OK') { exit 0 } else { exit 2 }
