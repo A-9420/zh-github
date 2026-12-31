@@ -1,35 +1,80 @@
 {
   "project": "码仓",
-  "version": "v6.11.1",
+  "version": "6.11.1",
   "versionCode": 110,
-  "path": "根目录/码仓/v6.11.1/",
+  "path": "根目录/码仓/v6.2.0/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-30T11:50:00+08:00",
+  "uploadedAt": "2026-12-30T08:40:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.11.1/",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.11.1"
+    "dir": "项目工程/码仓/版本迭代记录/v6.2.0/",
+    "commit": "9367b9c855d3a9d669ddc5d21ea1037bf6017bb2",
+    "versionJsonCommit": "1dd2af48edbc5531adef1be968638b03bead6e98",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.2.0"
   },
   "apk": {
     "name": "macang-v6.11.1-native.apk",
     "size": 435321,
     "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498",
-    "url": "https://aka.doubaocdn.com/s/BGnx21uNrE",
-    "versionCode": 110
+    "url": "https://aka.doubaocdn.com/s/dy6XJr3IiT",
+    "versionCode": 110,
+    "versionName": "6.11.1",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.11.1"
   },
-  "keyvault": {
-    "version": "v3.8.34",
-    "versionCode": 71,
-    "file": "macang-keyvault-v3.8.34.apk",
-    "size": 242219,
-    "sha256": "dc220201e08fc85deafb842f35d6f18bc50cdb6fcb6dc60d0e9b3d2acec68def",
-    "url": "https://aka.doubaocdn.com/s/cZL5rzuyPH",
-    "uploadedAt": "2026-12-31T12:15:00+08:00"
+  "pc": {
+    "name": "码仓-电脑版-v6.0.2.zip",
+    "size": 248271,
+    "sha256": "9f52cf1bb1489e7c",
+    "url": "https://aka.doubaocdn.com/s/bikmxgpihu"
   },
-  "assets": {
-    "apk": "macang-v6.11.1.apk",
-    "size": 435321,
-    "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498"
+  "src": {
+    "name": "码仓-v6.0.2-src.zip",
+    "size": 712881,
+    "sha256": "e0afc991a4b1c363",
+    "url": "https://aka.doubaocdn.com/s/7uGe5swYZA"
   },
-  "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状"
+  "docs": {
+    "name": "码仓-v6.0.2-docs.zip",
+    "size": 15767,
+    "sha256": "a15c83ed1456003a",
+    "url": "https://aka.doubaocdn.com/s/pK7qg12H22"
+  },
+  "note": "首屏不再被外链挡住。① 删掉 jszip@3.10.1 这条同步外链——它在 12189 行里被调用 0 次，是纯死依赖，却每年每版都跟首页一起加载，而且外网不可达时会阻塞后面所有脚本解析。② 字体 CSS 改成非阻塞加载（media=print + onload 切回 all），字体照样是 Noto Sans SC，但加载失败或超时不再挡住首屏渲染。③ 澄清并纠正上一轮的一个误判：assets/trdict.js 与 trpage.js 不是死资源，它们由 WebPageActivity 注入、用于应用内网页中文化，本版没有删，所以包体并未因此变小。",
+  "online": {
+    "app_id": "app_17m3b7tx2p8",
+    "release_id": "7722420143716191226",
+    "url": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
+    "status": "finished"
+  },
+  "lanzou": {
+    "url": "https://wwbmq.lanzouv.com/b01bjz0mni",
+    "password": "5r7k",
+    "folderId": "14432868",
+    "note": "v5.37.0b 目录（修订版，含更新后的 pc 使用说明）；旧目录 14432705 未使用"
+  },
+  "verify": {
+    "cases": 76,
+    "passed": 76,
+    "failed": 0,
+    "guard": "通过",
+    "trdict": "4627 词 / 717 短语",
+    "apk": "353405 B / code 80"
+  },
+  "srcGovernance": {
+    "name": "码仓-v5.37.0-源码-含工程规范.zip",
+    "size": 2495369,
+    "sha256": "da66be16f2933b7d006ca1350ccf9fe82f0dca0f79b964fa35fe4a406324e164",
+    "url": "https://aka.doubaocdn.com/s/Fy4TSy1sU4",
+    "note": "G1 门禁整改后的工程快照：含 AGENTS.md / CHANGELOG.md / docs / tests / tools/static-server.py / package.json；不含 archive、backups、dist、构建产物",
+    "gate": "通过 13 · 告警 4 · 阻塞 0",
+    "regression": "76 例全通过 / 0 失败（串行，19:28–20:08）"
+  },
+  "signing": {
+    "cert": "CN=MaCang, OU=Release, O=MaCang, L=Chongqing, ST=Chongqing, C=CN",
+    "sha256": "BC:5D:BB:76:C6:1D:50:7E:3B:1B:32:5D:81:44:60:E7:73:12:18:C7:BE:40:50:FF:3B:FE:C7:4F:38:FF:E7:F7",
+    "algo": "SHA384withRSA",
+    "keySize": 4096,
+    "keyLocation": "GitHub Actions Secrets (not in repo)"
+  },
+  "updated": "2026-12-30"
 }
