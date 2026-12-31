@@ -54,6 +54,60 @@ public final class GhApi {
         }
     }
 
+    /**
+     * v6.12.34：接口级失败退避。
+     *
+     * 为什么：没令牌 / 离线 / 被限流时，同一接口注定失败；用户连点几次刷新，请求就白烧几次额度，
+     * 严重时还会把「失败 → 重建 → 再失败」刷起来（v6.12.33 已在源头断掉自激，这里再省一层无用功）。
+     *
+     * 口径：同一缓存键（一个接口）连续失败按 2s → 5s → 15s 退避；退避窗口内的调用不再真发请求，
+     * 直接把「先不重试，约 N 秒后再试」作为结论异步回给页面；一次成功即清零。
+     * 用户点刷新会调 clearBackoff()，等于手动解除退避。
+     */
+    private static final java.util.HashMap<String, long[]> BACKOFF =
+            new java.util.HashMap<String, long[]>();
+    private static final long[] BACKOFF_DELAYS = {2000L, 5000L, 15000L};
+
+    private static synchronized long backoffWaitMs(String key) {
+        long[] s = BACKOFF.get(key);
+        if (s == null || s[1] <= 0) return 0;
+        long left = s[1] - System.currentTimeMillis();
+        if (left <= 0) { s[0] = 0; s[1] = 0; return 0; }
+        return left;
+    }
+
+    private static synchronized void backoffFail(String key) {
+        long[] s = BACKOFF.get(key);
+        if (s == null) { s = new long[]{0, 0}; BACKOFF.put(key, s); }
+        s[0] = s[0] + 1;
+        int i = (int) Math.min(s[0] - 1, BACKOFF_DELAYS.length - 1);
+        s[1] = System.currentTimeMillis() + BACKOFF_DELAYS[i];
+    }
+
+    private static synchronized void backoffOk(String key) {
+        long[] s = BACKOFF.get(key);
+        if (s != null) { s[0] = 0; s[1] = 0; }
+    }
+
+    /** 用户主动刷新 → 解除全部退避 */
+    public static synchronized void clearBackoff() {
+        for (long[] s : BACKOFF.values()) { s[0] = 0; s[1] = 0; }
+    }
+
+    /** 状态页展示用：当前处于退避中的接口（空串表示没有） */
+    public static synchronized String backoffSummary() {
+        StringBuilder sb = new StringBuilder();
+        long now = System.currentTimeMillis();
+        for (java.util.Map.Entry<String, long[]> e : BACKOFF.entrySet()) {
+            long left = e.getValue()[1] - now;
+            if (left <= 0) continue;
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(e.getKey()).append("（连续失败 ").append(e.getValue()[0])
+              .append(" 次，约 ").append((left + 999) / 1000).append(" 秒后再试）");
+        }
+        return sb.toString();
+    }
+
     private static String q(String s) {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }
@@ -1578,13 +1632,22 @@ public final class GhApi {
                 });
             }
         }
+        // v6.12.34：退避窗口内不发真请求（缓存已在上面秒开过，这里只决定要不要打网络）
+        final long wait = backoffWaitMs(cacheKey);
+        if (wait > 0) {
+            final String msg = "这个接口刚连续失败，先不重试（约 " + ((wait + 999) / 1000) + " 秒后再试，点刷新可立即重来）";
+            later(new Runnable() { public void run() { cb.fail(0, msg); } });
+            return;
+        }
         Http.get(url, tok(), ttl, new Http.Cb() {
             public void done(Http.Resp r) {
                 if (r.ok()) {
+                    backoffOk(cacheKey);
                     List<Map<String, Object>> l = toList(r.body);
                     st.putCache(cacheKey, r.body, System.currentTimeMillis());
                     cb.ok(l, false);
                 } else {
+                    backoffFail(cacheKey);
                     if (at == 0 || st.cache(cacheKey).length() < 3) cb.fail(r.code, r.msg());
                 }
             }
@@ -1607,13 +1670,21 @@ public final class GhApi {
                 });
             }
         }
+        final long wait = backoffWaitMs(cacheKey);
+        if (wait > 0) {
+            final String msg = "这个接口刚连续失败，先不重试（约 " + ((wait + 999) / 1000) + " 秒后再试，点刷新可立即重来）";
+            later(new Runnable() { public void run() { cb.fail(0, msg); } });
+            return;
+        }
         Http.get(url, tok(), 45000, new Http.Cb() {
             public void done(Http.Resp r) {
                 if (r.ok()) {
+                    backoffOk(cacheKey);
                     Map<String, Object> m = Json.obj(Json.parse(r.body));
                     st.putCache(cacheKey, r.body, System.currentTimeMillis());
                     cb.ok(m, false);
                 } else {
+                    backoffFail(cacheKey);
                     if (st.cache(cacheKey).length() < 3) cb.fail(r.code, r.msg());
                 }
             }
