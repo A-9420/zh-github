@@ -44,6 +44,8 @@ public final class NativeRouter {
     public static final int ACTIONS = 28;
     public static final int BRANCHES = 29;
     public static final int LABELS = 30;
+    // v6.12.20：里程碑详情原生
+    public static final int MILESTONE = 41;
     // v6.12.5：代码浏览 / 新建问题 / Gist 详情
     public static final int FILES = 31;
     public static final int FILE_VIEW = 32;
@@ -198,6 +200,8 @@ public final class NativeRouter {
             else if ("actions".equals(r.tail)) r.kind = ACTIONS;
             else if ("branches".equals(r.tail)) r.kind = BRANCHES;
             else if ("labels".equals(r.tail)) r.kind = LABELS;
+            // v6.12.20：里程碑（原来直接交回网页版）
+            else if ("milestones".equals(r.tail)) r.kind = MILESTONE;
             else if ("newissue".equals(r.tail) || "new-issue".equals(r.tail)) r.kind = NEW_ISSUE;
             // v6.12.8：收藏者 / 关注者（谁点了星标、谁在 watch）
             else if ("stargazers".equals(r.tail) || "watchers".equals(r.tail)) {
