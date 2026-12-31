@@ -44,7 +44,9 @@ public class HomePage extends Page {
     private Map<String, Object> cal = null;
     private boolean calBusy = false, calFail = false;
     private String calErr = "";
-    private boolean openMine = false, openPub = false;   // 默认收起，且不持久化
+    /** v6.12.17：折叠状态持久化（键 mc-home-open-mine / mc-home-open-pub），首次进页读一次 */
+    private boolean openMine = false, openPub = false;
+    private boolean stateLoaded = false;
 
     public HomePage(NativeActivity h) {
         super(h);
@@ -65,6 +67,11 @@ public class HomePage extends Page {
 
     public View build() {
         Context c = host;
+        if (!stateLoaded) {                 // v6.12.17：只读一次，之后以内存为准
+            openMine = com.macang.app.core.Store.get(c).b("mc-home-open-mine", false);
+            openPub = com.macang.app.core.Store.get(c).b("mc-home-open-pub", false);
+            stateLoaded = true;
+        }
         ScrollView sv = Ui.scroll(c);
         scroll = sv;
         scroll.setBackgroundColor(th.bg());
@@ -122,6 +129,7 @@ public class HomePage extends Page {
         gMine.head.onHead = new GroupCard.OnHead() {
             public void onHead(int a) {
                 openMine = !openMine;
+                com.macang.app.core.Store.get(c).setB("mc-home-open-mine", openMine);
                 gMine.collapsed(!openMine);
             }
         };
@@ -136,6 +144,7 @@ public class HomePage extends Page {
         gPub.head.onHead = new GroupCard.OnHead() {
             public void onHead(int a) {
                 openPub = !openPub;
+                com.macang.app.core.Store.get(c).setB("mc-home-open-pub", openPub);
                 gPub.collapsed(!openPub);
             }
         };
