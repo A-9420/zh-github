@@ -1,13 +1,13 @@
 {
  "project": "码仓",
  "package": "com.macang.app",
- "version": "6.12.29",
- "code": 140,
- "size": 623737,
- "sha256": "83c91fa219fbb5625014532ee7c7b9e81f6ac5139f17a4508994f6dd2548ea83",
+ "version": "6.12.30",
+ "code": 141,
+ "size": 627833,
+ "sha256": "571b0c81a2fefec5e30863f9486c77808beaccdb88e1040bce5780992789cd52",
  "date": "2027-01-01",
  "native": true,
- "apk": "https://aka.doubaocdn.com/s/t6URnjPCww",
- "apk_name": "macang-v6.12.29-native.apk",
- "versionCode": 140
+ "apk": "https://aka.doubaocdn.com/s/EWShJFkFfn",
+ "apk_name": "macang-v6.12.30-native.apk",
+ "versionCode": 141
 }
