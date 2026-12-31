@@ -27,6 +27,9 @@ public class RepoPage extends Page {
     private boolean starred = false, starKnown = false, starBusy = false;
     // v6.12.5：订阅状态 / 复刻在途（互不干扰，各自一把门闩）
     private boolean watched = false, watchKnown = false, watchBusy = false, forkBusy = false;
+    // v6.12.7：README 预览（纯文本折叠，不渲染 Markdown）
+    private String readmeText = "", readmePath = "";
+    private boolean readmeDone = false, readmeBusy = false, readmeOpen = false;
 
     public RepoPage(NativeActivity h, String full) {
         super(h);
@@ -81,6 +84,46 @@ public class RepoPage extends Page {
         upd.arrow = false;
         info.add(upd);
         col.addView(info, new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.7：README 在仓库页顶部（纯文本折叠，Markdown 排版仍留网页版）
+        if (readmeText.length() > 0) {
+            col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+            GroupCard rg = new GroupCard(c);
+            rg.title(readmePath.length() > 0 ? readmePath : "README", -1, false, false);
+            rg.head.setVisibility(View.GONE);
+            android.widget.TextView body = new android.widget.TextView(c);
+            body.setText(readmeOpen ? readmeText : preview(readmeText, 12));
+            body.setTextSize(th.fontSp() - 1);
+            body.setTextColor(th.text());
+            body.setLineSpacing(Ui.sp(c, 3), 1f);
+            body.setTextIsSelectable(true);
+            body.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+            body.setPadding(Ui.dpi(c, 14), Ui.dpi(c, 12), Ui.dpi(c, 14), Ui.dpi(c, 12));
+            LinearLayout.LayoutParams blp0 = new LinearLayout.LayoutParams(-1, -2);
+            blp0.topMargin = Ui.dpi(c, 8);
+            col.addView(body, blp0);
+
+            RowItem tog = new RowItem(c);
+            boolean cut = readmeText.split("\n", -1).length > 12;
+            tog.set("", readmeOpen ? "收起 README" : "展开 README",
+                    cut ? "纯文本原样显示，Markdown 符号保留不渲染" : "内容不长，已全部显示");
+            tog.setIcon("book");
+            tog.right = readmeOpen ? "收起" : "展开";
+            tog.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { readmeOpen = !readmeOpen; host.rebuild(); }
+            };
+            rg.add(tog);
+            RowItem rw = new RowItem(c);
+            rw.set("", "网页版 README", "表格、图片、徽章、锚点都在那边");
+            rw.setIcon("globe");
+            rw.right = "网页版";
+            rw.divider = false;
+            rw.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { host.openWeb("#/ghx/" + full); }
+            };
+            rg.add(rw);
+            col.addView(rg, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "动作"), new LinearLayout.LayoutParams(-1, -2));
@@ -225,9 +268,49 @@ public class RepoPage extends Page {
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
         if (data == null) load();
+        if (!readmeDone && !readmeBusy) loadReadme();
         if (!starKnown && !starBusy) loadStar();
         if (!watchKnown && !watchBusy) loadWatch();
         return sv;
+    }
+
+    /** v6.12.7：取 README（base64 解码；404=没有 README，按空的处理，不骚扰用户） */
+    private void loadReadme() {
+        readmeBusy = true;
+        GhApi.readme(full, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                readmeBusy = false;
+                readmeDone = true;
+                readmePath = Json.str(item, "path");
+                String b64 = Json.str(item, "content");
+                String txt = "";
+                if (b64.length() > 0) {
+                    try {
+                        byte[] raw = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                        txt = new String(raw, "UTF-8");
+                    } catch (Throwable e) { txt = ""; }
+                }
+                boolean changed = !txt.equals(readmeText);
+                readmeText = txt;
+                if (changed) host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                readmeBusy = false;
+                readmeDone = true;      // 404 就是没 README，重试没意义；其它错误也不反复打
+                readmeText = "";
+            }
+        });
+    }
+
+    /** 只取前 n 行（折叠态），不截断单行内容 */
+    private static String preview(String text, int lines) {
+        String[] ls = text.split("\n", -1);
+        if (ls.length <= lines) return text;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < lines; i++) { b.append(ls[i]); if (i < lines - 1) b.append('\n'); }
+        b.append("\n…");
+        return b.toString();
     }
 
     /** v6.12.5：读订阅状态（200 有订阅对象 / 404 未订阅） */
