@@ -449,6 +449,13 @@ public class NativeActivity extends Activity {
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.BranchesPage(this, r.full), false);
                 break;
+            case NativeRouter.PROJECTS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.ProjectsPage(this, r.full), false);
+                break;
+            case NativeRouter.KEYS:
+                open(new com.macang.app.page.SshKeysPage(this), false);
+                break;
             case NativeRouter.PACKAGES:
                 open(new com.macang.app.page.PackagesPage(this), false);
                 break;
