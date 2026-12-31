@@ -39,6 +39,11 @@ public final class NativeRouter {
     public static final int CODE_SEARCH = 24;
     public static final int GISTS = 25;
     public static final int CACHE = 26;
+    // v6.12.4：我的问题 / Actions / 分支 / 标签里程碑
+    public static final int MY_ISSUES = 27;
+    public static final int ACTIONS = 28;
+    public static final int BRANCHES = 29;
+    public static final int LABELS = 30;
 
     public static final class Route {
         public int kind = HOME;
@@ -97,6 +102,7 @@ public final class NativeRouter {
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
         if ("gists".equals(head)) { r.kind = GISTS; return r; }
         if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
+        if ("myissues".equals(head) || "my-issues".equals(head)) { r.kind = MY_ISSUES; return r; }
         if ("user".equals(head) && seg.length >= 2) {
             r.owner = seg[1];
             // v6.12.2：/user/{login}/events 直接进动态页
@@ -123,6 +129,9 @@ public final class NativeRouter {
             else if ("settings".equals(r.tail)) r.kind = REPO_SETTINGS;
             else if ("collaborators".equals(r.tail)) r.kind = COLLABORATORS;
             else if ("search".equals(r.tail)) r.kind = CODE_SEARCH;
+            else if ("actions".equals(r.tail)) r.kind = ACTIONS;
+            else if ("branches".equals(r.tail)) r.kind = BRANCHES;
+            else if ("labels".equals(r.tail)) r.kind = LABELS;
             else if (r.tail.length() == 0) r.kind = REPO;
             else { r.kind = WEB; r.hash = "#/ghx/" + r.full + "/" + r.tail + suffixTail(seg, 4, hash); }
             return r;
