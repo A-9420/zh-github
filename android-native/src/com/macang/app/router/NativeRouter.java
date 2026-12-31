@@ -56,6 +56,8 @@ public final class NativeRouter {
     // v6.12.7：缓存与额度总览 / 组织成员与团队
     public static final int STATUS = 38;
     public static final int ORG_PEOPLE = 39;
+    // v6.12.8：仓库收藏者 / 关注者名单
+    public static final int REPO_PEOPLE = 40;
 
     public static final class Route {
         public int kind = HOME;
@@ -173,6 +175,11 @@ public final class NativeRouter {
             else if ("branches".equals(r.tail)) r.kind = BRANCHES;
             else if ("labels".equals(r.tail)) r.kind = LABELS;
             else if ("newissue".equals(r.tail) || "new-issue".equals(r.tail)) r.kind = NEW_ISSUE;
+            // v6.12.8：收藏者 / 关注者（谁点了星标、谁在 watch）
+            else if ("stargazers".equals(r.tail) || "watchers".equals(r.tail)) {
+                r.kind = REPO_PEOPLE;
+                r.path = r.tail;
+            }
             // v6.12.5：代码浏览（/code[/a/b/c] 目录或文件，逐段取末段是否为文件由页面自己判）
             else if ("code".equals(r.tail)) {
                 r.kind = FILES;
