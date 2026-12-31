@@ -1,5 +1,6 @@
 package com.macang.app.page;
 
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.view.View;
@@ -103,12 +104,25 @@ public class FilePage extends Page {
         sz.setIcon("zip");
         sz.arrow = false;
         meta.add(sz);
+        RowItem cp = new RowItem(c);
+        cp.set("", "复制路径与链接", path);
+        cp.setIcon("link");
+        cp.right = "复制";
+        cp.subLines(1);
+        cp.divider = false;
+        cp.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                copy(full + "/blob/HEAD/" + path);
+                host.toast("已复制：" + path);
+            }
+        };
+        meta.add(cp);
         col.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         if (text.length() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             TextView body = new TextView(c);
-            body.setText(text);
+            body.setText(withLineNumbers(text));
             body.setTextSize(th.fontSp() - 3);
             body.setTextColor(th.text());
             body.setTypeface(Typeface.MONOSPACE);
@@ -136,6 +150,26 @@ public class FilePage extends Page {
             public void onRow(RowItem it) { host.openWeb("#/ghx/" + full + "/blob/" + path); }
         };
         return r;
+    }
+
+    /** v6.12.6：加行号（等宽 4 位右对齐 + 竖线），长文件也能对上位置 */
+    private static String withLineNumbers(String text) {
+        String[] ls = text.split("\n", -1);
+        StringBuilder b = new StringBuilder(text.length() + ls.length * 7);
+        for (int i = 0; i < ls.length; i++) {
+            String n = String.valueOf(i + 1);
+            for (int k = n.length(); k < 4; k++) b.append(' ');
+            b.append(n).append(" | ").append(ls[i]);
+            if (i < ls.length - 1) b.append('\n');
+        }
+        return b.toString();
+    }
+
+    private void copy(String s) {
+        try {
+            ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("macang", s));
+        } catch (Throwable e) { host.toast("复制失败"); }
     }
 
     /** base64 → UTF-8；含 NUL 或不可解时返回 null（判为二进制，不硬塞乱码） */
