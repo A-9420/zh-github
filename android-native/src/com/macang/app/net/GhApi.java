@@ -417,6 +417,37 @@ public final class GhApi {
         });
     }
 
+    /* ---------- v6.12.7：README / 组织成员与团队 / 语言限定搜索 ---------- */
+
+    /** 仓库 README（GET /repos/{full}/readme，返回 base64 content + path + name）；没有 README 时 404 */
+    public static void readme(String full, final ObjCb cb) {
+        getObj(API + "/repos/" + full + "/readme", "readme:" + full, cb);
+    }
+
+    /** 组织成员（GET /orgs/{org}/members） */
+    public static void orgMembers(String org, final ListCb cb) {
+        getList(API + "/orgs/" + q(org) + "/members?per_page=100", "orgm:" + org, 120000, cb);
+    }
+
+    /** 组织团队（GET /orgs/{org}/teams） */
+    public static void orgTeams(String org, final ListCb cb) {
+        getList(API + "/orgs/" + q(org) + "/teams?per_page=100", "orgt:" + org, 120000, cb);
+    }
+
+    /** 语言限定搜索：q=关键词 language:xx（和网页版「Languages」筛选同语义） */
+    public static void searchReposInLang(String kw, String lang, final ListCb cb) {
+        String bb = kw == null ? "" : kw.trim();
+        if (lang != null && lang.length() > 0) bb = bb + (bb.length() > 0 ? " " : "") + "language:" + lang;
+        final String url = API + "/search/repositories?q=" + q(bb) + "&sort=stars&order=desc&per_page=50";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(srItems(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
     /* ---------- v6.12.6：通知线程详情 / 问题与合并开关 / 附件删除 / 关注与粉丝 ---------- */
 
     /** 通知线程详情（GET /notifications/threads/{id}）：subject 里带 url/title/type，latest_comment_url 可看最后一跳 */
@@ -506,8 +537,11 @@ public final class GhApi {
     }
 
     /** 通知列表（只看未读线程） */
-    public static void notifications(final ListCb cb) {
-        Http.get(API + "/notifications?all=false&per_page=50", tok(), 30000, new Http.Cb() {
+    public static void notifications(final ListCb cb) { notifications(false, cb); }
+
+    /** v6.12.7：all=true 含已读线程（"已读历史"档） */
+    public static void notifications(final boolean all, final ListCb cb) {
+        Http.get(API + "/notifications?all=" + all + "&per_page=50", tok(), 30000, new Http.Cb() {
             public void done(Http.Resp r) {
                 noteRate(r);
                 if (r.ok()) cb.ok(toList(r.body), false);
