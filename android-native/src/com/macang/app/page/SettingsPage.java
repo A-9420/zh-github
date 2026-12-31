@@ -184,11 +184,14 @@ public class SettingsPage extends Page {
         r1.subLines(2);
         run.add(r1);
 
-        RowItem r2 = new RowItem(c);
-        r2.set("", "缓存快照", store.cacheStat());
+        RowItem r2 = new RowItem(c);            // v6.12.3：点进去按模块清，不再只有一个全清
+        r2.set("", "缓存快照", store.cacheStat() + "　·　点进去按模块清");
         r2.setIcon("broom");
-        r2.arrow = false;
+        r2.right = "管理";
         r2.subLines(2);
+        r2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new CachePage(host), false); }
+        };
         run.add(r2);
 
         RowItem r3 = new RowItem(c);
