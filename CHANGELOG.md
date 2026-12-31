@@ -1,3 +1,20 @@
+## v6.12.6 — 原生 · code 117（2026-12-31）
+
+六项一次改完：
+
+1. **代码搜索直达文件**：`CodeSearchPage` 命中行由 `openWeb("...?path=")` 改 `new FilePage(...)` —— v6.12.5 已有原生文件页，搜索却还把人甩回网页版，链路自相矛盾，本条修掉。
+2. **文件页行号 + 复制路径**：`withLineNumbers()` 加 4 位右对齐行号 + 竖线；新增「复制路径与链接」行（`{repo}/blob/HEAD/{path}` 进剪贴板）。
+3. **通知详情原生**：新增 `page/NotifyDetailPage.java` + `GhApi.thread`。先把标题/类型/仓库/原因/时间看清，再决定标已读；`entityPath()` 按 `subject.url` 形状分流到原生问题/合并/提交/发布页；`NotifyPage` 行点击改详情，`onShown` 重取同步已读。
+4. **问题关闭 / 重开**：`GhApi.setIssueState`（`PATCH /repos/{full}/issues/{n}`）+ `IssuePage` 状态行，按钮语义取当前 state 的反面。
+5. **合并请求关闭 / 重开**：`GhApi.setPullState`（`PATCH /pulls/{n}`）+ `PullPage` 状态行；**`merged_at` 非空时整块不渲染** —— 已合并的 PR 不接受 `state=open`，不给假按钮。
+6. **附件删除 + 关注粉丝列表**：`GhApi.deleteAsset`（`DELETE /releases/assets/{id}`）+ `ReleasesPage` 附件行**长按**确认删除（短按复制/安装语义不变），删后强制重取并清 `shaOfApk`；新增 `page/FollowPage.java` + `GhApi.following/followers`，`UserPage` 加「关注的人 / 粉丝」。
+
+深链：`#/ghx/notifications/{id}`、`#/ghx/user/{login}/following|followers`（新增 `NOTIFY_DETAIL / FOLLOWING / FOLLOWERS`）。
+
+产物：`dist/6.12.6/macang-v6.12.6-native.apk` 504 953 B / sha256 `4f20223e5174b440e95bd912f7ae81446a7806c55e837f602ad12729a9124065`；CDN `https://aka.doubaocdn.com/s/vscdjOpdsv`；Release `v6.12.6`（504932086）。静态门禁 15/15，版本一致性通过。
+
+真机验收未做（手机 USB 断连）。
+
 ## v6.12.5 — 原生 · code 116（2026-12-31）
 
 六项一次改完：
