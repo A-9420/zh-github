@@ -1,3 +1,19 @@
+## v6.12.29（code 140）· 2027-01-01
+
+本版是纯结构加固版：不新增用户功能面，把「路由一处改、出包有病就停、验机不被自己踩」这三件事钉死。
+
+1. **路由单一数据源（`router/NativeRouter`）** — `parse` 里原来散落一长串 `if ("x".equals(head)) { r.kind = K; return r; }`，五版下来越加越长、两份 org 分支还重复了一遍。现在收成 `HEADS` 静态别名表 + `private static void head(String alias, int kind)` 注册：`home/mine/settings/login/cloud/trend|hot|trending/new/stars/search/notifications/crash|crashlog|crash-log/updates/gists/packages/keys|ssh-keys/cache|caches/status/myissues|my-issues` 一条一行，新增别名只加一行；`notifications/{id}`、`ghx|repo` 两类多段分支提前判定，重复的 org 分支删掉。行为与 v6.12.28 一致，8 条路由全部复验落地。
+2. **出包前置闸（`tools/build-apk.sh`）** — 没库、没口令、口令打不开库三种情况一律 `rc=2` 且不出包，成功时打印 `[preflight] 证书 SHA-256: …`。实测：故意给错口令被正确拦下（v6.12.28 就是因为库丢在 `/tmp` 才发现得等打出来才炸）。
+3. **一键门禁（新增 `tools/preflight.sh`）** — 串跑 `check-version.sh` → `check-closure.py` → G1 `gate_check.py`，`--with-apk` 额外检签名库，任一步失败即停。
+4. **验机脚本扩面加固（`tools/verify/emu-matrix.ps1`，225 → 293 行）** — ① 路由从 5 条扩到 8 条（新增 `stars` / `notifications` / `ssh-keys`，专防 HEADS 重构误伤）② **单实例锁**：同一台设备只允许一份脚本，第二份直接退出码 3 ③ 焦点判据加重试（最多 3 秒），并承认「`mCurrentFocus=null` + 恰好 1 条 NativeActivity 记录」也算落地 ④ 截图前等焦点落到本包、再等画面不是纯黑（最多 10 秒），否则证据是黑图。
+5. **一条新根因定责（T30）** — 前三次跑全都退出码 2、且出现「跑着跑着包从设备消失 / `Activity class does not exist`」。查设备日志：`am_kill … due to deletePackageX`，删包发生在 install 之后十几秒，且同一时刻还有另一份脚本处在它自己的第一步 `uninstall`。定责结论：**同一台设备上并行跑了两份验机脚本，一份装、另一份卸，互删**（前几次由后台任务超时后残留的 pwsh 进程造成）。已用单实例锁堵住；清掉残留进程后单跑一次即全绿。
+
+门禁：`javac` 零错误（86 个源文件）；dex 关键类命中（`NativeRouter`/`NativeActivity`/`CrashLogPage`/`LoginPage`）；`check-version.sh` 6.12.29/140 通过；`check-closure.py` 台账 0 违规；G1 见下方门禁段；签名证书指纹仍为 `524a5b0f…84daf4`（与 v6.12.28 同证书）。
+
+自建设备终态（AVD `abpro` / Android 14 x86_64 / 1080×2340@440）：`RESULT launch=OK route=OK single=OK crash=0 back=OK crashpage=OK login=OK`，退出码 0；8 条路由全落 `NativeActivity`；矩阵后 `NativeActivity 1 / MainActivity 0`、pid 活着；Native Heap 24 056 KB（PSS 27 252 KB）；logcat 无 FATAL/VerifyError/ClassNotFound/NoSuchMethod。
+
+产物：`macang-v6.12.29-native.apk`（623 737 B，`sha256 83c91fa219fbb5625014532ee7c7b9e81f6ac5139f17a4508994f6dd2548ea83`）。
+
 ## v6.12.28（code 139）· 2027-01-01
 
 上一版自建设备跑出的 D10/T26 修完，顺手把「验机能复跑、结论能追溯」这两件事补齐：
