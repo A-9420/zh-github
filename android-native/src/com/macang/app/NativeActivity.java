@@ -479,6 +479,13 @@ public class NativeActivity extends Activity {
                 open(new UserPage(this, r.owner), false);
                 open(new com.macang.app.page.FollowPage(this, r.owner, com.macang.app.page.FollowPage.MODE_FOLLOWERS), false);
                 break;
+            case NativeRouter.STATUS:
+                open(new com.macang.app.page.StatusPage(this), false);
+                break;
+            case NativeRouter.ORG_PEOPLE:
+                open(new com.macang.app.page.OrgPage(this, r.owner), false);
+                open(new com.macang.app.page.OrgPeoplePage(this, r.owner, r.tail), false);
+                break;
             case NativeRouter.CACHE:
                 open(new com.macang.app.page.CachePage(this), false);
                 break;
