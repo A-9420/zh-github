@@ -29,6 +29,8 @@ public class NotifyPage extends Page {
     private String err = "";
     private int done = 0;
     private boolean all = false;          // v6.12.7：true=含已读历史
+    // v6.12.8：按仓库分组的展开态（只存内存，默认全展开，不碰用户持久化）
+    private final java.util.HashMap<String, Boolean> openRepos = new java.util.HashMap<String, Boolean>();
 
     public NotifyPage(NativeActivity h) {
         super(h);
@@ -79,44 +81,68 @@ public class NotifyPage extends Page {
         seg.addView(allBtn, alp2);
         col.addView(seg, segLp);
 
-        if (items.size() > 0 && !all) {
-            TextView allClear = Ui.button(c, th, "全部标为已读（" + items.size() + "）");
-            allClear.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { markAll(); }
-            });
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
-            alp.topMargin = Ui.dpi(c, 10);
-            col.addView(allClear, alp);
+        // v6.12.8：改成「按仓库分组、可折叠」，并且修掉一个硬缺陷 ——
+        // 原来整块列表挂在 `items.size() > 0 && !all` 里，切到「全部」档虽然把数据取回来了却一条都不渲染。
+        if (items.size() > 0) {
+            if (!all) {
+                TextView allClear = Ui.button(c, th, "全部标为已读（" + items.size() + "）");
+                allClear.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { markAll(); }
+                });
+                LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+                alp.topMargin = Ui.dpi(c, 10);
+                col.addView(allClear, alp);
+            }
 
+            // 按仓库分组（LinkedHashMap 保住「最近一条在前」的组序）
+            java.util.LinkedHashMap<String, List<Map<String, Object>>> groups =
+                    new java.util.LinkedHashMap<String, List<Map<String, Object>>>();
+            for (Map<String, Object> m : items) {
+                String rn = Json.str(Json.obj(m.get("repository")), "full_name");
+                if (rn.length() == 0) rn = "（不属于某个仓库）";
+                List<Map<String, Object>> g2 = groups.get(rn);
+                if (g2 == null) { g2 = new ArrayList<Map<String, Object>>(); groups.put(rn, g2); }
+                g2.add(m);
+            }
             col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
-            GroupCard g = new GroupCard(c);
-            g.title("未读", items.size(), false, true);
-            g.head.setVisibility(View.GONE);
-            for (final Map<String, Object> m : items) {
-                Map<String, Object> sub = Json.obj(m.get("subject"));
-                Map<String, Object> rep = Json.obj(m.get("repository"));
-                String full = Json.str(rep, "full_name");
-                String subTitle = Json.str(sub, "title");
-                String type = Json.str(sub, "type");
-                String reason = reasonOf(Json.str(m, "reason"));
-                RowItem r = new RowItem(c);
-                r.set("", full.length() > 0 ? full : "（通知）",
-                        (type.length() > 0 ? "[" + type + "] " : "") + subTitle + "\n" + reason);
-                r.subLines(2);
-                r.setIcon("bell");
-                r.subLines(2);
-                r.right = all && Json.str(m, "last_read_at").length() > 0 ? "已读" : "详情";
-                r.onRow = new RowItem.OnRow() {
-                    public void onRow(RowItem it) {
-                        // v6.12.6：先看再决定标已读（原来点一下就划过，线索直接没了）
-                        String tid = Json.str(m, "id");
-                        if (tid.length() == 0) { markOne(tid); return; }
-                        host.open(new NotifyDetailPage(host, tid), false);
+            for (final Map.Entry<String, List<Map<String, Object>>> en : groups.entrySet()) {
+                final String rn = en.getKey();
+                List<Map<String, Object>> list = en.getValue();
+                final GroupCard g = new GroupCard(c);
+                boolean open = openState(rn);        // 默认展开；用户点过的按记忆来
+                g.title(rn, list.size(), true, open);
+                g.head.onHead = new GroupCard.OnHead() {
+                    public void onHead(int a) {
+                        openRepos.put(rn, !openState(rn));
+                        g.collapsed(!openState(rn));
                     }
                 };
-                g.add(r);
+                g.collapsed(!open);
+                for (final Map<String, Object> m : list) {
+                    Map<String, Object> sub = Json.obj(m.get("subject"));
+                    String subTitle = Json.str(sub, "title");
+                    String type = Json.str(sub, "type");
+                    String reason = reasonOf(Json.str(m, "reason"));
+                    RowItem r = new RowItem(c);
+                    r.set("", subTitle.length() > 0 ? subTitle : "（这条通知没有标题）",
+                            (type.length() > 0 ? type : "通知") + "　·　" + reason);
+                    r.setIcon("bell");
+                    r.subLines(1);
+                    r.right = all && Json.str(m, "last_read_at").length() > 0 ? "已读" : "详情";
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            // v6.12.6：先看再决定标已读（原来点一下就划过，线索直接没了）
+                            String tid = Json.str(m, "id");
+                            if (tid.length() == 0) { markOne(tid); return; }
+                            host.open(new NotifyDetailPage(host, tid), false);
+                        }
+                    };
+                    g.add(r);
+                }
+                LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+                glp.topMargin = Ui.dpi(c, 8);
+                col.addView(g, glp);
             }
-            col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
@@ -142,6 +168,11 @@ public class NotifyPage extends Page {
         done = 0;
         err = "";
         load();
+    }
+
+    private boolean openState(String repo) {
+        Boolean b = openRepos.get(repo);
+        return b == null ? true : b.booleanValue();
     }
 
     private String reasonOf(String k) {
