@@ -104,6 +104,18 @@ public class FilePage extends Page {
         sz.setIcon("zip");
         sz.arrow = false;
         meta.add(sz);
+        // v6.12.9：这个文件的提交历史（/commits?path=...）原来只能去网页版翻
+        RowItem hist = new RowItem(c);
+        hist.set("", "这个文件的提交历史", "谁在什么时候动过这个文件（原生列表）");
+        hist.setIcon("commit");
+        hist.right = "历史";
+        hist.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                host.open(new CommitsPage(host, full, path), false);
+            }
+        };
+        meta.add(hist);
+
         RowItem cp = new RowItem(c);
         cp.set("", "复制路径与链接", path);
         cp.setIcon("link");
