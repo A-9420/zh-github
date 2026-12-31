@@ -48,7 +48,13 @@ public final class GhApi {
     }
 
     public static void releases(String full, final ListCb cb) {
-        getList(API + "/repos/" + full + "/releases?per_page=30", "rel:" + full, 60000, cb);
+        releasesPaged(full, 1, cb);
+    }
+
+    /** v6.12.9：发布列表分页（per_page=30 + page） */
+    public static void releasesPaged(String full, int page, final ListCb cb) {
+        getList(API + "/repos/" + full + "/releases?per_page=30&page=" + page,
+                "rel:" + full + ":" + page, 60000, cb);
     }
 
     /* ---------- v6.1.0 新增：云端 / 热门 / 建仓 / 建 Release ---------- */
@@ -205,9 +211,22 @@ public final class GhApi {
         getObj(API + "/users/" + q(login), "user:" + login, cb);
     }
 
-    /** 仓库提交列表（最近 30 条） */
+    /** 仓库提交列表（最近 30 条）—— 第 1 页 */
     public static void commits(String full, final ListCb cb) {
-        getList(API + "/repos/" + full + "/commits?per_page=30", "cmts:" + full, 60000, cb);
+        commitsPaged(full, 1, cb);
+    }
+
+    /** v6.12.9：提交列表分页（per_page=30 + page），滚到底续页 */
+    public static void commitsPaged(String full, int page, final ListCb cb) {
+        getList(API + "/repos/" + full + "/commits?per_page=30&page=" + page,
+                "cmts:" + full + ":" + page, 60000, cb);
+    }
+
+    /** v6.12.9：单个文件的提交历史（GET /repos/{full}/commits?path=...），path 需逐段编码 */
+    public static void commitsOfPath(String full, String path, int page, final ListCb cb) {
+        String p2 = path == null ? "" : path.replaceAll("^/+", "");
+        getList(API + "/repos/" + full + "/commits?path=" + encodePath(p2) + "&per_page=30&page=" + page,
+                "cmtsp:" + full + ":" + p2 + ":" + page, 60000, cb);
     }
 
     /** 合并请求列表（state = open / closed / all）—— 第 1 页 */
@@ -675,6 +694,84 @@ public final class GhApi {
                 st.putCache(key, Json.write(cal), System.currentTimeMillis());
                 cb.ok(cal, false);
             }
+        });
+    }
+
+    /* ---------- v6.12.9：问题筛选 / 问题搜索 / PR 评审 / 线程订阅 ---------- */
+
+    /**
+     * 问题列表带筛选（服务端过滤：labels 逗号分隔多标签、assignee 指派人、state）。
+     * 原来列表只有 state 一档，想「只看 bug 标签且指派给我的」只能开网页版。
+     */
+    public static void issuesFiltered(String full, String state, String labels, String assignee,
+                                     final int page, final ListCb cb) {
+        String st2 = state == null || state.length() == 0 ? "open" : state;
+        StringBuilder u = new StringBuilder(API + "/repos/" + full + "/issues?state=" + q(st2)
+                + "&per_page=30&page=" + page + "&sort=updated");
+        String lb = labels == null ? "" : labels.trim();
+        if (lb.length() > 0) u.append("&labels=").append(q(lb));
+        String as = assignee == null ? "" : assignee.trim();
+        if (as.length() > 0) u.append("&assignee=").append(q(as));
+        Http.get(u.toString(), tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                List<Map<String, Object>> only = new ArrayList<Map<String, Object>>();
+                for (Map<String, Object> m : toList(r.body)) {
+                    if (m.get("pull_request") != null) continue;      // issues 接口会混进 PR
+                    only.add(m);
+                }
+                cb.ok(only, false);
+            }
+        });
+    }
+
+    /**
+     * 关键词搜问题（GET /search/issues?q=repo:{full} is:issue 关键词）。
+     * 注意：仓库问题列表接口不支持自由文本 q，只有搜索接口能按关键词过滤 —— 这是两条不同链路。
+     */
+    public static void searchIssues(String full, String kw, final int page, final ListCb cb) {
+        String k = kw == null ? "" : kw.trim();
+        String query = "repo:" + full + " is:issue" + (k.length() > 0 ? " " + k : "");
+        String url = API + "/search/issues?q=" + q(query) + "&per_page=30&page=" + page
+                + "&sort=updated&order=desc";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(srItems(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** PR 评审（GET /pulls/{n}/reviews）：谁批了、谁提了修改意见、谁只留了评论 */
+    public static void pullReviews(String full, int num, final ListCb cb) {
+        getList(API + "/repos/" + full + "/pulls/" + num + "/reviews?per_page=50",
+                "prrev:" + full + ":" + num, 60000, cb);
+    }
+
+    /** 单条通知线程的订阅状态（GET /notifications/threads/{id}/subscription）：subscribed / ignored */
+    public static void threadSubscription(String id, final Http.Cb cb) {
+        Http.get(API + "/notifications/threads/" + q(id) + "/subscription", tok(), 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 设置线程订阅（PUT）：只改 ignored（静音）时不带 subscribed，避免把「取消订阅」又订回来 */
+    public static void setThreadSubscription(String id, boolean ignored, final Http.Cb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("ignored", ignored);
+        Http.req("PUT", API + "/notifications/threads/" + q(id) + "/subscription", tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 取消这条线程的订阅（DELETE /notifications/threads/{id}/subscription） */
+    public static void deleteThreadSubscription(String id, final Http.Cb cb) {
+        Http.req("DELETE", API + "/notifications/threads/" + q(id) + "/subscription", tok(), null,
+                null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
         });
     }
 
