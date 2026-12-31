@@ -85,7 +85,8 @@ public class FilePage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { data = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); data = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -98,7 +99,7 @@ public class FilePage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (data == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取文件…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -361,17 +362,34 @@ public class FilePage extends Page {
             TextView w = Ui.label(c, th, why);
             w.setTextColor(th.sub());
             col.addView(w, new LinearLayout.LayoutParams(-1, -2));
-            col.addView(webRow(c), new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
+            col.addView(webRow(c), new LinearLayout.LayoutParams(-1, -2));
+            col.addView(rawRow(c), new LinearLayout.LayoutParams(-1, -2));
         }
         return sv;
     }
 
     private RowItem webRow(Context c) {
+        // v6.12.31：这里原来是「在网页版打开」。现在给两条原生路径：
+        // 1) 看这个文件的提交历史（CommitsPage 支持 path 过滤）；2) 下载原始文件（系统浏览器）
         RowItem r = new RowItem(c);
-        r.set("", "在网页版打开", "需要渲染 / 下载 / 看历史时走这条路");
-        r.setIcon("link");
+        r.set("", "看这个文件的提交历史", "只看改过这个路径的提交");
+        r.setIcon("commit");
+        r.right = "历史";
         r.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/" + full + "/blob/" + path); }
+            public void onRow(RowItem it) { host.open(new CommitsPage(host, full, path), false); }
+        };
+        return r;
+    }
+
+    private RowItem rawRow(Context c) {
+        RowItem r = new RowItem(c);
+        r.set("", "下载原始文件", "raw.githubusercontent.com/{owner}/{repo}/HEAD/{path}");
+        r.setIcon("download");
+        r.right = "下载";
+        r.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                host.openExternal("https://raw.githubusercontent.com/" + full + "/HEAD/" + path);
+            }
         };
         return r;
     }
