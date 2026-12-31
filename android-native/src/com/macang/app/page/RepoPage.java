@@ -343,6 +343,37 @@ public class RepoPage extends Page {
         ops.title("", -1, false, false);
         ops.head.setVisibility(View.GONE);
         final String hx = "#/ghx/" + full;
+        // v6.12.18：两个复制入口 —— 克隆地址（git clone 用）与仓库主页链接（发给别人用）
+        RowItem cl = new RowItem(c);
+        cl.set("", "复制克隆地址", "https://github.com/" + full + ".git　·　粘到 git clone 后面");
+        cl.setIcon("link");
+        cl.right = "复制";
+        cl.subLines(2);
+        cl.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-clone",
+                        "https://github.com/" + full + ".git"));
+                host.toast("克隆地址已复制");
+            }
+        };
+        ops.add(cl);
+        RowItem home = new RowItem(c);
+        home.set("", "复制仓库链接", "https://github.com/" + full);
+        home.setIcon("globe");
+        home.right = "复制";
+        home.subLines(2);
+        home.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-repo",
+                        "https://github.com/" + full));
+                host.toast("仓库链接已复制");
+            }
+        };
+        ops.add(home);
         // v6.12.0：星标改原生（GET /user/starred 判状态，PUT/DELETE 切换），不再甩回网页版
         final RowItem starRow = new RowItem(c);
         starRow.set("", starKnown ? (starred ? "取消星标" : "星标这个仓库")
