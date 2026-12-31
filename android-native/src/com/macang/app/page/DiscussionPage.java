@@ -47,7 +47,8 @@ public class DiscussionPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { d = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); d = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -60,7 +61,7 @@ public class DiscussionPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (d == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取讨论…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
