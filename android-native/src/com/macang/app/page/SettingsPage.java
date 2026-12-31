@@ -202,6 +202,50 @@ public class SettingsPage extends Page {
         };
         run.add(r2);
 
+        // v6.12.11：缓存与请求面板（请求几次、失败几次、平均/最慢多久、最近一条是什么）
+        RowItem q1 = new RowItem(c);
+        q1.set("", "请求统计", com.macang.app.core.Http.reqStats());
+        q1.setIcon("trend");
+        q1.arrow = false;
+        q1.subLines(2);
+        run.add(q1);
+
+        RowItem q2 = new RowItem(c);
+        q2.set("", "最近一次请求", com.macang.app.core.Http.reqLast());
+        q2.setIcon("server");
+        q2.arrow = false;
+        q2.subLines(2);
+        run.add(q2);
+
+        RowItem q3 = new RowItem(c);
+        q3.set("", "清零请求统计", "只清计数，不动缓存与登录态");
+        q3.setIcon("broom");
+        q3.right = "清零";
+        q3.subLines(1);
+        q3.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                com.macang.app.core.Http.resetStats();
+                host.toast("请求统计已清零");
+                host.rebuild();
+            }
+        };
+        run.add(q3);
+
+        RowItem q4 = new RowItem(c);
+        q4.set("", "清空全部缓存", store.cacheStat() + "　·　清完要重新联网取");
+        q4.setIcon("broom");
+        q4.danger = true;
+        q4.right = "全清";
+        q4.subLines(2);
+        q4.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                store.clearCache();
+                host.toast("缓存已清空");
+                host.rebuild();
+            }
+        };
+        run.add(q4);
+
         RowItem r3 = new RowItem(c);
         r3.set("", "接口额度", com.macang.app.net.GhApi.rateText());
         r3.setIcon("bolt");
