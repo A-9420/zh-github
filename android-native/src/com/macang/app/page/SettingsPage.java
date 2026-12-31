@@ -24,6 +24,10 @@ public class SettingsPage extends Page {
     private Map<String, Object> buckets = null;
     private boolean rateBusy = false;
     private String rateErr = "";
+    // v6.12.15：令牌自检（login + x-oauth-scopes 头）
+    private Map<String, Object> tokenInfo = null;
+    private boolean tokenBusy = false;
+    private String tokenErr = "";
 
     public String title() { return "外观与主题"; }
 
@@ -335,6 +339,93 @@ public class SettingsPage extends Page {
         rk.add(rr);
         col.addView(rk, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.15：令牌权限自检（scope 来自响应头，不是猜的）
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "令牌权限自检"), new LinearLayout.LayoutParams(-1, -2));
+        GroupCard tk = new GroupCard(c);
+        tk.title("", -1, false, false);
+        tk.head.setVisibility(View.GONE);
+        if (tokenErr.length() > 0) {
+            RowItem te = new RowItem(c);
+            te.set("", tokenErr, "点一下重查");
+            te.setIcon("info");
+            te.iconColor = th.danger();
+            te.right = "重试";
+            te.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { tokenErr = ""; tokenInfo = null; loadToken(); }
+            };
+            tk.add(te);
+        } else if (tokenInfo == null) {
+            RowItem tb = new RowItem(c);
+            tb.set("", tokenBusy ? "正在核对…" : "还没核对", "读 /user 与响应头里的授权范围，不消耗额度感知不到");
+            tb.setIcon("key");
+            tb.arrow = false;
+            tk.add(tb);
+            if (!tokenBusy) loadToken();
+        } else {
+            String login = com.macang.app.core.Json.str(tokenInfo, "login");
+            String scopes = com.macang.app.core.Json.str(tokenInfo, "_scopes", "");
+            RowItem who = new RowItem(c);
+            who.set("", "@" + (login.length() > 0 ? login : "?"),
+                    "令牌识别到的账号 · 仓库数 " + com.macang.app.core.Json.i(tokenInfo, "public_repos", 0)
+                            + " 公开 / " + com.macang.app.core.Json.i(tokenInfo, "total_private_repos", 0) + " 私有");
+            who.setIcon("user");
+            who.arrow = false;
+            who.subLines(2);
+            tk.add(who);
+            if (scopes.trim().length() == 0) {
+                RowItem ns = new RowItem(c);
+                ns.set("", "读不到授权范围", "细粒度令牌不返回 x-oauth-scopes；这不等于没有权限，只是无法自查");
+                ns.setIcon("info");
+                ns.arrow = false;
+                ns.subLines(2);
+                tk.add(ns);
+            } else {
+                String[] arr = scopes.split(",");
+                for (int i = 0; i < arr.length; i++) {
+                    final String sc = arr[i].trim();
+                    if (sc.length() == 0) continue;
+                    RowItem sr = new RowItem(c);
+                    boolean risky = "repo".equals(sc) || "delete_repo".equals(sc) || "admin:org".equals(sc)
+                            || "write:org".equals(sc) || "admin:public_key".equals(sc);
+                    sr.set(risky ? "!" : "●", scopeName(sc), scopeUse(sc) + (risky ? "　·　范围偏大" : ""));
+                    sr.setIcon("key");
+                    if (risky) sr.iconColor = th.danger();
+                    sr.right = sc;
+                    sr.subLines(2);
+                    sr.arrow = false;
+                    sr.divider = i < arr.length - 1;
+                    tk.add(sr);
+                }
+                // 缺哪些常用 scope
+                StringBuilder miss = new StringBuilder();
+                if (scopes.indexOf("repo") < 0) miss.append("repo（私有仓读写）");
+                if (scopes.indexOf("gist") < 0) miss.append(miss.length() > 0 ? "、" : "").append("gist（代码片段）");
+                if (scopes.indexOf("read:org") < 0) miss.append(miss.length() > 0 ? "、" : "").append("read:org（组织与团队）");
+                if (scopes.indexOf("notifications") < 0) miss.append(miss.length() > 0 ? "、" : "").append("notifications（通知读取）");
+                RowItem mrow = new RowItem(c);
+                mrow.set("", miss.length() == 0 ? "常用权限齐全" : "缺少的常用权限",
+                        miss.length() == 0 ? "私有仓、片段、组织、通知都能用" : miss + " —— 对应功能会 404/403");
+                mrow.setIcon(miss.length() == 0 ? "check" : "info");
+                if (miss.length() > 0) mrow.iconColor = th.danger();
+                mrow.arrow = false;
+                mrow.subLines(3);
+                mrow.divider = false;
+                tk.add(mrow);
+            }
+        }
+        RowItem tkR = new RowItem(c);
+        tkR.set("", "重新核对", "换了令牌之后点一下");
+        tkR.setIcon("refresh");
+        tkR.right = tokenBusy ? "查中" : "刷新";
+        tkR.subLines(1);
+        tkR.divider = false;
+        tkR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { tokenInfo = null; tokenErr = ""; loadToken(); }
+        };
+        tk.add(tkR);
+        col.addView(tk, new LinearLayout.LayoutParams(-1, -2));
+
         // v6.12.2：接口日志入口（失败请求的环形记录，出问题不必靠复现）
         GroupCard logCard = new GroupCard(c);
         logCard.title("", -1, false, false);
@@ -356,6 +447,49 @@ public class SettingsPage extends Page {
     }
 
     public void onShown() { host.refreshChrome(); }
+
+    private void loadToken() {
+        tokenBusy = true;
+        com.macang.app.net.GhApi.tokenCheck(new com.macang.app.net.GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                tokenBusy = false;
+                tokenInfo = item;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                tokenBusy = false;
+                tokenErr = "自检失败：" + com.macang.app.net.GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    private static String scopeName(String sc) {
+        if ("repo".equals(sc)) return "仓库读写（含私有）";
+        if (sc.startsWith("read:org")) return "读组织与团队";
+        if (sc.startsWith("write:org")) return "写组织";
+        if (sc.startsWith("admin:org")) return "组织管理";
+        if ("gist".equals(sc)) return "代码片段";
+        if ("notifications".equals(sc)) return "通知读取";
+        if ("user".equals(sc)) return "读个人资料";
+        if (sc.startsWith("delete_repo")) return "删除仓库";
+        if (sc.startsWith("workflow")) return "改工作流文件";
+        if (sc.startsWith("read:packages") || sc.startsWith("write:packages")) return "包管理";
+        return sc;
+    }
+
+    private static String scopeUse(String sc) {
+        if ("repo".equals(sc)) return "私有仓/议题/PR/发布全都能用；范围最大，泄漏后果也最大";
+        if (sc.startsWith("read:org")) return "组织成员、团队列表";
+        if (sc.startsWith("write:org")) return "改组织成员关系";
+        if (sc.startsWith("admin:org")) return "组织级管理，一般不需要";
+        if ("gist".equals(sc)) return "代码片段列表与详情";
+        if ("notifications".equals(sc)) return "通知列表与已读/已完成";
+        if ("user".equals(sc)) return "读你本人的资料（登录名、头像）";
+        if (sc.startsWith("delete_repo")) return "删仓库；不给也能正常用";
+        if (sc.startsWith("workflow")) return "推送 .github/workflows";
+        return "按 GitHub 文档定义";
+    }
 
     /** v6.12.12：一行额度（剩余 / 上限 / 重置时刻），重置按本地时间显示 */
     private RowItem rateRow(Context c, String label, Map<String, Object> o) {
