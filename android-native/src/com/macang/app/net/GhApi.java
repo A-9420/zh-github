@@ -1167,6 +1167,85 @@ public final class GhApi {
         });
     }
 
+    /* ---------- v6.12.22：包管理 / 安全告警 / Gist 编辑 / Release 编辑 / 全站代码搜索 ---------- */
+
+    /** 我的包（/user/packages，需要 read:packages 范围；没有就 403，页面要如实说） */
+    public static void packages(int page, final ListCb cb) {
+        getList(API + "/user/packages?per_page=30&page=" + page, "pkgs:" + page, 60000, cb);
+    }
+
+    /** Dependabot 告警（/repos/{full}/dependabot/alerts，需 dependabot_alerts 权限） */
+    public static void dependabotAlerts(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/dependabot/alerts?state=open&per_page=30",
+                "dep:" + full, 30000, cb);
+    }
+
+    /** Secret scanning 告警（需 secret_scanning_alerts 权限） */
+    public static void secretAlerts(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/secret-scanning/alerts?state=open&per_page=30",
+                "sec:" + full, 30000, cb);
+    }
+
+    /** 改 Gist：描述 / 可见性 / 单个文件内容（PATCH /gists/{id}） */
+    public static void patchGist(String id, String desc, Boolean pub, String fileName, String content,
+                                 final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        if (desc != null) b.put("description", desc);
+        if (pub != null) b.put("public", pub);
+        if (fileName != null && fileName.length() > 0) {
+            Map<String, Object> f = new LinkedHashMap<String, Object>();
+            f.put("content", content == null ? "" : content);
+            Map<String, Object> files = new LinkedHashMap<String, Object>();
+            files.put(fileName, f);
+            b.put("files", files);
+        }
+        Http.req("PATCH", API + "/gists/" + id, tok(), Json.write(b),
+                "application/vnd.github+json", 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 删 Gist（DELETE /gists/{id}，需 gist 范围；204 = 成功） */
+    public static void deleteGist(String id, final Http.Cb cb) {
+        Http.req("DELETE", API + "/gists/" + id, tok(), null, "application/vnd.github+json", 20000,
+                new Http.Cb() {
+                    public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+                });
+    }
+
+    /** 改 Release 的标题 / 说明 / 预发布（PATCH /releases/{id}；tag_name 也能改，但会动到引用，不在这里放开） */
+    public static void patchRelease(String full, long id, String name, String body, Boolean prerelease,
+                                    final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        if (name != null) b.put("name", name);
+        if (body != null) b.put("body", body);
+        if (prerelease != null) b.put("prerelease", prerelease);
+        Http.req("PATCH", API + "/repos/" + full + "/releases/" + id, tok(), Json.write(b),
+                "application/vnd.github+json", 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 全站代码搜索（/search/code，需登录；结果给「仓库 / 路径」），GitHub 只索引默认分支 */
+    public static void searchCodeAll(String kw, final ListCb cb) {
+        String k = kw == null ? "" : kw.trim();
+        Http.get(API + "/search/code?q=" + q(k) + "&per_page=30", tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(srItems(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
     private static Http.Resp emptyResp(String msg) {
         Http.Resp r = new Http.Resp();
         r.code = 0;
