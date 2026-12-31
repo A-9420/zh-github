@@ -1,7 +1,14 @@
 {
  "updated": "2026-12-31",
- "note": "v6.12.17 原生版：折叠记忆 / ref 提示 / 直链 / 草稿明示 / 二次确认 / 字数",
+ "note": "v6.12.18 原生版：?ref 深链 / 最近搜索 / 链接复制 / 空态说明 / 最慢 5 次",
  "items": [
+  {
+   "tag": "v6.12.18",
+   "name": "macang-v6.12.18-native.apk",
+   "size": 586873,
+   "sha256": "fbac22871552102ccc1b8208a7de882f902546902951e96c413da13b35452b63",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.18/macang-v6.12.18-native.apk"
+  },
   {
    "tag": "v6.12.17",
    "name": "macang-v6.12.17-native.apk",
