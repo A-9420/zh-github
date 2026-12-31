@@ -1,3 +1,22 @@
+## v6.12.7 — 原生 · code 118（2026-12-31）
+
+六项一次改完：
+
+1. **通知两档**：`GhApi.notifications` 加 `all` 重载（原来写死 `all=false`，已读掉的通知在原生侧永久查不到）。`NotifyPage` 加「未读 / 全部」分段，全部档已读条目标「已读」，只有未读档显示「全部标为已读」。
+2. **README 顶部**：`GhApi.readme`（`/repos/{full}/readme`）+ `RepoPage` README 卡：纯文本折 12 行、可展开/收起、可复制；404 时 `readmeDone=true` 不反复重试。
+3. **评论引用**：`IssuePage` / `PullPage` 评论行点击生成 `> @作者 写道：` 引用块插到草稿最前（消费后置空，只插一次）；`draft/cmtDraft` + `TextWatcher` 保草稿，rebuild 不丢字。
+4. **PR 原生评论**：`PullPage` 补回复框 —— v6.12.5 只补了问题页，PR 一直只能去网页版回。走同一个 `/issues/{n}/comments`。
+5. **组织成员 / 团队**：新增 `page/OrgPeoplePage.java` + `GhApi.orgMembers / orgTeams`；成员进原生主页，团队进网页版团队页（如实标注，不假装原生）；`OrgPage` 加两行入口。
+6. **搜索三档 + 总览页**：`GhApi.searchReposInLang`（`language:` 限定）+ `SearchPage` 第三档；新增 `page/StatusPage.java` 一屏看额度剩余/重置时刻、缓存分组、线程池、令牌、版本，并给按模块清缓存与接口日志入口。
+
+防坑：`PullPage` 里 `draft` 已被「草稿 PR」的 boolean 占用，评论草稿改名 `cmtDraft`（否则 `setText` 收到 boolean 编译不过）；引用块插完必须置空 `quote`，不然每次 rebuild 再插一层。
+
+深链：`#/ghx/status`、`#/ghx/org/{org}/members|teams`（新增 `STATUS / ORG_PEOPLE`）。
+
+产物：`dist/6.12.7/macang-v6.12.7-native.apk` 513 145 B / sha256 `e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084`；CDN `https://aka.doubaocdn.com/s/mfXD3jAiqt`；Release `v6.12.7`（504935558）。静态门禁 15/15，版本一致性通过。
+
+真机验收未做（手机 USB 断连）。
+
 ## v6.12.6 — 原生 · code 117（2026-12-31）
 
 六项一次改完：
