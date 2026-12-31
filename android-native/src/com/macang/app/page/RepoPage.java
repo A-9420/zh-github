@@ -39,6 +39,9 @@ public class RepoPage extends Page {
     private Map<String, Object> lastRun = null;
     private boolean runDone = false, runBusy = false;
     private String runErr = "";
+    // v6.12.12：最近一次发布摘要（标签 / 时间 / 预发布 / 资产数）
+    private Map<String, Object> lastRel = null;
+    private boolean relDone = false, relBusy = false;
 
     public RepoPage(NativeActivity h, String full) {
         super(h);
@@ -183,6 +186,36 @@ public class RepoPage extends Page {
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "关于"), new LinearLayout.LayoutParams(-1, -2));
         col.addView(aboutCard(c), new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.12：最近一次发布摘要
+        if (relDone && lastRel != null) {
+            col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+            col.addView(GroupCard.section(c, "最近发布"), new LinearLayout.LayoutParams(-1, -2));
+            GroupCard relG = new GroupCard(c);
+            relG.title("", -1, false, false);
+            relG.head.setVisibility(View.GONE);
+            String tag = Json.str(lastRel, "tag_name");
+            String rname = Json.str(lastRel, "name");
+            String published = Json.str(lastRel, "published_at");
+            boolean pre = Json.bool(lastRel, "prerelease", false);
+            boolean draft = Json.bool(lastRel, "draft", false);
+            java.util.List<Object> assets = Json.arr(lastRel.get("assets"));
+            RowItem relRow = new RowItem(c);
+            relRow.set("", tag.length() > 0 ? tag : "（无标签）",
+                    (rname.length() > 0 && !rname.equals(tag) ? rname + "　·　" : "")
+                            + (draft ? "草稿 · 未发布" : (pre ? "预发布" : "正式发布"))
+                            + (published.length() >= 10 ? "　·　" + published.substring(0, 10) : "")
+                            + "　·　资产 " + assets.size() + " 个");
+            relRow.setIcon("tag");
+            relRow.right = draft ? "草稿" : (pre ? "预发布" : "最新");
+            relRow.subLines(2);
+            relRow.divider = false;
+            relRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { host.open(new ReleasesPage(host, full), false); }
+            };
+            relG.add(relRow);
+            col.addView(relG, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         // v6.12.11：最新一次运行摘要（结论 / 分支 / 事件 / 耗时，直达运行记录）
         if (runErr.length() > 0 || lastRun != null) {
@@ -392,6 +425,7 @@ public class RepoPage extends Page {
         if (langs == null && !langsBusy) loadLangs();
         if (!readmeDone && !readmeBusy) loadReadme();
         if (!runDone && !runBusy) loadLatestRun();
+        if (!relDone && !relBusy) loadLatestRelease();
         if (!starKnown && !starBusy) loadStar();
         if (!watchKnown && !watchBusy) loadWatch();
         return sv;
@@ -617,6 +651,26 @@ public class RepoPage extends Page {
         for (int i = 0; i < lines; i++) { b.append(ls[i]); if (i < lines - 1) b.append('\n'); }
         b.append("\n…");
         return b.toString();
+    }
+
+    /** v6.12.12：读最近一次发布（首条即最新；仓库没有发布就干脆不显示这一块） */
+    private void loadLatestRelease() {
+        relBusy = true;
+        GhApi.releasesPaged(full, 1, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                relBusy = false;
+                relDone = true;
+                lastRel = list.size() > 0 ? list.get(0) : null;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                relBusy = false;
+                relDone = true;          // 失败不显示摘要卡，也不打扰用户（仓库页已有入口）
+                lastRel = null;
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.11：读最新一次 Actions 运行（仓库没跑过工作流时 total_count=0，按「没有」处理） */
