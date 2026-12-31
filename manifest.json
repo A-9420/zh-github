@@ -18,18 +18,18 @@
     "versionCode": 110
   },
   "keyvault": {
-    "version": "v3.8.20",
-    "versionCode": 57,
-    "file": "macang-keyvault-v3.8.20.apk",
-    "size": 164395,
-    "sha256": "3fb9173f0d72c184e9860e75c4efe34df111d14b62d6cdfea72b1cee3a7d1bca",
-    "url": "https://aka.doubaocdn.com/s/xE8hGSJXUq",
-    "uploadedAt": "2026-12-31T04:14:00+08:00"
+    "version": "v3.8.21",
+    "versionCode": 58,
+    "file": "macang-keyvault-v3.8.21.apk",
+    "size": 168491,
+    "sha256": "803116f3e359146ce73b4726b2631c0adad1befe8d4509cc090c330172e98f2a",
+    "url": "https://aka.doubaocdn.com/s/yndsMmgVof",
+    "uploadedAt": "2026-12-31T08:55:00+08:00"
   },
   "assets": {
     "apk": "macang-v6.11.1.apk",
     "size": 435321,
     "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498"
   },
-  "keyvaultNote": "v3.8.13–v3.8.20：选包即体检 / 批量改为 App 内勾选 / 签名记录页与 CSV / 签完当场「打开 App」/ 安装包绝对路径 / 「签好的包在哪、怎么装」说明 / 主装按钮按预检换文案 / 批量预检三分类+产名预告 / 记录页筛选（持久化、回车即筛）/ 密钥使用日志（状态+失败原因+全量页+导 CSV）/ 批量完成弹窗带打开目录 / 修批量写 null 截断、CSV 双 BOM、日志时间列为空"
+  "keyvaultNote": "v3.8.13–v3.8.21：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 主装按钮按预检换文案 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳"
 }
