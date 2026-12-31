@@ -36,6 +36,12 @@ public class MyIssuesPage extends Page {
         super(h);
     }
 
+    /** v6.12.15：从通知页「指派给我的议题」进来时直接落到 assigned 档 */
+    public MyIssuesPage(NativeActivity h, String filter) {
+        super(h);
+        if (filter != null && filter.length() > 0) this.filter = filter;
+    }
+
     public String title() { return "我的问题"; }
 
     public String subtitle() {
