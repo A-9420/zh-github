@@ -48,7 +48,8 @@ public class ProjectsPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -61,7 +62,7 @@ public class ProjectsPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (items == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取项目…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
