@@ -30,6 +30,9 @@ public class RepoPage extends Page {
     // v6.12.7：README 预览（纯文本折叠，不渲染 Markdown）
     private String readmeText = "", readmePath = "";
     private boolean readmeDone = false, readmeBusy = false, readmeOpen = false;
+    // v6.12.8：语言占比（/repos/{full}/languages）—— 单个 language 字段看不出分布
+    private Map<String, Object> langs = null;
+    private boolean langsBusy = false;
 
     public RepoPage(NativeActivity h, String full) {
         super(h);
@@ -124,6 +127,11 @@ public class RepoPage extends Page {
             rg.add(rw);
             col.addView(rg, new LinearLayout.LayoutParams(-1, -2));
         }
+
+        // v6.12.8：关于信息块（许可证 / 语言占比 / 关注与复刻 / 未关闭问题 / 创建时间 / 官网 / 话题）
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "关于"), new LinearLayout.LayoutParams(-1, -2));
+        col.addView(aboutCard(c), new LinearLayout.LayoutParams(-1, -2));
 
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "动作"), new LinearLayout.LayoutParams(-1, -2));
@@ -224,6 +232,25 @@ public class RepoPage extends Page {
         };
         tabs.add(colR);
 
+        // v6.12.8：谁点了星标 / 谁在 watch —— 原来只有「★N」一个数字，名单只能去网页版
+        final RowItem stargzR = new RowItem(c);
+        stargzR.set("", "收藏者",
+                (r != null ? "★" + Ui.num(r.stars) + " · " : "") + "都是谁点的星（原生列表）");
+        stargzR.setIcon("star");
+        stargzR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new RepoPeoplePage(host, full, RepoPeoplePage.MODE_STARS), false); }
+        };
+        tabs.add(stargzR);
+
+        final RowItem watchR2 = new RowItem(c);
+        watchR2.set("", "关注者",
+                "订阅了这个仓库动态的人（原生列表）");
+        watchR2.setIcon("bell");
+        watchR2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new RepoPeoplePage(host, full, RepoPeoplePage.MODE_WATCH), false); }
+        };
+        tabs.add(watchR2);
+
         final RowItem csR = new RowItem(c);
         csR.set("", "仓库内搜索", "按关键词找文件");
         csR.setIcon("search");
@@ -268,10 +295,152 @@ public class RepoPage extends Page {
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
         if (data == null) load();
+        if (langs == null && !langsBusy) loadLangs();
         if (!readmeDone && !readmeBusy) loadReadme();
         if (!starKnown && !starBusy) loadStar();
         if (!watchKnown && !watchBusy) loadWatch();
         return sv;
+    }
+
+    /** v6.12.8：关于块（全部字段都来自 repo 对象；语言占比来自 /languages） */
+    private android.view.View aboutCard(Context c) {
+        Map<String, Object> m = data == null ? new java.util.HashMap<String, Object>() : data;
+        GhApi.Repo r = data == null ? null : GhApi.repoOf(data);
+
+        GroupCard g = new GroupCard(c);
+        g.title("", -1, false, false);
+        g.head.setVisibility(View.GONE);
+
+        // 许可证
+        Map<String, Object> lic = Json.obj(m.get("license"));
+        String licName = Json.str(lic, "spdx_id");
+        if (licName.length() == 0 || "NOASSERTION".equals(licName)) licName = Json.str(lic, "name");
+        RowItem licR = new RowItem(c);
+        licR.set("", "许可证", licName.length() == 0 ? "没有声明许可证" : licName);
+        licR.setIcon("info");
+        licR.arrow = false;
+        g.add(licR);
+
+        // 语言占比（前三，按字节）
+        RowItem lgR = new RowItem(c);
+        lgR.set("", "语言占比", langText());
+        lgR.setIcon("code");
+        lgR.subLines(2);
+        lgR.arrow = false;
+        g.add(lgR);
+
+        // 星标 / 关注 / 复刻 / 未关闭问题
+        int watchN = Json.i(m, "subscribers_count", 0);
+        int openIss = Json.i(m, "open_issues_count", 0);
+        RowItem numR = new RowItem(c);
+        numR.set("", "数据",
+                (r == null ? "" : "★" + Ui.num(r.stars) + "　⑂" + Ui.num(r.forks))
+                        + "　👁" + Ui.num(watchN) + "　未关闭 " + Ui.num(openIss));
+        numR.setIcon("star");
+        numR.subLines(1);
+        numR.arrow = false;
+        g.add(numR);
+
+        // 创建时间
+        String made = Json.str(m, "created_at");
+        RowItem timeR = new RowItem(c);
+        timeR.set("", "创建时间", made.length() >= 10 ? made.substring(0, 10) : "（未知）");
+        timeR.setIcon("refresh");
+        timeR.arrow = false;
+        g.add(timeR);
+
+        // 官网
+        final String home = Json.str(m, "homepage");
+        if (home.length() > 0) {
+            RowItem hp = new RowItem(c);
+            hp.set("", "官网", home);
+            hp.setIcon("globe");
+            hp.right = "打开";
+            hp.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    try {
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(home.startsWith("http") ? home : "https://" + home));
+                        host.startActivity(i);
+                    } catch (Throwable e) {
+                        host.toast("没有能打开链接的应用");
+                    }
+                }
+            };
+            g.add(hp);
+        }
+
+        // 话题
+        List<Object> topics = Json.arr(m.get("topics"));
+        if (topics.size() > 0) {
+            StringBuilder b = new StringBuilder();
+            for (Object o : topics) {
+                String t = String.valueOf(o);
+                if (b.length() > 0) b.append(" · ");
+                b.append("#").append(t);
+            }
+            RowItem tp = new RowItem(c);
+            tp.set("", "话题", b.toString());
+            tp.setIcon("tag");
+            tp.subLines(2);
+            tp.arrow = false;
+            g.add(tp);
+        }
+        return g;
+    }
+
+    /** 语言占比文本：取字节数最大的前三种，百分比按总量算（取不到就直说） */
+    private String langText() {
+        if (langs == null || langs.isEmpty()) return langsBusy ? "正在取语言占比…" : "没取到语言数据";
+        int n = langs.size();
+        String[] names = new String[n];
+        long[] bytes = new long[n];
+        long total = 0;
+        int i = 0;
+        for (Map.Entry<String, Object> e : langs.entrySet()) {
+            names[i] = e.getKey();
+            long v = 0;
+            try { v = (long) Double.parseDouble(String.valueOf(e.getValue())); } catch (Throwable ig) { v = 0; }
+            bytes[i] = v;
+            total += v;
+            i++;
+        }
+        // 只排前 3，手写插入排序（零依赖，n 很小）
+        for (int a = 0; a < n; a++) {
+            for (int b = a + 1; b < n; b++) {
+                if (bytes[b] > bytes[a]) {
+                    long tb = bytes[a]; bytes[a] = bytes[b]; bytes[b] = tb;
+                    String tn = names[a]; names[a] = names[b]; names[b] = tn;
+                }
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        int top = Math.min(3, n);
+        for (int a = 0; a < top; a++) {
+            if (out.length() > 0) out.append("　");
+            int pct = total <= 0 ? 0 : (int) Math.round(bytes[a] * 100.0 / total);
+            out.append(names[a]).append(" ").append(pct).append("%");
+        }
+        if (n > top) out.append("　等 ").append(n).append(" 种");
+        return out.toString();
+    }
+
+    /** v6.12.8：取语言占比（一次就够，失败不反复打） */
+    private void loadLangs() {
+        langsBusy = true;
+        GhApi.languages(full, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                langsBusy = false;
+                langs = item;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                langsBusy = false;
+                langs = new java.util.HashMap<String, Object>();   // 空表 = 已尝试过，别再打
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.7：取 README（base64 解码；404=没有 README，按空的处理，不骚扰用户） */
