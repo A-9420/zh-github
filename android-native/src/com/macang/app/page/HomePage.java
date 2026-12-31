@@ -36,6 +36,8 @@ public class HomePage extends Page {
     private LinearLayout col;
     private final List<GhApi.Repo> mine = new ArrayList<GhApi.Repo>();
     private final List<GhApi.Repo> pub = new ArrayList<GhApi.Repo>();
+    private boolean archBusy = false;      // v6.12.31：归档全部复刻在途
+    private int archDone = 0, archFail = 0;
     private boolean loaded = false;
     private boolean refreshing = false;
 
@@ -60,7 +62,7 @@ public class HomePage extends Page {
     public String[] actions() { return new String[]{"refresh", "search", "add", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) load(true);
+        if ("refresh".equals(key)) { autoLoadReset(); load(true); }
         else if ("search".equals(key)) host.open(new SearchPage(host, ""), false);   // v6.12.0：原生搜索
         else if ("add".equals(key)) host.open(new NewRepoPage(host), false);
     }
@@ -82,8 +84,8 @@ public class HomePage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 6), Ui.dpi(c, 12), Ui.dpi(c, 24));
         scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
         render();
-        if (!loaded) load(false);
-        if (cal == null && !calBusy && !calFail) loadCal();
+        if (!loaded && autoLoad("main")) load(false);
+        if (cal == null && !calBusy && !calFail && autoLoad("cal")) loadCal();
         return sv;
     }
 
@@ -168,14 +170,15 @@ public class HomePage extends Page {
             public void onRow(RowItem it) { host.open(new NewRepoPage(host), false); }
         };
         ops.add(newRepo);
-        ops.add(iconRow("search", "搜索仓库 / 用户 / 代码", "全网搜（代码索引与多类型结果在网页版）", "#/search"));
+        ops.add(iconRow("search", "搜索仓库 / 用户 / 代码", "三档合一：仓库 / 用户 / 代码（原生）", "#/search"));
         int forks = 0;
         for (GhApi.Repo r : pub) if (r.fork) forks++;
         RowItem arch = new RowItem(host);
-        arch.set("", "归档全部复刻（" + forks + "）", "二次确认后才执行 · 把复刻仓库设为只读");
+        final int forkN = forks;
+        arch.set("", "归档全部复刻（" + forks + "）", archBusy ? "正在归档…" : "二次确认后逐个 PATCH archived=true");
         arch.setIcon("archive");
         arch.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/archive"); }
+            public void onRow(RowItem it) { askArchiveAll(forkN); }
         };
         ops.add(arch);
         col.addView(ops, new LinearLayout.LayoutParams(-1, -2));
@@ -216,13 +219,14 @@ public class HomePage extends Page {
             lg.setPadding(0, Ui.dpi(c, 6), 0, 0);
             box.addView(lg, new LinearLayout.LayoutParams(-1, -2));
         } else if (calFail) {
+            // v6.12.31：原来这里把人推去网页版。现在改成「就地重试」，取不到就说明取不到
             RowItem web = new RowItem(c);
-            web.set("", "网页版看贡献日历", "GraphQL 未授权时只能去网页版看");
-            web.setIcon("globe");
-            web.right = "网页版";
+            web.set("", calBusy ? "正在重试…" : "贡献日历没取到", "GraphQL 未授权或网络失败；点这里就地重试");
+            web.setIcon("refresh");
+            web.right = "重试";
             web.divider = false;
             web.onRow = new RowItem.OnRow() {
-                public void onRow(RowItem it) { host.openWeb("#/user/" + store.user()); }
+                public void onRow(RowItem it) { if (!calBusy) { calFail = false; loadCal(); host.rebuild(); } }
             };
             box.addView(web, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -270,9 +274,51 @@ public class HomePage extends Page {
         r.set("", title, sub);
         r.setIcon(icon);
         r.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb(hash); }
+            public void onRow(RowItem it) { host.openHash(hash); }
         };
         return r;
+    }
+
+    /** v6.12.31：归档全部复刻 —— 原生逐个 PATCH，不再交网页版 */
+    private void askArchiveAll(int n) {
+        if (archBusy) { host.toast("正在归档…"); return; }
+        if (n <= 0) { host.toast("没有需要归档的复刻仓库"); return; }
+        host.confirm("归档 " + n + " 个复刻仓库？",
+                "复刻仓库会被设为只读（archived=true）。仓库本身不会被删除，随时可取消归档。",
+                new Runnable() { public void run() { doArchiveAll(); } });
+    }
+
+    private void doArchiveAll() {
+        final java.util.List<GhApi.Repo> todo = new ArrayList<GhApi.Repo>();
+        for (GhApi.Repo r : pub) if (r.fork && !r.archived) todo.add(r);
+        if (todo.isEmpty()) { host.toast("没有需要归档的复刻仓库"); return; }
+        archBusy = true;
+        archDone = 0;
+        archFail = 0;
+        host.rebuild();
+        stepArchive(todo, 0);
+    }
+
+    private void stepArchive(final java.util.List<GhApi.Repo> todo, final int i) {
+        if (i >= todo.size()) {
+            archBusy = false;
+            host.toast("归档完成：成功 " + archDone + " 个" + (archFail > 0 ? "，失败 " + archFail + " 个" : ""));
+            host.rebuild();
+            return;
+        }
+        java.util.Map<String, Object> f = new java.util.LinkedHashMap<String, Object>();
+        f.put("archived", Boolean.TRUE);
+        host.toast("正在归档 " + (i + 1) + "/" + todo.size() + "：" + todo.get(i).full);
+        GhApi.patchRepo(todo.get(i).full, f, new GhApi.ObjCb() {
+            public void ok(java.util.Map<String, Object> m, boolean fromCache) {
+                archDone++;
+                stepArchive(todo, i + 1);
+            }
+            public void fail(int code, String msg) {
+                archFail++;
+                stepArchive(todo, i + 1);
+            }
+        });
     }
 
     private RowItem row(String emoji, String title, String sub, final String hash, boolean danger) {
@@ -280,7 +326,7 @@ public class HomePage extends Page {
         r.set(emoji, title, sub);
         r.danger = danger;
         r.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb(hash); }
+            public void onRow(RowItem it) { host.openHash(hash); }
         };
         return r;
     }
