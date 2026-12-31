@@ -71,6 +71,8 @@ public final class NativeRouter {
     public static final int ORG_PEOPLE = 39;
     // v6.12.8：仓库收藏者 / 关注者名单
     public static final int REPO_PEOPLE = 40;
+    // v6.12.28：崩溃日志详情页深链（macang://crash）
+    public static final int CRASH = 50;
 
     public static final class Route {
         public int kind = HOME;
@@ -162,7 +164,9 @@ public final class NativeRouter {
         if ("login".equals(head)) { r.kind = LOGIN; return r; }
         if ("home".equals(head)) { r.kind = HOME; return r; }
         if ("cloud".equals(head)) { r.kind = CLOUD; return r; }
-        if ("trend".equals(head) || "hot".equals(head)) { r.kind = TREND; return r; }
+        // v6.12.28（自建设备实测缺陷 D10/T26）：macang://trending 原来整条判成 WEB 掉回 H5 壳，
+        // 只认 "trend"/"hot" 两个写法太窄；热门页的常见三种写法都收进来。
+        if ("trend".equals(head) || "hot".equals(head) || "trending".equals(head)) { r.kind = TREND; return r; }
         if ("new".equals(head)) { r.kind = NEWREPO; return r; }
         if ("stars".equals(head)) { r.kind = STARS; return r; }
         if ("search".equals(head)) { r.kind = SEARCH; return r; }
@@ -179,6 +183,8 @@ public final class NativeRouter {
             r.path = seg[2];
             return r;
         }
+        // v6.12.28：macang://crash 直达原生崩溃日志详情页，省掉「我的 → 关于×6 → 外观与主题 → 底部」
+        if ("crash".equals(head) || "crashlog".equals(head) || "crash-log".equals(head)) { r.kind = CRASH; return r; }
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
         if ("gists".equals(head)) { r.kind = GISTS; return r; }
         if ("packages".equals(head)) { r.kind = PACKAGES; return r; }
