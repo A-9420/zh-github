@@ -53,7 +53,7 @@ public class CommitsPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         TextView tip = Ui.label(c, th, busy ? "正在取提交…" : (err.length() > 0 ? err
-                : (items.size() == 0 ? "这个仓库还没有提交" : items.size() + " 条 · 点一条看 diff")));
+                : (items.size() == 0 ? "这个仓库还没有提交" : items.size() + " 条 · 点一条看改了什么")));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
@@ -79,12 +79,12 @@ public class CommitsPage extends Page {
                                 + (date.length() >= 10 ? "　·　" + date.substring(0, 10) : ""));
                 r.subLines(2);
                 r.setIcon("commit");
-                r.right = "diff";
+                r.right = "看";
                 final String shaFull = sha;
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
                         if (shaFull.length() == 0) return;
-                        host.openWeb("#/ghx/repo/" + full + "/commit/" + shaFull);
+                        host.open(new CommitPage(host, full, shaFull), false);   // v6.12.2：改动统计原生
                     }
                 };
                 g.add(r);
