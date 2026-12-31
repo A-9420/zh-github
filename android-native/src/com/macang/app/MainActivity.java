@@ -156,7 +156,8 @@ public class MainActivity extends Activity {
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
-    static final String CRASH_FILE = "crash.log";
+    /** v6.12.26：崩溃日志文件名对外开放，供设置页调试区读取 */
+    public static final String CRASH_FILE = "crash.log";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -487,9 +488,20 @@ public class MainActivity extends Activity {
                     File f = new File(getFilesDir(), CRASH_FILE);
                     if (f.exists() && f.length() > 200 * 1024) f.delete();     // 只留最近一次
                     FileOutputStream fo = new FileOutputStream(f, true);
+                    // v6.12.26：头一行补「版本 + code + 路由 + 页面 + 最近请求」，
+                    // 以前只有时间/机型/系统版本，真机崩了不知道用户停在哪一页。
+                    String ver = "";
+                    int vcode = 0;
+                    try {
+                        android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                        ver = pi.versionName;
+                        vcode = pi.versionCode;
+                    } catch (Throwable ignored) {
+                    }
                     String head = "==== " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
-                            .format(new java.util.Date()) + " / " + Build.MODEL + " / Android "
-                            + Build.VERSION.RELEASE + " ====\n";
+                            .format(new java.util.Date()) + " / 码仓 v" + ver + " (" + vcode + ")"
+                            + " / " + Build.MODEL + " / Android " + Build.VERSION.RELEASE + " ====\n"
+                            + "线程 " + t.getName() + " · " + com.macang.app.core.Trace.line() + "\n";
                     fo.write(head.getBytes("UTF-8"));
                     java.io.PrintWriter pw = new java.io.PrintWriter(new java.io.OutputStreamWriter(fo, "UTF-8"));
                     e.printStackTrace(pw);
@@ -539,6 +551,40 @@ public class MainActivity extends Activity {
         private String shown = "";
         private File shareFile;
         private String shareMime = "application/octet-stream";
+
+        /* v6.12.26：登录态打通。
+           令牌本来就同源（H5 secGet('gh_token') 走 AndroidSecret，原生 Store.token() 走 core/Secret，
+           同一 alias + 同一 SharedPreferences 文件），但「登录的是哪个账号」原生存在 macang-nat-user、
+           网页存在 localStorage 的 macang-gh 里 —— 两边各记一份，于是原生已登录、进 H5 仍显示
+           「还没有连接 GitHub 账号」。这里把账号名按需互通，令牌始终不经网页明文停留。 */
+        @JavascriptInterface
+        public String loginName() {
+            try {
+                return com.macang.app.core.Store.get(MainActivity.this).user();
+            } catch (Throwable e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveLoginName(String name) {
+            try {
+                com.macang.app.core.Store.get(MainActivity.this)
+                        .set(com.macang.app.core.Store.K_USER, name == null ? "" : name);
+                return true;
+            } catch (Throwable e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean nativeLogged() {
+            try {
+                return com.macang.app.core.Store.get(MainActivity.this).logged();
+            } catch (Throwable e) {
+                return false;
+            }
+        }
 
         /* v6.12.25：把原生版本号给网页用。
            以前网页自己写死 APP_VER='5.40.11'，于是原生已是 6.x，网页还自报 5.40.11
