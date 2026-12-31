@@ -486,6 +486,10 @@ public class NativeActivity extends Activity {
                 open(new com.macang.app.page.OrgPage(this, r.owner), false);
                 open(new com.macang.app.page.OrgPeoplePage(this, r.owner, r.tail), false);
                 break;
+            case NativeRouter.REPO_PEOPLE:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.RepoPeoplePage(this, r.full, r.path), false);
+                break;
             case NativeRouter.CACHE:
                 open(new com.macang.app.page.CachePage(this), false);
                 break;
