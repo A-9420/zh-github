@@ -453,6 +453,21 @@ public class NativeActivity extends Activity {
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.LabelsPage(this, r.full), false);
                 break;
+            case NativeRouter.FILES:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.FilesPage(this, r.full, r.path), false);
+                break;
+            case NativeRouter.FILE_VIEW:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.FilePage(this, r.full, r.path), false);
+                break;
+            case NativeRouter.NEW_ISSUE:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.NewIssuePage(this, r.full), false);
+                break;
+            case NativeRouter.GIST_DETAIL:
+                open(new com.macang.app.page.GistPage(this, r.path), false);
+                break;
             case NativeRouter.CACHE:
                 open(new com.macang.app.page.CachePage(this), false);
                 break;
