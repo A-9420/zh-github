@@ -12,6 +12,7 @@ import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
 import com.macang.app.ui.Ui;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -40,6 +41,10 @@ public class RepoPage extends Page {
     private boolean runDone = false, runBusy = false;
     private String runErr = "";
     // v6.12.12：最近一次发布摘要（标签 / 时间 / 预发布 / 资产数）
+    // v6.12.15：这个仓库最近在干什么（最近 3 条提交 + 最近 3 条未关闭议题）
+    private List<Map<String, Object>> recentCmts = null;
+    private List<Map<String, Object>> recentIssues = null;
+    private boolean actDone = false, actBusy = false;
     private Map<String, Object> lastRel = null;
     private boolean relDone = false, relBusy = false;
 
@@ -180,6 +185,77 @@ public class RepoPage extends Page {
                 }
                 col.addView(og, new LinearLayout.LayoutParams(-1, -2));
             }
+        }
+
+        // v6.12.15：最近在干什么（提交 + 议题合并到一张卡，反映仓库活跃度）
+        if (actDone) {
+            col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+            col.addView(GroupCard.section(c, "这个仓库最近在干什么"), new LinearLayout.LayoutParams(-1, -2));
+            GroupCard ag = new GroupCard(c);
+            ag.title("", -1, false, false);
+            ag.head.setVisibility(android.view.View.GONE);
+            if (recentCmts != null) {
+                for (final Map<String, Object> m : recentCmts) {
+                    Map<String, Object> cm = Json.obj(m.get("commit"));
+                    String msg = Json.str(cm, "message");
+                    int nl = msg.indexOf('\n');
+                    String first = nl >= 0 ? msg.substring(0, nl) : msg;
+                    String sha = Json.str(m, "sha");
+                    Map<String, Object> au = Json.obj(cm.get("author"));
+                    String date = Json.str(au, "date");
+                    RowItem rc = new RowItem(c);
+                    rc.set("", first.length() > 0 ? first : "（无提交信息）",
+                            "提交 · " + (sha.length() >= 7 ? sha.substring(0, 7) : sha)
+                                    + (date.length() >= 10 ? "　·　" + date.substring(0, 10) : ""));
+                    rc.subLines(2);
+                    rc.setIcon("commit");
+                    rc.right = "看";
+                    final String fullSha = sha;
+                    rc.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            if (fullSha.length() > 0) host.open(new CommitPage(host, full, fullSha), false);
+                        }
+                    };
+                    ag.add(rc);
+                }
+            }
+            if (recentIssues != null) {
+                for (final Map<String, Object> m : recentIssues) {
+                    final int num = Json.i(m, "number", 0);
+                    String st = Json.str(m, "state");
+                    RowItem rc = new RowItem(c);
+                    rc.set("", "#" + num + "  " + Json.str(m, "title"),
+                            ("open".equals(st) ? "未关闭" : "已关闭") + "　·　@"
+                                    + Json.str(Json.obj(m.get("user")), "login")
+                                    + "　·　💬" + Json.i(m, "comments", 0));
+                    rc.subLines(2);
+                    rc.setIcon("issue");
+                    rc.right = "看";
+                    rc.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) { host.open(new IssuePage(host, full, num), false); }
+                    };
+                    ag.add(rc);
+                }
+            }
+            if ((recentCmts == null || recentCmts.isEmpty())
+                    && (recentIssues == null || recentIssues.isEmpty())) {
+                RowItem em = new RowItem(c);
+                em.set("", "最近没有提交与议题", "空仓库或长时间没人动");
+                em.setIcon("info");
+                em.arrow = false;
+                em.divider = false;
+                ag.add(em);
+            }
+            RowItem allRow = new RowItem(c);
+            allRow.set("", "看全部提交与议题", "提交列表 / 议题列表都是原生的，可翻页");
+            allRow.setIcon("trend");
+            allRow.right = "全部";
+            allRow.divider = false;
+            allRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { host.open(new CommitsPage(host, full), false); }
+            };
+            ag.add(allRow);
+            col.addView(ag, new LinearLayout.LayoutParams(-1, -2));
         }
 
         // v6.12.8：关于信息块（许可证 / 语言占比 / 关注与复刻 / 未关闭问题 / 创建时间 / 官网 / 话题）
@@ -426,9 +502,52 @@ public class RepoPage extends Page {
         if (!readmeDone && !readmeBusy) loadReadme();
         if (!runDone && !runBusy) loadLatestRun();
         if (!relDone && !relBusy) loadLatestRelease();
+        if (!actDone && !actBusy) loadRecentActivity();
         if (!starKnown && !starBusy) loadStar();
         if (!watchKnown && !watchBusy) loadWatch();
         return sv;
+    }
+
+    /** v6.12.15：最近提交（3 条）+ 最近未关闭议题（3 条）。两个接口各自失败互不影响 */
+    private void loadRecentActivity() {
+        actBusy = true;
+        final boolean[] got = new boolean[]{false, false};
+        GhApi.commitsPaged(full, 1, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                recentCmts = new ArrayList<Map<String, Object>>();
+                for (int i = 0; i < list.size() && i < 3; i++) recentCmts.add(list.get(i));
+                got[0] = true;
+                if (got[0] && got[1]) actDone = true;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                recentCmts = new ArrayList<Map<String, Object>>();
+                got[0] = true;
+                if (got[0] && got[1]) actDone = true;
+                host.rebuild();
+            }
+        });
+        GhApi.issuesPaged(full, "open", 1, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                recentIssues = new ArrayList<Map<String, Object>>();
+                for (Map<String, Object> m : list) {
+                    if (m.get("pull_request") != null) continue;     // 议题列表会把 PR 也混进来，这里剔掉
+                    recentIssues.add(m);
+                    if (recentIssues.size() >= 3) break;
+                }
+                got[1] = true;
+                actDone = true;
+                actBusy = false;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                recentIssues = new ArrayList<Map<String, Object>>();
+                got[1] = true;
+                actDone = true;
+                actBusy = false;
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.8：关于块（全部字段都来自 repo 对象；语言占比来自 /languages） */
