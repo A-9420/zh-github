@@ -1,7 +1,14 @@
 {
  "updated": "2026-12-31",
- "note": "v6.12.10 原生版：行号区间 / README 目录 / 时间线 / 仓库级静音 / 搜索分档 / 路径过滤",
+ "note": "v6.12.11 原生版：最新运行摘要 / 时间线引用 / 通知整仓开关 / 目录选择 / 预览着色 / 请求面板",
  "items": [
+  {
+   "tag": "v6.12.11",
+   "name": "macang-v6.12.11-native.apk",
+   "size": 550009,
+   "sha256": "2cd75497587f7de001425fd4d5637264b7b72a70712ef360b7d613aa69fbd233",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.11/macang-v6.12.11-native.apk"
+  },
   {
    "tag": "v6.12.10",
    "name": "macang-v6.12.10-native.apk",
