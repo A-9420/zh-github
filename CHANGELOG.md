@@ -1,3 +1,18 @@
+## v6.12.9 — 原生 · code 120（2026-12-31）
+
+六项一次改完：
+
+1. **提交列表分页 + 单个文件的提交历史**：`commits` 原来写死 `per_page=30` 无 page，第 31 条之后看不到；文件页也完全没有「这个文件谁动过」。新增 `commitsPaged / commitsOfPath`（`/commits?path=`），`CommitsPage` 支持带路径构造 + 滚底续页（按 sha 去重），`FilePage` 加「这个文件的提交历史」入口。
+2. **发布列表分页 + 预发布/草稿标记**：`releases` 原来也是 30 条封顶。新增 `releasesPaged`；**角标逻辑修正** —— 原来「最新」写死 `i == 0`，仓库最新一条是预发布时，正式版永远拿不到「最新」；现在「最新」只认第一条非预发布非草稿版本，预发布标「预发布」、草稿标「草稿 · 未发布」。
+3. **问题筛选**：列表原来只有 state 三档。新增 `issuesFiltered`（`labels` / `assignee` 服务端参数）与 `searchIssues`（`/search/issues?q=repo:… is:issue …`）—— 仓库问题列表接口**不支持自由文本 q**，关键词必须走搜索接口，这是两条不同链路，代码里按「关键词非空就切搜索」分流。筛选卡带关键词 / 标签 / 指派人三个输入框，标题上带当前条件摘要。
+4. **合并请求评审 + 文件行号定位**：原来 PR 详情只有改动合计与文件增删，没有「谁批了」；文件行也只显示 +a/-d。新增 `pullReviews`（`/pulls/{n}/reviews`）评审组（已批准 / 要求修改 / 留了评论 / 已作废），文件行点开按 patch 的 `@@ -a,b +c,d @@` 头解析出「原第 a 起 b 行 → 新第 c 起 d 行 · +x -y」，最多列 8 处，不渲染 diff 内容。
+5. **通知单条订阅与静音**：原来只有「标已读」，不想被某条吵只能整仓退订。新增 `threadSubscription / setThreadSubscription / deleteThreadSubscription`（`/notifications/threads/{id}/subscription`），详情页给「取消订阅这条 / 静音 / 恢复提醒」三行 + 当前状态行；静音只动 `ignored`，不动 `subscribed`。
+6. **我的星标分页 + 按语言筛选**：原来只取第一页 100 个。补续页（`per_page=100`，按 full_name 去重）+ 语言筛选 chip（选项来自已加载数据，页面明确写「只对已加载的 N 个仓库生效」，不假装筛了全部）。
+
+产物：`dist/6.12.9/macang-v6.12.9-native.apk` 533 625 B / sha256 `823d0135d7d903d67e9a88fcc656dc6e68753a2a93d27deb8f625753879873bf`；CDN `https://aka.doubaocdn.com/s/LlgAsTIexT`；Release `v6.12.9`（504949961）。静态门禁 15/15，版本一致性通过。
+
+真机验收未做（手机 USB 断连）。
+
 ## v6.12.8 — 原生 · code 119（2026-12-31）
 
 六项一次改完：
