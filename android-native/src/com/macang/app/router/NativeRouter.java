@@ -46,6 +46,11 @@ public final class NativeRouter {
     public static final int LABELS = 30;
     // v6.12.20：里程碑详情原生
     public static final int MILESTONE = 41;
+    // v6.12.21：讨论区 / 统计 / 团队成员
+    public static final int DISCUSSIONS = 42;
+    public static final int DISCUSSION_DETAIL = 43;
+    public static final int INSIGHTS = 44;
+    public static final int TEAM = 45;
     // v6.12.5：代码浏览 / 新建问题 / Gist 详情
     public static final int FILES = 31;
     public static final int FILE_VIEW = 32;
@@ -157,6 +162,11 @@ public final class NativeRouter {
                 r.kind = ORG_PEOPLE;
                 r.owner = seg[2];
                 r.tail = seg[3];
+                // v6.12.21：/org/{org}/teams/{slug} → 团队成员原生化
+                if (seg.length >= 5 && "teams".equals(seg[3])) {
+                    r.kind = TEAM;
+                    r.path = seg[4];
+                }
                 return r;
             }
         }
@@ -202,6 +212,13 @@ public final class NativeRouter {
             else if ("labels".equals(r.tail)) r.kind = LABELS;
             // v6.12.20：里程碑（原来直接交回网页版）
             else if ("milestones".equals(r.tail)) r.kind = MILESTONE;
+            // v6.12.21：讨论区（GraphQL）与统计（/stats/*）
+            else if ("discussions".equals(r.tail)) r.kind = DISCUSSIONS;
+            else if ("discussion".equals(r.tail) && seg.length >= 5) {
+                r.kind = DISCUSSION_DETAIL;
+                r.path = seg[4];
+            }
+            else if ("graphs".equals(r.tail) || "insights".equals(r.tail)) r.kind = INSIGHTS;
             else if ("newissue".equals(r.tail) || "new-issue".equals(r.tail)) r.kind = NEW_ISSUE;
             // v6.12.8：收藏者 / 关注者（谁点了星标、谁在 watch）
             else if ("stargazers".equals(r.tail) || "watchers".equals(r.tail)) {
