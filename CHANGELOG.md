@@ -620,3 +620,13 @@
 - `release-index.json` 全量回填 23 个版本指纹（原仅 2 条）
 - 钥匙箱 3.7.0：已发布包列表指纹改短码，无指纹行写「缺指纹 · 点开可补」
 - 修 `apk.yml`：`dist/macang-v*.apk` 通配把遗留旧包挂到每个 Release → 只挂本次 tag 的包；清掉 10 个 Release 上的误挂附件并恢复 v5.40.11 自身附件
+
+## v6.12.24 · 2026-12-31 · 真机 v6.12.23 五缺陷一次修完（code 135）
+
+- 修（真机 D5，最严重）：`macang://ghx/repo/{owner}/{name}[/code|/issues|/releases|…]` 被解析成 `owner=repo / name={owner}` → 判 `WEB` 交回 H5 壳，真机 18 条 repo 深链全部白屏；`NativeRouter.parseHash()` 先把 `ghx|hash` 命名空间归一（12 个二级名），再给 `notifications/{id}`、`org/{org}/members|teams[/slug]` 补分支
+- 修（真机 D2）：`RowItem` 是 Canvas 自绘、无 `contentDescription`，TalkBack 读不出、`uiautomator dump` 也取不到行；`set()` 后与绘制前统一拼「标题，副标题，右值」写进描述
+- 修（真机 D3）：H5 兜底壳 `MainActivity` 补 `launchMode="singleTask"`；原来每条未命中深链新起一个 WebView 实例各抢固定端口，20 条就出「本机端口被占用」+ 白屏（云端那轮 259 实例 ANR 同源）
+- 修（真机 D4）：`StatusPage` 把 `rateResetAt`（毫秒）按秒减 `currentTimeMillis()/1000`，差值 1.79e12 → 「29948641490 分钟后重置」；统一毫秒计算，`hhmm()` 入参改毫秒
+- 修（真机 D1）：`/user/packages` 不带 `package_type` 被 GitHub 422 拒；改为 container/npm/maven/nuget/rubygems/docker 六类逐个拉 + 按 `html_url` 去重，单类型 404 视作空、六类全失败才报首个错误
+- 真机复验：卸载清数据 → 全新装 6.12.24/135，冷启动 357 ms，登录成功；20/20 深链落原生、五页面 dump 有行、20 条兜底深链单实例无端口 toast、额度页「47 分钟后重置（20:11）」；包管理 422 已消失（当场遇真实限流 403，列表渲染待额度恢复补拍，记 T19）
+- 文档：新增 `docs/真机验收报告-v6.12.23.md`、`docs/v6.12.24-说明.md`；台账排期回填、技术债 T15/T19 更新
