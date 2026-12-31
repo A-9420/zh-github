@@ -10,6 +10,8 @@ import android.widget.TextView;
 
 import com.macang.app.NativeActivity;
 import com.macang.app.core.ApiLog;
+import com.macang.app.core.Http;
+import com.macang.app.core.Store;
 import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
 import com.macang.app.ui.Ui;
@@ -26,6 +28,8 @@ import java.util.List;
 public class LogsPage extends Page {
 
     private String note = "";
+    // v6.12.13：重放状态（同一时刻只跑一条，避免连点把额度点没）
+    private boolean replaying = false;
 
     public LogsPage(NativeActivity h) {
         super(h);
@@ -94,12 +98,24 @@ public class LogsPage extends Page {
             GroupCard g = new GroupCard(c);
             g.title("记录", lines.size(), false, true);
             g.head.setVisibility(View.GONE);
-            for (String l : lines) {
+            List<String[]> ents = ApiLog.entries();
+            for (int i = 0; i < lines.size(); i++) {
+                final int idx = i;
+                String l = lines.get(i);
+                String[] e = i < ents.size() ? ents.get(i) : null;
                 RowItem r = new RowItem(c);
-                r.set("", l, "");
+                boolean canReplay = e != null && "GET".equalsIgnoreCase(e[0]) && e[1] != null && e[1].startsWith("http");
+                r.set("", l, canReplay ? "点这一行重试这个 GET 请求" : "非 GET 或地址缺失，不能就地重放（只给复制）");
                 r.setIcon("info");
-                r.arrow = false;
                 r.subLines(1);
+                r.right = canReplay ? (replaying ? "…" : "重试") : "";
+                r.arrow = false;
+                r.divider = i < lines.size() - 1;
+                if (canReplay) {
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) { replay(idx); }
+                    };
+                }
                 g.add(r);
             }
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
@@ -109,6 +125,41 @@ public class LogsPage extends Page {
         TextView hint = Ui.label(c, th, "日志只存在本机，不上传；路径已去掉查询串，不含令牌。");
         col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
         return sv;
+    }
+
+    /**
+     * v6.12.13：就地把一条失败的 GET 重放一次。
+     * 只重放 GET——重放 POST/PATCH/DELETE 会真的改线上数据（重复发评论、重复建 issue），不提供。
+     */
+    private void replay(int idx) {
+        if (replaying) { host.toast("上一条还在跑"); return; }
+        List<String[]> ents = ApiLog.entries();
+        if (idx < 0 || idx >= ents.size()) { note = "这条记录已不在（可能被清空或挤出 120 条）"; host.rebuild(); return; }
+        final String[] e = ents.get(idx);
+        if (!"GET".equalsIgnoreCase(e[0]) || e[1] == null || !e[1].startsWith("http")) {
+            note = "这条不能重放：" + e[0] + " 方法或地址缺失";
+            host.rebuild();
+            return;
+        }
+        replaying = true;
+        final String url = e[1];
+        note = "正在重试 " + ApiLog.shortPathPub(url) + " …";
+        host.rebuild();
+        Http.req("GET", url, Store.get(host).token(), null, "application/vnd.github+json", 20000,
+                new Http.Cb() {
+                    public void done(final Http.Resp r) {
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                replaying = false;
+                                note = r.ok()
+                                        ? ("重试成功：" + r.code + " · " + ApiLog.shortPathPub(url))
+                                        : ("重试仍失败：" + (r.code == 0 ? "NET" : String.valueOf(r.code))
+                                        + (r.msg() == null || r.msg().length() == 0 ? "" : " · " + r.msg()));
+                                host.rebuild();
+                            }
+                        });
+                    }
+                });
     }
 
     private void copy() {
