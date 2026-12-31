@@ -1,35 +1,35 @@
 {
-  "project": "码仓",
-  "package": "com.macang.app",
-  "version": "6.12.24",
-  "code": 135,
+ "project": "码仓",
+ "package": "com.macang.app",
+ "version": "6.12.25",
+ "code": 136,
+ "size": 619641,
+ "sha256": "b1936152ec8f01436665317c968fc936bb926a526b0e379b40b8853cecf488ab",
+ "date": "2026-12-31",
+ "native": true,
+ "apk": {
+  "version": "6.12.25",
+  "code": 136,
+  "date": "2026-12-31",
+  "minVersion": "6.10.0",
+  "force": false,
+  "note": "v6.12.25：包列表「正在取包列表…」死循环（空结果被当成未加载）修掉；H5 壳白屏给原生出口；H5 版本号改由原生注入；底部导航/顶栏补无障碍描述；额度耗尽不再空发请求",
+  "apk": "https://aka.doubaocdn.com/s/6bbrvILdsn",
+  "apk_name": "macang-v6.12.25-native.apk",
   "size": 615545,
   "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
-  "date": "2026-12-31",
-  "native": true,
-  "apk": {
-    "version": "6.12.24",
-    "code": 135,
-    "date": "2026-12-31",
-    "minVersion": "6.10.0",
-    "force": false,
-    "note": "v6.12.24：真机 v6.12.23 验收抓到 5 个缺陷全修：repo 深链归原生、自绘行无障碍、H5 兜底单实例、额度重置单位、包列表按类型拉",
-    "apk": "https://aka.doubaocdn.com/s/6bbrvILdsn",
-    "apk_name": "macang-v6.12.24-native.apk",
-    "size": 615545,
-    "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.24",
-    "url": "https://aka.doubaocdn.com/s/6bbrvILdsn",
-    "notes": [
-      "深度链接归一化：macang://ghx/repo/{owner}/{name}[/code|/issues|…] 不再被吃成 owner=repo，18 类 repo 深链全部原生落地",
-      "自绘列表行补 contentDescription：TalkBack 与 uiautomator 都能取到行（真机 dump 从 0 个节点变 4+ 个）",
-      "H5 兜底壳改 singleTask：连续 20 条未命中深链不再堆 20 个 WebView 实例、不再报「本机端口被占用」白屏",
-      "缓存与额度页重置时刻修正：原来把毫秒当秒减，显示「29948641490 分钟后重置」",
-      "包管理按 package_type 逐个拉（container/npm/maven/nuget/rubygems/docker）再合并去重，不再被 422 拒绝",
-      "真机（23049RAD8C / Android 15）复验：登录 / 20 条深链 / 代码 / 分支 / 通知 / 状态页实拍留证"
-    ],
-    "native": true
-  },
-  "apk_name": "macang-v6.12.24-native.apk",
-  "versionCode": 135
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.25",
+  "url": "https://aka.doubaocdn.com/s/6bbrvILdsn",
+  "notes": [
+   "深度链接归一化：macang://ghx/repo/{owner}/{name}[/code|/issues|…] 不再被吃成 owner=repo，18 类 repo 深链全部原生落地",
+   "自绘列表行补 contentDescription：TalkBack 与 uiautomator 都能取到行（真机 dump 从 0 个节点变 4+ 个）",
+   "H5 兜底壳改 singleTask：连续 20 条未命中深链不再堆 20 个 WebView 实例、不再报「本机端口被占用」白屏",
+   "缓存与额度页重置时刻修正：原来把毫秒当秒减，显示「29948641490 分钟后重置」",
+   "包管理按 package_type 逐个拉（container/npm/maven/nuget/rubygems/docker）再合并去重，不再被 422 拒绝",
+   "真机（23049RAD8C / Android 15）复验：登录 / 20 条深链 / 代码 / 分支 / 通知 / 状态页实拍留证"
+  ],
+  "native": true
+ },
+ "apk_name": "macang-v6.12.25-native.apk",
+ "versionCode": 135
 }
