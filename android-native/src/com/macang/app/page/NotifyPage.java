@@ -35,6 +35,8 @@ public class NotifyPage extends Page {
 
     public String title() { return "通知"; }
 
+    public String path() { return "#/ghx/notifications"; }
+
     public String subtitle() { return items.size() > 0 ? items.size() + " 条未读" : ""; }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
@@ -53,7 +55,7 @@ public class NotifyPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         TextView tip = Ui.label(c, th, busy ? "正在取通知…" : (err.length() > 0 ? err
-                : (items.size() == 0 ? "没有未读通知" : "点一行即标已读" + (done > 0 ? "（本次已处理 " + done + " 条）" : ""))));
+                : (items.size() == 0 ? "没有未读通知" : "点一行看详情，在详情里决定标已读" + (done > 0 ? "（本次已处理 " + done + " 条）" : ""))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
@@ -82,10 +84,14 @@ public class NotifyPage extends Page {
                         (type.length() > 0 ? "[" + type + "] " : "") + subTitle + "\n" + reason);
                 r.subLines(2);
                 r.setIcon("bell");
-                r.right = "未读";
+                r.subLines(2);
+                r.right = "详情";
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
-                        markOne(Json.str(m, "id"));
+                        // v6.12.6：先看再决定标已读（原来点一下就划过，线索直接没了）
+                        String tid = Json.str(m, "id");
+                        if (tid.length() == 0) { markOne(tid); return; }
+                        host.open(new NotifyDetailPage(host, tid), false);
                     }
                 };
                 g.add(r);
@@ -108,6 +114,14 @@ public class NotifyPage extends Page {
 
         if (items.isEmpty() && !busy && err.length() == 0) load();
         return sv;
+    }
+
+    /** v6.12.6：从详情页回来（可能已标已读）重取一次，已读的那条不该还挂在列表里 */
+    public void onShown() {
+        items.clear();
+        done = 0;
+        err = "";
+        load();
     }
 
     private String reasonOf(String k) {
