@@ -53,7 +53,7 @@ public class HomePage extends Page {
 
     public void onAction(String key) {
         if ("refresh".equals(key)) load(true);
-        else if ("search".equals(key)) host.openWeb("#/search");
+        else if ("search".equals(key)) host.open(new SearchPage(host, ""), false);   // v6.12.0：原生搜索
         else if ("add".equals(key)) host.open(new NewRepoPage(host), false);
     }
 
