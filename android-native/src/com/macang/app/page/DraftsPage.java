@@ -64,16 +64,61 @@ public class DraftsPage extends Page {
             return sv;
         }
 
-        col.addView(GroupCard.section(c, "共 " + all.size() + " 条"), new LinearLayout.LayoutParams(-1, -2));
+        // v6.12.20：按类型分组（评论 / 新议题各一栏），头部给计数
+        java.util.List<Drafts.D> cm = new java.util.ArrayList<Drafts.D>();
+        java.util.List<Drafts.D> iss = new java.util.ArrayList<Drafts.D>();
+        java.util.List<Drafts.D> other = new java.util.ArrayList<Drafts.D>();
+        for (Drafts.D d : all) {
+            if (Drafts.COMMENT.equals(d.kind)) cm.add(d);
+            else if (Drafts.ISSUE.equals(d.kind)) iss.add(d);
+            else other.add(d);
+        }
+        int cmChars = 0, issChars = 0;
+        for (Drafts.D d : cm) cmChars += d.body.length();
+        for (Drafts.D d : iss) issChars += d.body.length();
+        String head0 = "共 " + all.size() + " 条　·　评论 " + cm.size() + "（" + cmChars + " 字）"
+                + "　·　新议题 " + iss.size() + "（" + issChars + " 字）"
+                + (other.size() > 0 ? "　·　其他 " + other.size() : "");
+        col.addView(GroupCard.section(c, head0), new LinearLayout.LayoutParams(-1, -2));
         SimpleDateFormat f = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA);
-        for (final Drafts.D d : all) {
+        addGroup(c, col, f, "评论草稿（" + cm.size() + " 条）", cm);
+        addGroup(c, col, f, "新议题草稿（" + iss.size() + " 条）", iss);
+        addGroup(c, col, f, "其他（" + other.size() + " 条）", other);
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard tail = new GroupCard(c);
+        tail.title("", -1, false, false);
+        tail.head.setVisibility(View.GONE);
+        RowItem cl = new RowItem(c);
+        cl.set("", "清空全部草稿", "只清本机副本，已经发出去的内容不受影响");
+        cl.setIcon("broom");
+        cl.right = "清空";
+        cl.danger = true;
+        cl.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                Drafts.clear();
+                host.toast("已清空");
+                host.rebuild();
+            }
+        };
+        tail.add(cl);
+        col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
+        return sv;
+    }
+
+    /** v6.12.20：一栏一组；空栏不出，避免「评论草稿（0 条）」占屏 */
+    private void addGroup(Context c, LinearLayout col, SimpleDateFormat f, String head,
+                          java.util.List<Drafts.D> list) {
+        if (list.isEmpty()) return;
+        col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
+        col.addView(GroupCard.section(c, head), new LinearLayout.LayoutParams(-1, -2));
+        for (final Drafts.D d : list) {
             GroupCard g = new GroupCard(c);
             g.title("", -1, false, false);
             g.head.setVisibility(View.GONE);
-            String head = d.body.replace("\n", " ");
-            if (head.length() > 40) head = head.substring(0, 40) + "…";
+            String t = d.body.replace("\n", " ");
+            if (t.length() > 40) t = t.substring(0, 40) + "…";
             RowItem r = new RowItem(c);
-            r.set("", d.label(), head + "　·　" + d.body.length() + " 字");
+            r.set("", d.label(), t + "　·　" + d.body.length() + " 字");
             r.setIcon(Drafts.COMMENT.equals(d.kind) ? "issue" : "plus");
             r.right = f.format(new Date(d.at));
             r.subLines(2);
@@ -97,26 +142,6 @@ public class DraftsPage extends Page {
             g.add(del);
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
-
-        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
-        GroupCard tail = new GroupCard(c);
-        tail.title("", -1, false, false);
-        tail.head.setVisibility(View.GONE);
-        RowItem cl = new RowItem(c);
-        cl.set("", "清空全部草稿", "只清本机副本，已经发出去的内容不受影响");
-        cl.setIcon("broom");
-        cl.right = "清空";
-        cl.danger = true;
-        cl.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) {
-                Drafts.clear();
-                host.toast("已清空");
-                host.rebuild();
-            }
-        };
-        tail.add(cl);
-        col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
-        return sv;
     }
 
     /** comment → full#num 回议题页；issue → 回新建页，正文自动带回来 */
