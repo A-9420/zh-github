@@ -517,6 +517,18 @@ public class MainActivity extends Activity {
                 render(current);
                 return;
             }
+            // v3.8.26：从安装器回来但没装上——别只清标记，当场把「为什么没装上」说清楚
+            final String fpWanted = pendingFp;
+            final String pkgWanted = pendingPkg;
+            if (pendingSince > 0 && System.currentTimeMillis() - pendingSince > 8000L && !pendingNotified) {
+                pendingNotified = true;
+                pendingInstalling = false;
+                persistPending();
+                ui.postDelayed(new Runnable() {
+                    @Override public void run() { diagnoseInstallFail(pkgWanted, fpWanted); }
+                }, 300);
+                return;
+            }
             if (pendingSince > 0 && System.currentTimeMillis() - pendingSince > 180000L) {
                 pendingInstalling = false;   // 三分钟还没装上（用户取消 / 安装器被杀），不再纠缠
             }
@@ -548,6 +560,136 @@ public class MainActivity extends Activity {
         ui.postDelayed(new Runnable() {
             @Override public void run() { if (signOutBytes != null) installNow(); }
         }, 500);
+    }
+
+    /**
+     * v3.8.26：装完回来没装上时的诊断。
+     * 系统安装器是外部 Activity，App 拿不到它的错误码，所以不猜错误码，只把三条真正会拦住安装的
+     * 前置条件逐条核对，并把能一键修的那条直接给按钮。
+     */
+    void diagnoseInstallFail(final String pkg, final String wantFp) {
+        if (pkg == null) return;
+        boolean canInstall = true;
+        try { canInstall = android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls(); }
+        catch (Throwable ignored) { }
+        ApkMeta in = null;
+        try { in = installedOf(pkg); } catch (Throwable ignored) { }
+        String label = appLabelOf(pkg);
+        StringBuilder why = new StringBuilder();
+        int cause = 0;   // 1=权限 2=签名冲突 3=版本回退 4=未知
+        if (!canInstall) {
+            cause = 1;
+            why.append("① 「安装未知应用」权限被关掉了（有些机型授权页返回后会自动回关）\n");
+        }
+        if (in != null) {
+            boolean same = wantFp != null && in.cert != null && in.cert.equalsIgnoreCase(wantFp);
+            if (!same) {
+                if (cause == 0) cause = 2;
+                why.append("② 本机已装的「").append(label).append("」是另一个签名\n   已装 ").append(in.cert)
+                   .append(" / 这份 ").append(wantFp == null ? "?" : wantFp)
+                   .append("\n   → 系统一定拒绝覆盖，只能先卸载（会清掉它的数据）\n");
+            }
+            ApkMeta own = null;
+            try {
+                if (signOutBytes != null) own = metaOf(signOutBytes);
+                else {
+                    java.io.File t = new java.io.File(getCacheDir(), "out/" + outNameFor(pkg));
+                    if (!t.exists()) {
+                        java.io.File dir = new java.io.File(getCacheDir(), "out");
+                        java.io.File[] fs = dir.listFiles();
+                        if (fs != null) for (java.io.File f2 : fs) {
+                            if (f2.getName().toLowerCase(Locale.US).endsWith(".apk")) { t = f2; break; }
+                        }
+                    }
+                    if (t.exists()) own = metaOf(readFile(t));
+                }
+            } catch (Throwable ignoredOwn) { }
+            if (own != null && own.err == null && own.vc >= 0 && in.vc >= 0 && own.vc < in.vc) {
+                if (cause == 0) cause = 3;
+                why.append("③ 这份是 ").append(own.ver).append("（").append(own.vc)
+                   .append("），低于本机已装的 ").append(in.ver).append("（").append(in.vc)
+                   .append("），系统会拦版本回退\n");
+            }
+        }
+        if (why.length() == 0) {
+            cause = 4;
+            why.append("上面三条前置条件都正常，所以不是「装不上」而是「没装成」：\n")
+               .append("· 可能是你在安装器里点了取消\n")
+               .append("· 也可能被 MIUI 的「频繁安装应用」风控拦下（安全中心里能放行）\n")
+               .append("· 产物还在私钥目录里，点「重试安装」会再拉一次安装器\n");
+        }
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final TextView t1 = tv("目标包  " + pkg + "（" + label + "）", 11, C_MUTED);
+        body.addView(t1);
+        if (in != null) {
+            TextView t2 = tv("本机已装  " + in.ver + "（" + in.vc + "）· " + (in.cert == null ? "?" : in.cert), 11, C_MUTED);
+            t2.setPadding(0, dp(4), 0, 0);
+            body.addView(t2);
+        } else {
+            TextView t2 = tv("本机已装  没有这个包", 11, C_MUTED);
+            t2.setPadding(0, dp(4), 0, 0);
+            body.addView(t2);
+        }
+        final int causeF = cause;
+        if (causeF == 1) {
+            body.addView(pill("⚙ 去打开「安装未知应用」", true, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    dismissModal();
+                    try {
+                        Intent s2 = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName()));
+                        s2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(s2);
+                    } catch (Throwable e) { toast("打不开授权页：" + e); }
+                }
+            }), blockLp());
+            body.addView(spacer(8));
+        }
+        if (causeF == 2) {
+            body.addView(pill("🧹 去应用信息卸载旧版", true, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    dismissModal();
+                    try {
+                        Intent s2 = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + pkg));
+                        s2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(s2);
+                    } catch (Throwable e) { toast("打不开应用信息：" + e); }
+                }
+            }), blockLp());
+            body.addView(spacer(8));
+        }
+        body.addView(pill("📲 重试安装", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { dismissModal(); installOutFileByPkg(pkg); }
+        }), blockLp());
+        modal = shell("⚠ 这份没装上，原因在下面", why.toString(), body, "知道了", 0, new Act() {
+            @Override public void run() { dismissModal(); }
+        }, null);
+        modal.show();
+    }
+
+    /** v3.8.26：按包名找回产物再装（诊断弹窗的「重试安装」用） */
+    void installOutFileByPkg(String pkg) {
+        String want = null;
+        try { for (String[] o : listOutFiles()) if (o[0].toLowerCase(Locale.US).endsWith(".apk")) want = o[0]; } catch (Throwable ignored) { }
+        if (want == null) { toast("产物目录里没有 APK 了，去「签名 APK」重签一份"); return; }
+        installOutFile(want);
+    }
+
+    byte[] readFile(java.io.File f) {
+        try {
+            java.io.FileInputStream is = new java.io.FileInputStream(f);
+            byte[] buf = new byte[(int) f.length()];
+            int off = 0;
+            while (off < buf.length) {
+                int r = is.read(buf, off, buf.length - off);
+                if (r <= 0) break;
+                off += r;
+            }
+            is.close();
+            return buf;
+        } catch (Throwable t) { return null; }
     }
 
     /** v3.8.11：从安装器/应用信息页回来后，若「本机已装」的签名变了，预检行要跟着更新 */
@@ -683,6 +825,8 @@ public class MainActivity extends Activity {
     void render(int page) {
         current = page;
         if (histFilter == null) histFilter = prefs().getString("histFilter", "");
+        // v3.8.26：按钥匙筛也持久化（空串=不筛）
+        if (histKeyFp == null) { histKeyFp = prefs().getString("histKeyFp", ""); }
         if (page == PAGE_ENTRY) {
             titleView.setText(entryTarget == null ? "条目详情" : entryTarget);
         } else if (page == PAGE_DETAIL) {
@@ -746,6 +890,12 @@ public class MainActivity extends Activity {
     /** 同上，右侧多一颗「复制」胶囊：不进详情页就能取内容 */
     View keyRow(String alias, String badge, boolean cur, View.OnClickListener l,
                 View.OnClickListener quickCopy) {
+        return keyRow(alias, badge, cur, l, quickCopy, "复制");
+    }
+
+    /** v3.8.26：右侧快胶囊文字可定制（保险箱里放「✍ 签」，一步跳到签名页并选中这把） */
+    View keyRow(String alias, String badge, boolean cur, View.OnClickListener l,
+                View.OnClickListener quickCopy, String quickText) {
         LinearLayout c = card();
         c.setPadding(dp(16), 0, dp(14), 0);
 
@@ -773,7 +923,7 @@ public class MainActivity extends Activity {
         }
 
         if (quickCopy != null) {
-            TextView cp = tv("复制", 11, C_GREEN_LT);
+            TextView cp = tv(quickText == null ? "复制" : quickText, 11, C_GREEN_LT);
             cp.setPadding(dp(10), dp(4), dp(10), dp(4));
             cp.setBackground(bg(0x1F3FB950, dp(9), C_GREEN_LT, 1));
             cp.setClickable(true);
@@ -2132,6 +2282,16 @@ public class MainActivity extends Activity {
                     hl = kf.length() > 0 && kf.equalsIgnoreCase(vault.meta("sha256", ""));
                     badge = hl ? "🔑 当前密钥" : "🔑 密钥";
                 }
+                final String enName = en.name;
+                View.OnClickListener quick = isKs ? new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        // v3.8.26：不进详情页，直接拿这把去签
+                        signKeySource = enName;
+                        signOutBytes = null; signOutFp = null; signOutInfo = null; signPrecheck = null;
+                        exportTarget = null;
+                        render(PAGE_SIGN);
+                    }
+                } : null;
                 p.addView(keyRow(en.name, badge, hl, new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         if (isKs) {
@@ -2144,7 +2304,7 @@ public class MainActivity extends Activity {
                             render(PAGE_ENTRY);
                         }
                     }
-                }), lp);
+                }, quick, "✍ 签"), lp);
             }
         }
 
@@ -2624,16 +2784,19 @@ public class MainActivity extends Activity {
         loadRecentSrc();
         if (!recentSrc.isEmpty()) {
             LinearLayout rcard = card();
-            rcard.addView(tv("🕘 最近签过的源包（点一个直接选中）", 11, C_MUTED));
-            for (final String rn : new java.util.ArrayList<String>(recentSrc)) {
-                TextView rb = pill("📦 " + rn, false, new View.OnClickListener() {
+            rcard.addView(tv("🕘 最近签过的源包（最多 5 个，点一个直接选中）", 11, C_MUTED));
+            for (final String rnRaw : new java.util.ArrayList<String>(recentSrc)) {
+                final String rn = srcNameOf(rnRaw);
+                long rts = srcTsOf(rnRaw);
+                String label2 = "📦 " + rn + (rts > 0 ? "\n    上次签 " + timeFull(rts) + " → " + outNameFor(rn) : "");
+                TextView rb = pill(label2, false, new View.OnClickListener() {
                     @Override public void onClick(View v) { pickRecentSrc(rn); }
                 });
                 rb.setTextSize(12);
-                rb.setSingleLine(true);
+                rb.setSingleLine(false);
                 rb.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-                rb.setPadding(dp(10), 0, dp(10), 0);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, dp(40));
+                rb.setPadding(dp(10), dp(4), dp(10), dp(4));
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, WRAP);
                 rlp.topMargin = dp(6);
                 rcard.addView(rb, rlp);
             }
@@ -3062,9 +3225,13 @@ public class MainActivity extends Activity {
     void pushRecentSrc(String name) {
         if (name == null || name.length() == 0) return;
         if (recentSrc == null) recentSrc = new java.util.ArrayList<String>();
-        recentSrc.remove(name);
-        recentSrc.add(0, name);
-        while (recentSrc.size() > 3) recentSrc.remove(recentSrc.size() - 1);
+        // v3.8.26：最多 5 个，每条带上「上次签的时间」，同名只留最新
+        if (recentSrc == null) recentSrc = new java.util.ArrayList<String>();
+        for (int i = recentSrc.size() - 1; i >= 0; i--) {
+            if (srcNameOf(recentSrc.get(i)).equals(name)) recentSrc.remove(i);
+        }
+        recentSrc.add(0, name + "|" + System.currentTimeMillis());
+        while (recentSrc.size() > 5) recentSrc.remove(recentSrc.size() - 1);
         StringBuilder sb = new StringBuilder();
         for (String s : recentSrc) { if (sb.length() > 0) sb.append("\n"); sb.append(s); }
         prefs().edit().putString("recentSrc", sb.toString()).apply();
@@ -3100,6 +3267,26 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    /** v3.8.26：recentSrc 存 "name|ts"，取名字时兼容旧格式（无 |） */
+    String srcNameOf(String rec) {
+        if (rec == null) return "";
+        int i = rec.lastIndexOf('|');
+        if (i > 0 && i < rec.length() - 1) {
+            String tail = rec.substring(i + 1);
+            boolean num = tail.length() > 0;
+            for (int k = 0; k < tail.length(); k++) if (!Character.isDigit(tail.charAt(k))) { num = false; break; }
+            if (num) return rec.substring(0, i);
+        }
+        return rec;
+    }
+
+    long srcTsOf(String rec) {
+        if (rec == null) return 0;
+        int i = rec.lastIndexOf('|');
+        if (i <= 0 || i >= rec.length() - 1) return 0;
+        try { return Long.parseLong(rec.substring(i + 1)); } catch (Throwable t) { return 0; }
+    }
+
     /** v3.8.22：从「下载/码仓」里找回上次签过的源包 */
     void pickRecentSrc(String nm) {
         Uri d1 = srcDirUri();
@@ -3108,7 +3295,9 @@ public class MainActivity extends Activity {
         if (f == null) {
             toast("「下载/码仓」里找不到 " + nm + "，已从最近列表移除");
             loadRecentSrc();
-            recentSrc.remove(nm);
+            for (int i = recentSrc.size() - 1; i >= 0; i--) {
+                if (srcNameOf(recentSrc.get(i)).equals(nm)) recentSrc.remove(i);
+            }
             StringBuilder sb = new StringBuilder();
             for (String s : recentSrc) { if (sb.length() > 0) sb.append("\n"); sb.append(s); }
             prefs().edit().putString("recentSrc", sb.toString()).apply();
@@ -4295,8 +4484,13 @@ public class MainActivity extends Activity {
             LinearLayout kbar = new LinearLayout(this);
             kbar.setOrientation(LinearLayout.HORIZONTAL);
             kbar.setPadding(0, dp(8), 0, 0);
-            TextView allK = pill("🔑 全部钥匙", histKeyFp == null, new View.OnClickListener() {
-                @Override public void onClick(View v) { histKeyFp = null; render(PAGE_HISTORY); }
+            int allCnt = allLines.size();
+            TextView allK = pill("🔑 全部（" + allCnt + "）", histKeyFp == null || histKeyFp.length() == 0, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    histKeyFp = "";
+                    prefs().edit().putString("histKeyFp", "").apply();
+                    render(PAGE_HISTORY);
+                }
             });
             allK.setTextSize(11);
             kbar.addView(allK, new LinearLayout.LayoutParams(0, dp(36), 1f));
@@ -4304,8 +4498,13 @@ public class MainActivity extends Activity {
             for (final String kk : keyCnt.keySet()) {
                 if (shown >= 2) break;
                 String fp = kk.substring(0, 2) + ":" + kk.substring(2, 4) + ":" + kk.substring(4, 6) + ":" + kk.substring(6, 8);
-                TextView kp = pill("🔑 " + fp, kk.equals(histKeyFp), new View.OnClickListener() {
-                    @Override public void onClick(View v) { histKeyFp = kk; render(PAGE_HISTORY); }
+                Integer ckN = keyCnt.get(kk);
+                TextView kp = pill("🔑 " + fp + "（" + (ckN == null ? 0 : ckN) + "）", kk.equals(histKeyFp), new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        histKeyFp = kk;
+                        prefs().edit().putString("histKeyFp", kk).apply();
+                        render(PAGE_HISTORY);
+                    }
                 });
                 kp.setTextSize(11);
                 kbar.addView(new View(this), new LinearLayout.LayoutParams(dp(6), dp(36)));
@@ -4699,7 +4898,74 @@ public class MainActivity extends Activity {
         clean.setTextSize(12);
         act.addView(clean, new LinearLayout.LayoutParams(0, dp(40), 1f));
         c.addView(act);
+        // v3.8.26：把历次「孤儿清理清单」读回来——删了什么、有没有又冒出来
+        try {
+            String hist = cleanHistoryLine();
+            if (hist != null && hist.length() > 0) {
+                TextView ch = tv(hist, 10, C_MUTED);
+                ch.setPadding(0, dp(8), 0, 0);
+                ch.setLineSpacing(dp(2), 1f);
+                c.addView(ch);
+            }
+        } catch (Throwable ignoredCh) { }
         return c;
+    }
+
+    /**
+     * v3.8.26：读私钥目录里的「孤儿清理清单_*.csv」，统计历史清理与「又冒出来」的包。
+     * dirNow = 当前目录里存在的文件名集合（用来判断清单里的包是不是还在）。
+     */
+    String cleanHistoryLine() {
+        Uri d2 = outDirUri();
+        if (d2 == null) return null;
+        final java.util.List<String[]> allOut = listOutFiles();
+        java.util.Set<String> dirNow = new java.util.HashSet<String>();
+        for (String[] oo : allOut) dirNow.add(oo[0]);
+        int files = 0, names = 0, back = 0;
+        String lastFile = null, lastTime = null;
+        StringBuilder cameBack = new StringBuilder();
+        for (String[] o : allOut) {
+            String fn = o[0];
+            if (!fn.startsWith("孤兒清理清單_") && !fn.startsWith("孤儿清理清单_")) continue;
+            if (!fn.toLowerCase(Locale.US).endsWith(".csv")) continue;
+            files++;
+            if (lastFile == null || fn.compareTo(lastFile) > 0) {
+                lastFile = fn;
+                long mt = 0;
+                try { mt = Long.parseLong(o[2]); } catch (Throwable ignoredMt) { }
+                lastTime = mt > 0 ? timeFull(mt) : null;
+            }
+            try {
+                Uri f = childFile(d2, fn);
+                if (f == null) continue;
+                java.io.InputStream is = getContentResolver().openInputStream(f);
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, "UTF-8"));
+                String ln;
+                while ((ln = br.readLine()) != null) {
+                    if (ln.startsWith("删除时间")) continue;
+                    String[] parts = ln.split(",");
+                    if (parts.length < 2) continue;
+                    String nm = parts[1].replace("\"", "").trim();
+                    if (nm.length() == 0) continue;
+                    names++;
+                    if (dirNow != null && dirNow.contains(nm)) {
+                        back++;
+                        if (cameBack.length() < 80) {
+                            if (cameBack.length() > 0) cameBack.append("、");
+                            cameBack.append(nm);
+                        }
+                    }
+                }
+                br.close();
+            } catch (Throwable ignoredRead) { }
+        }
+        if (files == 0) return null;
+        StringBuilder sb = new StringBuilder();
+        sb.append("🗂 历史清理 ").append(files).append(" 次 · 共删 ").append(names).append(" 个包");
+        if (lastTime != null) sb.append(" · 最近 ").append(lastTime);
+        if (back > 0) sb.append("\n⚠ 其中 ").append(back).append(" 个又回到目录里了：").append(cameBack);
+        else sb.append("\n清单里的包当前都不在目录里（确实清掉了）");
+        return sb.toString();
     }
 
     String listNames(java.util.List<String[]> rows) {
