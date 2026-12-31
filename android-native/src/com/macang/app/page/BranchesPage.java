@@ -46,7 +46,8 @@ public class BranchesPage extends Page {
     public String path() { return "#/ghx/repo/" + full + "/branches"; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); load(); }
     }
 
     public View build() {
@@ -79,7 +80,7 @@ public class BranchesPage extends Page {
                 r.setIcon(isDef ? "check" : "fork");
                 r.right = "复制";
                 r.subLines(1);
-                // v6.12.19：点行 = 复制分支名（切分支仍走网页版，但名字能直接粘）
+                // v6.12.19：点行 = 复制分支名；v6.12.31 长按 = 以该分支为 ref 进代码树（不再走网页版）
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
                         android.content.ClipboardManager cm =
@@ -90,7 +91,8 @@ public class BranchesPage extends Page {
                 };
                 r.setOnLongClickListener(new View.OnLongClickListener() {
                     public boolean onLongClick(View v) {
-                        host.openWeb("#/ghx/repo/" + full + "/code?ref=" + android.net.Uri.encode(name));
+                        // v6.12.31：长按 = 用这个分支当 ref 打开代码树（原生 FilesPage 已支持任意 ref）
+                        host.open(new FilesPage(host, full, "", name), false);
                         return true;
                     }
                 });
@@ -100,7 +102,7 @@ public class BranchesPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
         return sv;
     }
 
