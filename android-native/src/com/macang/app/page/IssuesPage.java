@@ -60,7 +60,7 @@ public class IssuesPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) reset();
+        if ("refresh".equals(key)) { autoLoadReset(); reset(); }
     }
 
     private void reset() {
@@ -286,7 +286,7 @@ public class IssuesPage extends Page {
         pg.add(moreRow);
         col.addView(pg, new LinearLayout.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
 
         // 滚到底自动续页：只认「内容确实比屏幕长」的情况，避免首屏就狂拉
         sv.getViewTreeObserver().addOnScrollChangedListener(new ViewTreeObserver.OnScrollChangedListener() {
