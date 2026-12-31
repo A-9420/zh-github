@@ -1,33 +1,33 @@
 {
   "project": "码仓",
   "package": "com.macang.app",
-  "version": "6.12.1",
-  "code": 112,
-  "size": 455801,
-  "sha256": "09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b",
+  "version": "6.12.2",
+  "code": 113,
+  "size": 468089,
+  "sha256": "a21f8618e0831eec666eae3c13069a9e23b43695c8874a01b06f88b38d50affa",
   "date": "2026-12-31",
   "native": true,
   "apk": {
-    "version": "6.12.1",
-    "code": 112,
+    "version": "6.12.2",
+    "code": 113,
     "date": "2026-12-31",
     "minVersion": "6.10.0",
     "force": false,
-    "note": "v6.12.1：星标列表、用户主页、提交与合并请求全部原生，深链补齐，设置页可看运行状态",
-    "apk": "https://aka.doubaocdn.com/s/KuemmapdKP",
-    "apk_name": "macang-v6.12.1-native.apk",
-    "size": 455801,
-    "sha256": "09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.1",
+    "note": "v6.12.2：问题/合并/提交详情全部原生，用户动态原生，断网统一横幅，接口日志可查",
+    "apk": "https://aka.doubaocdn.com/s/0aJw4vSDlg",
+    "apk_name": "macang-v6.12.2-native.apk",
+    "size": 468089,
+    "sha256": "a21f8618e0831eec666eae3c13069a9e23b43695c8874a01b06f88b38d50affa",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.2",
     "notes": [
-      "我的星标：原生列表，点行进仓库页可取消星标",
-      "用户主页原生：资料卡 + 公开仓库列表，点行进原生仓库页",
-      "提交列表原生：短 sha / 首行信息 / 作者 / 日期，点一条看 diff",
-      "合并请求原生：进行中 / 已关闭 / 全部三档，草稿与已合并标记",
-      "深链补齐：stars/search/notifications/updates/user + repo 子页全部进原生",
-      "设置页「运行状态」：线程池、缓存快照、接口额度、令牌、本机 code"
+      "问题详情原生：正文 + 评论，不再开 WebView",
+      "合并请求详情原生：分支/冲突/增删/文件列表/说明/评论",
+      "提交详情原生：增删合计 + 逐文件统计",
+      "用户最近动态原生：推送/星标/建仓/发版/提问题",
+      "断网时顶栏下统一横幅，点一下重试",
+      "接口日志：失败请求环形记录，可看可复制可清空"
     ],
     "native": true
   },
-  "apk_name": "macang-v6.12.1-native.apk"
+  "apk_name": "macang-v6.12.2-native.apk"
 }
