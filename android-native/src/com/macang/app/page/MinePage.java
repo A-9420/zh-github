@@ -29,6 +29,8 @@ public class MinePage extends Page {
 
     public String title() { return "我的"; }
 
+    public String path() { return "#/ghx/mine"; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
@@ -107,6 +109,16 @@ public class MinePage extends Page {
             public void onRow(RowItem it) { host.open(new UpdateInfoPage(host), false); }
         };
         set.add(updInfo);
+
+        // v6.12.3：代码片段（Gist）
+        RowItem gists = new RowItem(c);
+        gists.set("", "代码片段", "你存过的 Gist，点开看文件");
+        gists.setIcon("zip");
+        gists.right = "查看";
+        gists.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new GistsPage(host), false); }
+        };
+        set.add(gists);
 
         // v6.12.1：星标列表（v6.12.0 只能点星标，看不到星到哪了）
         RowItem stars = new RowItem(c);
