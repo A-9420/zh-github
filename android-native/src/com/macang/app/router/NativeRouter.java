@@ -51,6 +51,9 @@ public final class NativeRouter {
     public static final int DISCUSSION_DETAIL = 43;
     public static final int INSIGHTS = 44;
     public static final int TEAM = 45;
+    // v6.12.22：包管理 / 安全告警
+    public static final int PACKAGES = 46;
+    public static final int SECURITY = 47;
     // v6.12.5：代码浏览 / 新建问题 / Gist 详情
     public static final int FILES = 31;
     public static final int FILE_VIEW = 32;
@@ -153,6 +156,7 @@ public final class NativeRouter {
         }
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
         if ("gists".equals(head)) { r.kind = GISTS; return r; }
+        if ("packages".equals(head)) { r.kind = PACKAGES; return r; }
         if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
         if ("status".equals(head)) { r.kind = STATUS; return r; }
         if ("myissues".equals(head) || "my-issues".equals(head)) { r.kind = MY_ISSUES; return r; }
@@ -219,6 +223,8 @@ public final class NativeRouter {
                 r.path = seg[4];
             }
             else if ("graphs".equals(r.tail) || "insights".equals(r.tail)) r.kind = INSIGHTS;
+            // v6.12.22：安全告警（只读）
+            else if ("security".equals(r.tail)) r.kind = SECURITY;
             else if ("newissue".equals(r.tail) || "new-issue".equals(r.tail)) r.kind = NEW_ISSUE;
             // v6.12.8：收藏者 / 关注者（谁点了星标、谁在 watch）
             else if ("stargazers".equals(r.tail) || "watchers".equals(r.tail)) {
