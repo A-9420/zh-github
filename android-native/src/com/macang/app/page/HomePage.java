@@ -15,6 +15,8 @@ import com.macang.app.NativeActivity;
 import com.macang.app.core.Theme;
 import com.macang.app.ui.Ui;
 import com.macang.app.net.GhApi;
+import com.macang.app.core.Json;
+import com.macang.app.ui.ContribGrid;
 import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
 
@@ -38,6 +40,10 @@ public class HomePage extends Page {
     private boolean refreshing = false;
 
     private GroupCard gMine, gPub;
+    // v6.12.8：贡献日历（GraphQL contributionsCollection；REST 没有这个接口）
+    private Map<String, Object> cal = null;
+    private boolean calBusy = false, calFail = false;
+    private String calErr = "";
     private boolean openMine = false, openPub = false;   // 默认收起，且不持久化
 
     public HomePage(NativeActivity h) {
@@ -70,6 +76,7 @@ public class HomePage extends Page {
         scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
         render();
         if (!loaded) load(false);
+        if (cal == null && !calBusy && !calFail) loadCal();
         return sv;
     }
 
@@ -99,6 +106,11 @@ public class HomePage extends Page {
         });
         head.addView(rf, new LinearLayout.LayoutParams(-2, -2));
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.8：贡献日历（一年动了几天一眼看到，不用开网页版）
+        LinearLayout.LayoutParams calLp = new LinearLayout.LayoutParams(-1, -2);
+        calLp.topMargin = Ui.dpi(c, 8);
+        col.addView(contribCard(c), calLp);
 
         // 排序条
         col.addView(sortBar(c), new LinearLayout.LayoutParams(-1, -2));
@@ -158,6 +170,73 @@ public class HomePage extends Page {
         };
         ops.add(arch);
         col.addView(ops, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** 贡献日历卡片：标题（近一年总次数）+ 格视图 + 图例；取不到就如实说，不摆空格子 */
+    private View contribCard(Context c) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+        box.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 10));
+
+        android.widget.TextView t = new android.widget.TextView(c);
+        t.setTextSize(th.fontSp() - 2);
+        t.setTextColor(th.text());
+        if (calFail) {
+            t.setText("贡献日历　·　取不到（" + (calErr.length() > 0 ? calErr : "网络不通") + "）");
+            t.setTextColor(th.sub());
+        } else if (cal == null) {
+            t.setText("贡献日历　·　正在取…");
+            t.setTextColor(th.sub());
+        } else {
+            t.setText("贡献日历　·　近一年 " + Ui.num(Json.i(cal, "totalContributions", 0)) + " 次贡献");
+        }
+        box.addView(t, new LinearLayout.LayoutParams(-1, -2));
+
+        if (cal != null) {
+            ContribGrid g = new ContribGrid(c, th);
+            g.setCalendar(cal);
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+            glp.topMargin = Ui.dpi(c, 8);
+            box.addView(g, glp);
+
+            android.widget.TextView lg = new android.widget.TextView(c);
+            lg.setText("少 ■ ■ ■ ■ 多　·　含提交 / 问题 / 合并 / 评审");
+            lg.setTextSize(th.fontSp() - 4);
+            lg.setTextColor(th.faint());
+            lg.setPadding(0, Ui.dpi(c, 6), 0, 0);
+            box.addView(lg, new LinearLayout.LayoutParams(-1, -2));
+        } else if (calFail) {
+            RowItem web = new RowItem(c);
+            web.set("", "网页版看贡献日历", "GraphQL 未授权时只能去网页版看");
+            web.setIcon("globe");
+            web.right = "网页版";
+            web.divider = false;
+            web.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { host.openWeb("#/user/" + store.user()); }
+            };
+            box.addView(web, new LinearLayout.LayoutParams(-1, -2));
+        }
+        return box;
+    }
+
+    private void loadCal() {
+        calBusy = true;
+        GhApi.contribCalendar(600000L, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                calBusy = false;
+                cal = item;
+                calFail = false;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                calBusy = false;
+                calFail = true;                 // 失败只试一次，别在首页反复打 GraphQL
+                calErr = GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
     }
 
     private String headText() {
