@@ -449,6 +449,23 @@ public class NativeActivity extends Activity {
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.BranchesPage(this, r.full), false);
                 break;
+            case NativeRouter.DISCUSSIONS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.DiscussionsPage(this, r.full), false);
+                break;
+            case NativeRouter.DISCUSSION_DETAIL:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.DiscussionPage(this, r.full,
+                        Integer.parseInt(r.path == null || r.path.length() == 0 ? "0" : r.path)), false);
+                break;
+            case NativeRouter.INSIGHTS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.InsightsPage(this, r.full), false);
+                break;
+            case NativeRouter.TEAM:
+                open(new com.macang.app.page.OrgPage(this, r.owner), false);
+                open(new com.macang.app.page.TeamPage(this, r.owner, r.path), false);
+                break;
             case NativeRouter.MILESTONE:
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.MilestonePage(this, r.full), false);
