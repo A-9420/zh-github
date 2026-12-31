@@ -1,33 +1,211 @@
 {
-  "_说明": "v6.12.30 新增：路由别名回归表。emu-matrix.ps1 会逐个深链跑一遍，判据是「焦点落 NativeActivity + 恰好 1 条活动记录」；expect 是给人看的期望落地页，自绘界面读不到文本时以截图为准。新增别名必须同时加在这里，否则别名表改动会漏测。",
-  "version": "6.12.30",
-  "routes": [
-    { "alias": "home",        "uri": "macang://home",        "expect": "仓库 tab 根页" },
-    { "alias": "mine",        "uri": "macang://mine",        "expect": "我的 tab 根页" },
-    { "alias": "cloud",       "uri": "macang://cloud",       "expect": "云端 tab 根页" },
-    { "alias": "settings",    "uri": "macang://settings",    "expect": "外观与主题" },
-    { "alias": "login",       "uri": "macang://login",       "expect": "登录页（令牌框 + 粘贴/显示明文）" },
-    { "alias": "trend",       "uri": "macang://trend",       "expect": "热门页" },
-    { "alias": "hot",         "uri": "macang://hot",         "expect": "热门页" },
-    { "alias": "trending",    "uri": "macang://trending",    "expect": "热门页（D10/T26 的写法）" },
-    { "alias": "new",         "uri": "macang://new",         "expect": "新建仓库页" },
-    { "alias": "stars",       "uri": "macang://stars",       "expect": "我的星标" },
-    { "alias": "search",      "uri": "macang://search",      "expect": "搜索页" },
-    { "alias": "notifications","uri": "macang://notifications","expect": "通知页" },
-    { "alias": "crash",       "uri": "macang://crash",       "expect": "崩溃日志详情页" },
-    { "alias": "crashlog",    "uri": "macang://crashlog",    "expect": "崩溃日志详情页" },
-    { "alias": "crash-log",   "uri": "macang://crash-log",   "expect": "崩溃日志详情页" },
-    { "alias": "updates",     "uri": "macang://updates",     "expect": "版本信息页" },
-    { "alias": "gists",       "uri": "macang://gists",       "expect": "代码片段列表" },
-    { "alias": "packages",    "uri": "macang://packages",    "expect": "包管理页" },
-    { "alias": "keys",        "uri": "macang://keys",        "expect": "SSH 密钥页" },
-    { "alias": "ssh-keys",    "uri": "macang://ssh-keys",    "expect": "SSH 密钥页" },
-    { "alias": "cache",       "uri": "macang://cache",       "expect": "缓存管理页" },
-    { "alias": "caches",      "uri": "macang://caches",      "expect": "缓存管理页" },
-    { "alias": "status",      "uri": "macang://status",      "expect": "仓库状态页" },
-    { "alias": "myissues",    "uri": "macang://myissues",    "expect": "我的问题" },
-    { "alias": "my-issues",   "uri": "macang://my-issues",   "expect": "我的问题" },
-    { "alias": "debugunlock", "uri": "macang://debug/unlock","expect": "解锁调试区并进设置页（v6.12.30）" },
-    { "alias": "debugcrash",  "uri": "macang://debug/crash", "expect": "3 秒后造崩（v6.12.30，验机专用）" }
-  ]
+ "_说明": "v6.12.31 更新：30 个网页跳转点原生化后，新增 12 条新页深链。emu-matrix.ps1 逐个深链跑一遍，判据是「焦点落 NativeActivity + 恰好 1 条活动记录 + 无黑图」；expect 是给人看的期望落地页，自绘界面读不到文本时以截图为准。新增别名必须同时加在这里。",
+ "version": "6.12.33",
+ "routes": [
+  {
+   "alias": "home",
+   "uri": "macang://home",
+   "expect": "仓库 tab 根页"
+  },
+  {
+   "alias": "mine",
+   "uri": "macang://mine",
+   "expect": "我的 tab 根页"
+  },
+  {
+   "alias": "cloud",
+   "uri": "macang://cloud",
+   "expect": "云端 tab 根页"
+  },
+  {
+   "alias": "settings",
+   "uri": "macang://settings",
+   "expect": "外观与主题"
+  },
+  {
+   "alias": "login",
+   "uri": "macang://login",
+   "expect": "登录页（令牌框 + 粘贴/显示明文）"
+  },
+  {
+   "alias": "trend",
+   "uri": "macang://trend",
+   "expect": "热门页"
+  },
+  {
+   "alias": "hot",
+   "uri": "macang://hot",
+   "expect": "热门页"
+  },
+  {
+   "alias": "trending",
+   "uri": "macang://trending",
+   "expect": "热门页（D10/T26 的写法）"
+  },
+  {
+   "alias": "new",
+   "uri": "macang://new",
+   "expect": "新建仓库页"
+  },
+  {
+   "alias": "stars",
+   "uri": "macang://stars",
+   "expect": "我的星标"
+  },
+  {
+   "alias": "search",
+   "uri": "macang://search",
+   "expect": "搜索页"
+  },
+  {
+   "alias": "notifications",
+   "uri": "macang://notifications",
+   "expect": "通知页"
+  },
+  {
+   "alias": "crash",
+   "uri": "macang://crash",
+   "expect": "崩溃日志详情页"
+  },
+  {
+   "alias": "crashlog",
+   "uri": "macang://crashlog",
+   "expect": "崩溃日志详情页"
+  },
+  {
+   "alias": "crash-log",
+   "uri": "macang://crash-log",
+   "expect": "崩溃日志详情页"
+  },
+  {
+   "alias": "updates",
+   "uri": "macang://updates",
+   "expect": "版本信息页"
+  },
+  {
+   "alias": "gists",
+   "uri": "macang://gists",
+   "expect": "代码片段列表"
+  },
+  {
+   "alias": "packages",
+   "uri": "macang://packages",
+   "expect": "包管理页"
+  },
+  {
+   "alias": "keys",
+   "uri": "macang://keys",
+   "expect": "SSH 密钥页"
+  },
+  {
+   "alias": "ssh-keys",
+   "uri": "macang://ssh-keys",
+   "expect": "SSH 密钥页"
+  },
+  {
+   "alias": "cache",
+   "uri": "macang://cache",
+   "expect": "缓存管理页"
+  },
+  {
+   "alias": "caches",
+   "uri": "macang://caches",
+   "expect": "缓存管理页"
+  },
+  {
+   "alias": "status",
+   "uri": "macang://status",
+   "expect": "仓库状态页"
+  },
+  {
+   "alias": "myissues",
+   "uri": "macang://myissues",
+   "expect": "我的问题"
+  },
+  {
+   "alias": "my-issues",
+   "uri": "macang://my-issues",
+   "expect": "我的问题"
+  },
+  {
+   "alias": "debugunlock",
+   "uri": "macang://debug/unlock",
+   "expect": "解锁调试区并进设置页（v6.12.30）"
+  },
+  {
+   "alias": "debugcrash",
+   "uri": "macang://debug/crash",
+   "expect": "3 秒后造崩（v6.12.30，验机专用）"
+  },
+  {
+   "alias": "commit_diff",
+   "uri": "macang://ghx/repo/A-9420/zh-github/commit/0000000/diff",
+   "expect": "提交逐行差异（取不到就如实报错）"
+  },
+  {
+   "alias": "pull_diff",
+   "uri": "macang://ghx/repo/A-9420/zh-github/pull/1/diff",
+   "expect": "合并请求差异 + 合并按钮"
+  },
+  {
+   "alias": "run_detail",
+   "uri": "macang://ghx/repo/A-9420/zh-github/actions/1",
+   "expect": "运行作业与步骤"
+  },
+  {
+   "alias": "readme",
+   "uri": "macang://ghx/repo/A-9420/zh-github/readme",
+   "expect": "README 全文渲染"
+  },
+  {
+   "alias": "insights_graph",
+   "uri": "macang://ghx/repo/A-9420/zh-github/insights/graph",
+   "expect": "洞察四图（条形图）"
+  },
+  {
+   "alias": "milestone_edit",
+   "uri": "macang://ghx/repo/A-9420/zh-github/milestones/edit",
+   "expect": "新建里程碑表单"
+  },
+  {
+   "alias": "repo_danger",
+   "uri": "macang://ghx/repo/A-9420/zh-github/danger",
+   "expect": "危险区（归档/删除）"
+  },
+  {
+   "alias": "people_all",
+   "uri": "macang://ghx/repo/A-9420/zh-github/collaborators/all",
+   "expect": "协作者全量分页"
+  },
+  {
+   "alias": "org_panel",
+   "uri": "macang://ghx/org/A-9420",
+   "expect": "组织面板"
+  },
+  {
+   "alias": "search_all",
+   "uri": "macang://ghx/search/macang",
+   "expect": "搜索三档合一"
+  },
+  {
+   "alias": "notify_all",
+   "uri": "macang://ghx/notifications/all",
+   "expect": "通知三档切换"
+  },
+  {
+   "alias": "keys_edit",
+   "uri": "macang://settings/keys/edit",
+   "expect": "公钥增删"
+  },
+  {
+   "alias": "gist_full",
+   "uri": "macang://ghx/gist/00000000000000000000000000000000/full",
+   "expect": "Gist 全文（id 无效时应报错不崩）"
+  },
+  {
+   "alias": "user_activity",
+   "uri": "macang://ghx/user/A-9420/activity",
+   "expect": "用户动态时间线"
+  }
+ ]
 }
