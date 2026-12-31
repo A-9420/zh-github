@@ -459,7 +459,8 @@ public class NativeActivity extends Activity {
                 break;
             case NativeRouter.FILE_VIEW:
                 open(new RepoPage(this, r.full), false);
-                open(new com.macang.app.page.FilePage(this, r.full, r.path), false);
+                open(new com.macang.app.page.FilePage(this, r.full, r.path,
+                        com.macang.app.router.NativeRouter.param(r.query, "ref")), false);
                 break;
             case NativeRouter.NEW_ISSUE:
                 open(new RepoPage(this, r.full), false);
