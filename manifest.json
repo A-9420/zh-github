@@ -1,68 +1,67 @@
 {
-  "project": "码仓",
-  "version": "6.12.30",
-  "versionCode": 141,
-  "path": "根目录/码仓/v6.12.30/",
-  "lanzouFolderId": "14432868",
-  "uploadedAt": "2027-01-01T03:40:00+08:00",
-  "github": {
-    "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.12.30/",
-    "commit": "",
-    "versionJsonCommit": "",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.30"
-  },
-  "apk": {
-    "name": "macang-v6.12.30-native.apk",
-    "version": "6.12.30",
-    "code": 141,
-    "date": "2027-01-01",
-    "minVersion": "6.10.0",
-    "force": false,
-    "note": "v6.12.30：验机通道收口——脚本加设备级验机锁（/data/local/tmp/macang-verify.lock，30 分钟过期自愈，跨机器共用同一 AVD 也互斥）、装包后与每路由后各查一次 pm path 掉包即取证；黑图判据回填到 launch/back/login/crashpage 四处；新增调试深链 debug/unlock、debug/crash、debug/paste，造崩复验与剪贴板端到端自证都改成可脚本取证；新增 routes.json 27 条别名回归表并在矩阵里逐条跑",
-    "apk": "https://aka.doubaocdn.com/s/EWShJFkFfn",
-    "apk_name": "macang-v6.12.30-native.apk",
-    "size": 627833,
-    "sha256": "571b0c81a2fefec5e30863f9486c77808beaccdb88e1040bce5780992789cd52",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.30",
-    "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.30/macang-v6.12.30-native.apk",
-    "notes": [
-      "设备级验机锁：emu-matrix.ps1 在 /data/local/tmp/macang-verify.lock 写「epoch 主机名/PID」，30 分钟有效、正常结束即删，异常靠过期自愈；占用时退出码 3。跨机器共用同一 AVD 也互斥，专治并行验机互删包（T30）",
-      "掉包取证：新增 PathOf/WatchPkg，装包后与每条路由之后各查一次 pm path；一旦包从设备消失，立即打印「掉包点 + 当时前台包 + 同期 logcat 关键行」，summary 里 -not $dropAt 参与判绿",
-      "黑图判据回填：01-launch、40-back-0-start、50-login、60-crashpage 全部改走 Painted()（按均值/极差判非纯黑，最多等 10 秒），不再出现「焦点到了但截图还是黑屏」的假绿",
-      "造崩复验可脚本化：新增深链 macang://debug/unlock（写 Store.setBool(\"macang-dev-unlocked\", true) 并进设置页）与 macang://debug/crash（3 秒后后台线程抛 IllegalStateException）；脚本顺序 unlock→paste→造崩并等进程退出→macang://crash 读崩溃页取证，crash 计数用 logcat FATAL 而非 debug 包",
-      "剪贴板端到端自证：LoginPage.fillTestToken() 自写剪贴板（含首尾空白的 ghp_dbgtoken…）再走 doPaste()，结果打 MACANG-DBG 一行 paste-check=OK/NG len=… expect=…，脚本 grep logcat 判绿，调试区解锁后登录页多一个「填入测试令牌」按钮",
-      "路由别名回归表：新增 tools/verify/routes.json 27 条（alias→uri→expect 含 debug 三条），矩阵 4e 段逐条 force-stop 后首启、判「焦点落 NativeActivity」，焦点瞬时为 null 时回落到 ActivityRecord 判据（只允许 NativeActivity、不允许 MainActivity）",
-      "环境自愈与就绪等待：脚本先等 shell + activity 服务真就绪（最多 40×3 秒，不就绪 exit 2 而不是整轮假失败），再关系统错误弹窗、必要时重启 systemui 并回桌面，打印环境体检结论",
-      "全部结论在自建云设备（AVD / Android 14 x86_64 / 1080x2340@440）实跑取证，未占用物理真机"
-    ],
-    "native": true,
-    "versionCode": 141,
-    "cdn": "https://aka.doubaocdn.com/s/EWShJFkFfn"
-  },
-  "assets": {
-    "apk": "macang-v6.12.19-native.apk",
-    "size": 590969,
-    "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7"
-  },
-  "keyvault": {
-    "version": "v3.8.34",
-    "versionCode": 71,
-    "file": "macang-keyvault-v3.8.34.apk",
-    "size": 242219,
-    "sha256": "dc220201e08fc85deafb842f35d6f18bc50cdb6fcb6dc60d0e9b3d2acec68def",
-    "url": "https://aka.doubaocdn.com/s/cZL5rzuyPH",
-    "uploadedAt": "2026-12-31T12:15:00+08:00"
-  },
-  "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状",
-  "lanzou": {
-    "share": "https://wwbmq.lanzouv.com/b01bjz0mni",
-    "code": "5r7k",
-    "folderId": "14432868",
-    "layout": "根目录/码仓/v<version>/",
-    "syncedTo": "v5.38.0",
-    "syncedAt": "2027-01-01",
-    "ledger": "docs/蓝奏云上传台账.md",
-    "note": "2027-01-01 一次补齐 53 个历史版本，云端最高版本与 release-index 对齐"
-  }
+ "project": "码仓",
+ "version": "6.12.33",
+ "versionCode": 144,
+ "path": "根目录/码仓/v6.12.33/",
+ "lanzouFolderId": "14432868",
+ "uploadedAt": "2027-01-01T07:30:00+08:00",
+ "github": {
+  "repo": "A-9420/zh-github",
+  "dir": "项目工程/码仓/版本迭代记录/v6.12.33/",
+  "commit": "",
+  "versionJsonCommit": "",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.33"
+ },
+ "apk": {
+  "name": "macang-v6.12.33-native.apk",
+  "version": "6.12.33",
+  "code": 144,
+  "date": "2027-01-01",
+  "minVersion": "6.10.0",
+  "force": false,
+  "note": "v6.12.33：把「失败→重建→再失败」彻底掐死——GhApi 前置闸（没令牌 / 额度用尽）改成异步回调，任何页面 build() 里发请求都不会在同一条主线程栈里同步失败；其余 39 个页面 53 个自动加载点全部接 autoLoad 闸，宿主 rebuild 再加 2 秒 6 次的重建风暴熔断，漏接闸的页面也不会再刷屏",
+  "apk": "https://aka.doubaocdn.com/s/GOfJaUh9b3",
+  "apk_name": "macang-v6.12.33-native.apk",
+  "size": 672889,
+  "sha256": "c25a68b784b1c16b0ff0faea76c16c473e517f340f740cb60f35c96944adb4f8",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.33",
+  "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.33/macang-v6.12.33-native.apk",
+  "notes": [
+   "定责补全（v6.12.32 的 41 条深链全量实跑抓到 2 条 NG）：macang://stars、macang://gists 冷启照样停在 Splash——栈里是 StarredPage.build → GhApi.getList → StarredPage$11.fail → NativeActivity.rebuild 递归 6358 层；两条漏网原因是写法为 if (items.isEmpty() && !busy) load()，不在上一版 21 个已接闸的匹配模式里",
+   "根因收敛到一处而不是逐个页面打补丁：GhApi 的前置闸（noToken / 额度用尽）在调用线程同步回 fail，页面 build() 又是在主线程里同步调 GhApi，于是「build → 同步 fail → rebuild → build」形成自激。本版新增 GhApi.later()，把 getList / getObj 的同步早退一律投递到主线程消息队列，从中心点断掉自激链",
+   "页面侧补齐：按扫描结果一次性接闸 39 个文件 53 个自动加载点（含 RepoPage 的 8 个子加载、UserPage.loadFollow、MinePage.loadMe、SettingsPage 的包信息/额度/令牌、NotifyDetailPage.loadSub 等），并在 36 个页面的 onAction「refresh」里补 autoLoadReset()（单语句与花括号两种写法都覆盖），保证用户刷新仍能重新取数",
+   "宿主侧兜底：NativeActivity.rebuild() 增加「2 秒窗口内最多 6 次」的重建风暴熔断——超限只记 CrashLog 并提示一次「页面反复重建，已停止自动重试」，用户点刷新即 resetStormGate() 复位；rebuildPending 的补跑从直接递归改成 post 到消息队列，pending 再也不会自激成深栈",
+   "实测（自建 AVD Android 14 x86_64）：41 条深链逐条 force-stop 冷启全量复跑；三条历史卡死链（ghx/user/*、stars、gists）均已落地出图（截图 ≥78KB，焦点在 com.macang.app/.NativeActivity），无令牌态稳定显示红字错误提示而不是卡开屏"
+  ],
+  "native": true,
+  "versionCode": 144,
+  "cdn": "https://aka.doubaocdn.com/s/GOfJaUh9b3"
+ },
+ "assets": {
+  "apk": "macang-v6.12.19-native.apk",
+  "size": 590969,
+  "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7"
+ },
+ "keyvault": {
+  "version": "v3.8.34",
+  "versionCode": 71,
+  "file": "macang-keyvault-v3.8.34.apk",
+  "size": 242219,
+  "sha256": "dc220201e08fc85deafb842f35d6f18bc50cdb6fcb6dc60d0e9b3d2acec68def",
+  "url": "https://aka.doubaocdn.com/s/cZL5rzuyPH",
+  "uploadedAt": "2026-12-31T12:15:00+08:00"
+ },
+ "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状",
+ "lanzou": {
+  "share": "https://wwbmq.lanzouv.com/b01bjz0mni",
+  "code": "5r7k",
+  "folderId": "14432868",
+  "layout": "根目录/码仓/v<version>/",
+  "syncedTo": "v5.38.0",
+  "syncedAt": "2027-01-01",
+  "ledger": "docs/蓝奏云上传台账.md",
+  "note": "2027-01-01 一次补齐 53 个历史版本，云端最高版本与 release-index 对齐"
+ },
+ "sha256": "858c72b3ba565f3624b84dad523a2067e9403310565544ed473a0347d34076be",
+ "size": 668793
 }
