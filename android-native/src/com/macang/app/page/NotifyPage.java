@@ -28,6 +28,7 @@ public class NotifyPage extends Page {
     private boolean busy = false;
     private String err = "";
     private int done = 0;
+    private boolean all = false;          // v6.12.7：true=含已读历史
 
     public NotifyPage(NativeActivity h) {
         super(h);
@@ -37,7 +38,7 @@ public class NotifyPage extends Page {
 
     public String path() { return "#/ghx/notifications"; }
 
-    public String subtitle() { return items.size() > 0 ? items.size() + " 条未读" : ""; }
+    public String subtitle() { return items.size() > 0 ? (all ? items.size() + " 条（含已读）" : items.size() + " 条未读") : ""; }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -59,14 +60,33 @@ public class NotifyPage extends Page {
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
-        if (items.size() > 0) {
-            TextView all = Ui.button(c, th, "全部标为已读（" + items.size() + "）");
-            all.setOnClickListener(new View.OnClickListener() {
+        // v6.12.7：两档 —— 未读 / 全部（含已读历史）。原来只有「未读」，已读掉的线索想再翻一次没门。
+        LinearLayout seg = new LinearLayout(c);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(-1, -2);
+        segLp.topMargin = Ui.dpi(c, 10);
+        TextView unreadBtn = Ui.button(c, th, all ? "未读" : "未读 ✓");
+        unreadBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { all = false; items.clear(); err = ""; host.rebuild(); }
+        });
+        seg.addView(unreadBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView allBtn = Ui.button(c, th, all ? "全部 ✓" : "全部");
+        allBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { all = true; items.clear(); err = ""; host.rebuild(); }
+        });
+        LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        alp2.leftMargin = Ui.dpi(c, 8);
+        seg.addView(allBtn, alp2);
+        col.addView(seg, segLp);
+
+        if (items.size() > 0 && !all) {
+            TextView allClear = Ui.button(c, th, "全部标为已读（" + items.size() + "）");
+            allClear.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { markAll(); }
             });
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
             alp.topMargin = Ui.dpi(c, 10);
-            col.addView(all, alp);
+            col.addView(allClear, alp);
 
             col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
             GroupCard g = new GroupCard(c);
@@ -85,7 +105,7 @@ public class NotifyPage extends Page {
                 r.subLines(2);
                 r.setIcon("bell");
                 r.subLines(2);
-                r.right = "详情";
+                r.right = all && Json.str(m, "last_read_at").length() > 0 ? "已读" : "详情";
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
                         // v6.12.6：先看再决定标已读（原来点一下就划过，线索直接没了）
@@ -139,7 +159,7 @@ public class NotifyPage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.notifications(new GhApi.ListCb() {
+        GhApi.notifications(all, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
                 items = list;
