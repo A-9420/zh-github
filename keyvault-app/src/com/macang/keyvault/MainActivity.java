@@ -77,9 +77,10 @@ public class MainActivity extends Activity {
     static final int PAGE_ENTRY  = 8;
     static final int PAGE_HISTORY = 9;   // v3.8.13：签名记录
     static final int PAGE_LOG     = 10;  // v3.8.20：密钥使用日志（全量）
+    static final int PAGE_AUDIT   = 11;  // v3.8.27：目录体检（抽屉直达）
 
     static final String[] TITLES = {"我的密钥", "生成新密钥", "口令保险箱", "校验 APK 签名",
-            "签名 APK", "导出与备份", "关于", "密钥详情", "条目详情", "签名记录", "密钥使用日志"};
+            "签名 APK", "导出与备份", "关于", "密钥详情", "条目详情", "签名记录", "密钥使用日志", "目录体检"};
 
     static final int REQ_IMPORT = 1001;
     static final int REQ_EXPORT = 1002;
@@ -133,6 +134,7 @@ public class MainActivity extends Activity {
     String signSavedTo = null;
     // v3.8.10：预检文案落成字段，避免「装好后界面仍写着没装」这种二次查询打架
     String signPrecheck = null;
+    // v3.8.27：安装回执日志（ts|pkg|outName|ok|cause），记录页据此显示「上次装这包的结果」
     // v3.8.11：当前打开的模态弹窗（状态一变就收掉，避免旧弹窗挡在屏幕上）
     android.app.Dialog modal = null;
     // v3.8.11：签名那一刻「本机已装」的证书指纹，用于回来时判断预检是否失效
@@ -325,6 +327,7 @@ public class MainActivity extends Activity {
         addMenuItem(d, "✅", "校验 APK 签名", PAGE_VERIFY);
         addMenuItem(d, "🔏", "签名 APK", PAGE_SIGN);
         addMenuItem(d, "📜", "签名记录", PAGE_HISTORY);
+        addMenuItem(d, "🧹", "体检 & 清理", PAGE_AUDIT);
         addMenuItem(d, "📄", "导出与备份", PAGE_BACKUP);
         addMenuItem(d, "ℹ️", "关于", PAGE_ABOUT);
 
@@ -512,6 +515,7 @@ public class MainActivity extends Activity {
                 precheckInstFp = cur.cert;
                 signPrecheck = "目标包  " + pendingPkg + " · 已装 " + ver
                         + "\n预检  ✅ 本机已装的就是这一份（签名与本包一致），可再次覆盖安装";
+                addInstallLog(pendingPkg, outNameFor(pendingPkg + ".apk"), true, "");
                 toast("✅ 已装好「" + label + "」" + ver + "，签名与这份一致");
                 persistPending();
                 render(current);
@@ -618,6 +622,9 @@ public class MainActivity extends Activity {
                .append("· 也可能被 MIUI 的「频繁安装应用」风控拦下（安全中心里能放行）\n")
                .append("· 产物还在私钥目录里，点「重试安装」会再拉一次安装器\n");
         }
+        String causeName = cause == 1 ? "没授权安装未知应用" : cause == 2 ? "签名与已装不一致"
+                : cause == 3 ? "版本回退被拦" : "取消或被风控拦下";
+        addInstallLog(pkg, outNameFor(pkg + ".apk"), false, causeName);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         final TextView t1 = tv("目标包  " + pkg + "（" + label + "）", 11, C_MUTED);
@@ -854,6 +861,7 @@ public class MainActivity extends Activity {
             case PAGE_ENTRY:  v = buildEntryDetailPage(); break;
             case PAGE_HISTORY: v = buildHistoryPage(); break;
             case PAGE_LOG:     v = buildSignLogPage(); break;
+            case PAGE_AUDIT:   v = buildAuditPage(); break;
             default:          v = buildKeyPage();    break;
         }
         host.addView(v, new ScrollView.LayoutParams(MATCH, WRAP));
@@ -2822,7 +2830,7 @@ public class MainActivity extends Activity {
             // v3.8.21：同名产物已存在就明说，别让重签覆盖得不明不白
             if (signOutExistHint != null) {
                 TextView ex = tv("⚠ 私钥目录里已有同名产物 " + outNameFor(signSrcName)
-                        + "\n   " + signOutExistHint + " · 本次签名会同名覆盖", 11, C_AMBER);
+                        + "\n   " + signOutExistHint + " · 本次签名会同名覆盖（不想覆盖就点结果卡里的「另存为」）", 11, C_AMBER);
                 ex.setPadding(0, dp(6), 0, dp(10));
                 ex.setLineSpacing(dp(2), 1f);
                 step1.addView(ex);
@@ -3001,6 +3009,27 @@ public class MainActivity extends Activity {
                         });
                 openApp.setPadding(dp(10), dp(10), dp(10), dp(10));
                 res.addView(openApp, blockLp());
+            }
+
+            // v3.8.27：同名产物已存在时，给「不覆盖」的另存出路（默认仍是覆盖，符合原有习惯）
+            if (signOutExistHint != null) {
+                final String altName = freeOutName(outNameFor(signSrcName));
+                TextView saveAlt = pill("🗂 不覆盖，另存为 " + altName, false, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (signOutBytes == null) { toast("还没有签名结果"); return; }
+                        if (savedTree() == null) { toast("先授权保存目录（点上面的「存到 下载/码仓/私钥」）"); return; }
+                        try {
+                            String where = saveBytesToFixed(altName, signOutBytes);
+                            toast("✅ 已另存：" + where);
+                            shell("已另存", "文件位置：下载 / " + where
+                                    + "\n\n原来的同名包没被覆盖，两份都在私钥目录里。", null, "知道了", 0, null, null).show();
+                        } catch (final Throwable e) {
+                            errDialog("另存失败", String.valueOf(e.getMessage()) + "\n可改用「另存为…（自己选目录）」");
+                        }
+                    }
+                });
+                saveAlt.setPadding(dp(10), dp(10), dp(10), dp(10));
+                res.addView(saveAlt, blockLp());
             }
 
             TextView saveFix = pill("💾 存到 下载/码仓/私钥", true, new View.OnClickListener() {
@@ -3711,6 +3740,49 @@ public class MainActivity extends Activity {
         btns.addView(allGo, blp);
         box.addView(btns);
 
+        // v3.8.27：预检结论落成 CSV，签之前先留一份「哪些装不上、为什么」
+        TextView exp = linkBtn("📤 导出预检清单 CSV", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    StringBuilder sb = new StringBuilder("文件名,结论,说明\n");
+                    java.util.Set<String> badNames = new java.util.HashSet<String>();
+                    for (String c : conflicts) {
+                        int idx = c.indexOf("：");
+                        String nmC = idx > 0 ? c.substring(0, idx) : c;
+                        String whyC = idx > 0 ? c.substring(idx + 1) : c;
+                        badNames.add(nmC);
+                        sb.append("\"").append(nmC.replace("\"", "'")).append("\",\"装不上\",\"")
+                          .append(whyC.replace("\"", "'").replace("\n", " ")).append("\"\n");
+                    }
+                    for (String sk : skipped) {
+                        sb.append("\"").append(sk.replace("\"", "'")).append("\",\"已是产物\",\"再签只是同名覆盖\"\n");
+                    }
+                    for (Uri u : all) {
+                        String nmA = null;
+                        try { nmA = displayNameOf(u); } catch (Throwable ignoredA) { }
+                        if (nmA == null || badNames.contains(nmA)) continue;
+                        boolean inSkip = false;
+                        for (String sk : skipped) if (sk.equals(nmA)) inSkip = true;
+                        if (inSkip) continue;
+                        sb.append("\"").append(nmA.replace("\"", "'")).append("\",\"能装\",\"\"\n");
+                    }
+                    String fn = "批量预检_" + stamp().replace("-", "").replace(" ", "_").replace(":", "") + ".csv";
+                    if (savedTree() == null) {
+                        toast("先授权保存目录才能导出（签名 APK → 存到 下载/码仓/私钥）");
+                        return;
+                    }
+                    String where = saveTextToFixed(fn, "text/csv", sb.toString());
+                    toast("✅ 预检清单已导出");
+                    shell("预检清单已导出", "文件位置：下载 / " + where
+                            + "\n\n一共 " + all.size() + " 个包，" + conflicts.size() + " 个判为装不上。"
+                            + "\n想核对哪个为什么装不上，用 WPS/Excel 打开这一份就行。", null, "知道了", 0, null, null).show();
+                } catch (final Throwable e) {
+                    errDialog("导出失败", String.valueOf(e.getMessage()));
+                }
+            }
+        });
+        box.addView(exp);
+
         TextView cancel = linkBtn("取消，回去调整勾选", new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
@@ -4411,8 +4483,30 @@ public class MainActivity extends Activity {
         final java.util.List<String> allLines = new java.util.ArrayList<String>();
         for (String l : all.split("\n")) if (l.trim().length() > 0) allLines.add(l);
         if (allLines.isEmpty()) {
+            // v3.8.27：空态别只留一句「还没有记录」，把三个下一步直接摆出来
             LinearLayout c = card();
-            c.addView(tv("还没有签名记录。签过任意一个 APK 之后，这里会自动留一条。", 12, C_MUTED));
+            TextView t0 = tv("还没有签名记录", 14, C_TEXT);
+            t0.setTypeface(Typeface.DEFAULT_BOLD);
+            c.addView(t0);
+            TextView t1 = tv("签过任意一个 APK 之后，这里会自动留一条：时间 · 密钥 · 包名 · 产物 · 上次安装结果。"
+                    + "下面三步按顺序走一遍就能签出第一个包。", 11, C_MUTED);
+            t1.setPadding(0, dp(6), 0, 0);
+            t1.setLineSpacing(dp(3), 1f);
+            c.addView(t1);
+            boolean treeOk = savedTree() != null;
+            c.addView(pill(treeOk ? "① 保存目录已授权 ✓" : "① 授权保存目录 下载/码仓/私钥", !treeOk,
+                    new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (savedTree() != null) { toast("已经授权过了，直接去签名就行"); return; }
+                    pickSaveTree();
+                }
+            }), blockLp());
+            c.addView(pill("② 去签名一个 APK", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { render(PAGE_SIGN); }
+            }), blockLp());
+            c.addView(pill("③ 先看看目录里现在有什么（体检 & 清理）", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { render(PAGE_AUDIT); }
+            }), blockLp());
             p.addView(c, cardLp());
             return p;
         }
@@ -4674,6 +4768,13 @@ public class MainActivity extends Activity {
             sub.setPadding(0, dp(6), 0, 0);
             c.addView(sub);
 
+            // v3.8.27：这条产物的上一次安装结果（装上了 / 没装成+原因）
+            String lastInst = lastInstallOf(outNameFor(nm));
+            if (lastInst != null) {
+                TextView li = tv(lastInst, 10, lastInst.startsWith("✅") ? C_GREEN_LT : C_AMBER);
+                li.setPadding(0, dp(4), 0, 0);
+                c.addView(li);
+            }
             // v3.8.23：文件不在位就别等点「装这个包」才发现
             final boolean fileMissing = dirKnown && !dirNow.contains(outNameFor(nm));
             if (fileMissing) {
@@ -4745,6 +4846,45 @@ public class MainActivity extends Activity {
     }
 
     /** v3.8.20：追加一条密钥使用日志，带成功/失败状态与原因（最多留 300 条） */
+    /** v3.8.27：记一条安装回执（最多留 120 条） */
+    void addInstallLog(String pkg, String outName, boolean ok, String cause) {
+        try {
+            String old = prefs().getString("installlog", "");
+            String add = System.currentTimeMillis() + "|" + (pkg == null ? "?" : pkg) + "|"
+                    + (outName == null ? "?" : outName) + "|" + (ok ? "1" : "0") + "|"
+                    + (cause == null ? "" : cause.replace("|", "/").replace("\n", " "));
+            String merged = add + (old.length() > 0 ? "\n" + old : "");
+            String[] rows = merged.split("\n");
+            StringBuilder cut = new StringBuilder();
+            int keep = rows.length > 120 ? 120 : rows.length;
+            for (int i = 0; i < keep; i++) {
+                if (rows[i].trim().length() == 0) continue;
+                if (cut.length() > 0) cut.append("\n");
+                cut.append(rows[i]);
+            }
+            prefs().edit().putString("installlog", cut.toString()).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    /** v3.8.27：某份产物的最近一次安装结果文案（没有则 null） */
+    String lastInstallOf(String outName) {
+        if (outName == null) return null;
+        try {
+            for (String l : prefs().getString("installlog", "").split("\n")) {
+                if (l.trim().length() == 0) continue;
+                String[] f = l.split("\\|", 5);
+                if (f.length < 4) continue;
+                if (!outName.equals(f[2])) continue;
+                long ts = 0;
+                try { ts = Long.parseLong(f[0]); } catch (Throwable ignored) { }
+                boolean ok = "1".equals(f[3]);
+                return (ok ? "✅ 上次装这个包：装上了" : "⚠ 上次装这个包没装成" + (f.length > 4 && f[4].length() > 0 ? "（" + f[4] + "）" : ""))
+                        + (ts > 0 ? " · " + timeFull(ts) : "");
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
     void addSignLog(String alias, String pkg, String outName) { addSignLog(alias, pkg, outName, true, ""); }
 
     void addSignLog(String alias, String pkg, String outName, boolean ok, String reason) {
@@ -4772,6 +4912,15 @@ public class MainActivity extends Activity {
     }
 
     /** v3.8.22：私钥目录体检——哪些产物已经没有签名记录（孤儿），可一键清理 */
+    /** v3.8.27：抽屉直达的目录体检页（原来得先进签名记录页往下翻） */
+    LinearLayout buildAuditPage() {
+        LinearLayout p = pageBox();
+        p.addView(buildOutAuditCard(), cardLp());
+        p.addView(tv("这里只管「下载/码仓/私钥」里的 APK 和本机记录对不对得上；"
+                + "签名、删记录、看日志都在「签名记录」页。", 11, C_MUTED), cardLp());
+        return p;
+    }
+
     LinearLayout buildOutAuditCard() {
         LinearLayout c = card();
         TextView h = tv("🧹 私钥目录体检", 13, C_TEXT);
@@ -5665,6 +5814,22 @@ public class MainActivity extends Activity {
         base = safeName(base);
         if (base.toLowerCase(Locale.US).endsWith("-signed")) return base + ".apk";
         return base + "-signed.apk";
+    }
+
+    /** v3.8.27：给一个私钥目录里还不存在的产物名（x-signed.apk → x-signed-2.apk → -3…） */
+    String freeOutName(String base) {
+        java.util.Set<String> have = new java.util.HashSet<String>();
+        try { for (String[] o : listOutFiles()) have.add(o[0].toLowerCase(Locale.US)); } catch (Throwable ignored) { }
+        if (!have.contains(base.toLowerCase(Locale.US))) return base;
+        String head = base;
+        String tail = ".apk";
+        int dot = base.lastIndexOf('.');
+        if (dot > 0) { head = base.substring(0, dot); tail = base.substring(dot); }
+        for (int i = 2; i < 100; i++) {
+            String cand = head + "-" + i + tail;
+            if (!have.contains(cand.toLowerCase(Locale.US))) return cand;
+        }
+        return head + "-" + System.currentTimeMillis() + tail;
     }
 
     /** 保存到 Download/码仓/私钥/<原名>-signed.apk，返回落盘路径文案 */
