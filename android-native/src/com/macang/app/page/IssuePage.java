@@ -32,6 +32,9 @@ public class IssuePage extends Page {
     private final int num;
     private Map<String, Object> issue;
     private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
+    // v6.12.8：评论分页（原来一次 50 条封顶，长帖的老评论根本翻不到）
+    private int cmtPage = 1;
+    private boolean cmtMore = true, cmtLoading = false;
     private boolean busy = false;
     private boolean cmtBusy = false;      // v6.12.5：发送评论在途
     private boolean stRowBusy = false;    // v6.12.6：关闭/重开在途
@@ -147,6 +150,18 @@ public class IssuePage extends Page {
                     }
                 };
                 cg.add(r);
+            }
+            // v6.12.8：还有下一页评论就给一行入口（点了续取，追加在后面）
+            if (cmtMore) {
+                RowItem more = new RowItem(c);
+                more.set("", cmtLoading ? "正在取更多评论…" : "查看更多评论",
+                        "第 " + (cmtPage + 1) + " 页 · 已在 " + comments.size() + " 条");
+                more.setIcon("refresh");
+                more.right = cmtLoading ? "取中" : "更多";
+                if (!cmtLoading) more.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { loadMoreComments(); }
+                };
+                cg.add(more);
             }
             col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -324,9 +339,11 @@ public class IssuePage extends Page {
     }
 
     private void loadComments() {
-        GhApi.issueComments(full, num, new GhApi.ListCb() {
+        GhApi.issueComments(full, num, 1, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
+                cmtPage = 1;
+                cmtMore = list.size() >= 30;      // 满一页才可能有下一页
                 if (list.size() != comments.size()) {
                     comments = list;
                     host.rebuild();
@@ -335,6 +352,39 @@ public class IssuePage extends Page {
 
             public void fail(int code, String msg) {
                 busy = false;      // 评论取失败不算致命：正文已经能看到
+            }
+        });
+    }
+
+    /** v6.12.8：续取下一页评论（追加，不覆盖已看到的） */
+    private void loadMoreComments() {
+        if (cmtLoading || !cmtMore) return;
+        cmtLoading = true;
+        final int want = cmtPage + 1;
+        host.rebuild();
+        GhApi.issueComments(full, num, want, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                cmtLoading = false;
+                int add = 0;
+                java.util.Set<Long> has = new java.util.HashSet<Long>();
+                for (Map<String, Object> m : comments) has.add(Json.l(m, "id", 0));
+                for (Map<String, Object> m : list) {
+                    long id = Json.l(m, "id", 0);
+                    if (has.contains(id)) continue;
+                    has.add(id);
+                    comments.add(m);
+                    add++;
+                }
+                cmtPage = want;
+                cmtMore = list.size() >= 30;
+                if (add == 0 && !cmtMore) host.toast("没有更多评论了");
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                cmtLoading = false;
+                host.toast("取更多评论失败：" + GhApi.errText(code, msg));
+                host.rebuild();
             }
         });
     }
