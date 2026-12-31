@@ -1,5 +1,6 @@
-# 云设备验机（自建 AVD，不占真机）
-# 起设备（没起就起）→ 卸装清数据 → 壳层冷启 → 深链逐路由落地 → 12 次深链单实例 → 内存/崩溃 → 证据
+# 云设备验机（自建 AVD，不占真机）· v6.12.30
+# 起设备（没起就起）→ 设备级互斥锁 → 卸装清数据（全程盯包是否还在）→ 壳层冷启 → 深链逐路由落地
+# → 调试区自助（解锁 / 粘贴自证 / 造崩复验）→ routes.json 全别名回归 → 12 次深链单实例 → 内存/崩溃 → 证据
 # 判绿凭据：末尾 RESULT 行 + 退出码 0
 
 param(
@@ -19,6 +20,13 @@ $S = "emulator-$Port"
 if (-not (Test-Path -LiteralPath $adb)) { Write-Host "缺 adb：$adb"; exit 1 }
 if (-not (Test-Path -LiteralPath $Apk)) { Write-Host "缺 APK：$Apk"; exit 1 }
 
+# v6.12.30：这台宿主上还有别的会话在起/关自己的 AVD（emu34 / lyver），我这台 abpro 会被连带清掉。
+# 传 -Port 0 表示「谁在线就用谁」：从 adb 里挑第一台在线模拟器，避免死磕某个固定端口。
+if ($Port -eq 0) {
+  $m = [regex]::Match(((& $adb devices) -join "`n"), 'emulator-(\d+)\s+device')
+  if ($m.Success) { $Port = [int]$m.Groups[1].Value; $S = "emulator-$Port"; Write-Host ("自动选中在线设备 " + $S) }
+}
+
 # v6.12.29 定责结论：包会在中途「消失」的真凶是**同一台设备上跑了两份本脚本**——
 # 一份在装、另一份正处在它的第一步 uninstall，互删。加单实例锁，第二份直接拒绝。
 $lockFile = Join-Path $env:TEMP "macang-emu-$Port.lock"
@@ -30,6 +38,27 @@ if (Test-Path -LiteralPath $lockFile) {
   }
 }
 $PID | Set-Content -LiteralPath $lockFile -Encoding utf8
+# v6.12.30：本地锁只能挡同一台电脑；同一台 AVD 可能被两台机器（两台电脑 / 云主机）同时跑，
+# 所以再挂一把设备级锁：锁文件在设备 `/data/local/tmp/`，内容是「时间戳 + 主机名」，
+# 30 分钟内有效（脚本正常结束会删掉，异常退出靠过期自愈，不靠人肉清理）。
+$devLock = '/data/local/tmp/macang-verify.lock'
+$hostTag = ($env:COMPUTERNAME + '/' + $PID)
+$dl = ((& $adb -s $S shell "cat $devLock 2>/dev/null") -join '').Trim()
+if ($dl) {
+  $parts = $dl -split '\s+'
+  $okAge = $true
+  if ($parts.Count -ge 1) {
+    try { $epoch = [int64]$parts[0]; $age = ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $epoch); $okAge = $age -gt 1800 } catch { $okAge = $true }
+  }
+  if (-not $okAge) {
+    Write-Host ("设备上已有验机锁（" + $dl + "），30 分钟内视为占用中；退出。要强跑先 adb shell rm " + $devLock)
+    Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
+    exit 3
+  }
+  & $adb -s $S shell "rm -f $devLock" | Out-Null
+}
+$epochNow = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+& $adb -s $S shell "echo '$epochNow $hostTag' > $devLock" | Out-Null
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $log = Join-Path $Out 'run.log'
 if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
@@ -72,6 +101,19 @@ function FocusOf() {
 }
 # v6.12.29 实跑撞到：切页瞬间 mCurrentFocus 会短暂为 null（截到空值就误判成落桌面）。
 # 判焦点一律走重试版，最多等 3 秒。
+# v6.12.30：掉包（包从设备上消失）是这台 AVD 上踩过的最坑现象（技术债 T30），
+# 关键步骤前后各查一次 pm path，掉了就把「掉包点 + 当时前台包 + 同期 logcat」一次打全。
+function PathOf() { return (((& $adb -s $S shell "pm path com.macang.app") -join '')).Trim() }
+function WatchPkg([string]$tag) {
+  $p = PathOf
+  if ([string]::IsNullOrWhiteSpace($p)) {
+    $fo = FocusOf
+    $lg = ((& $adb -s $S logcat -d -v brief) | Select-String 'deletePackageX|Removing package|am_kill.*macang' | Select-Object -Last 6) -join ' | '
+    L ("掉包@$tag  前台=" + ($fo -replace '.*u0 ', '') + "  日志=" + $lg)
+    return $false
+  }
+  return $true
+}
 function FocusRetry([int]$tries = 6) {
   for ($n = 0; $n -lt $tries; $n++) {
     $f = FocusOf
@@ -116,12 +158,35 @@ $dn = ((& $adb -s $S shell wm density) -join '').Trim()
 L ("设备就绪：Android $rel / $abi / $wm / $dn")
 "Android $rel`nABI $abi`n$wm`n$dn" | Set-Content -LiteralPath (Join-Path $Out 'device.txt') -Encoding utf8
 
+# v6.12.30：冷启后 systemui 偶发 ANR，ANR 弹窗抢焦点会把整轮判成 shell；设备刚起时 adb 还会「短暂可见但服务没起」，
+# 此时 install/am 会报 device not found 或 Can't find service。先等 shell + activity 服务真就绪、再治弹窗，然后才开跑。
+$ready = $false
+for ($n = 0; $n -lt 40; $n++) {
+  $ok = ((& $adb -s $S shell "echo ok" 2>$null) -join '').Trim()
+  $svc = ((& $adb -s $S shell "service check activity" 2>$null) -join '').Trim()
+  if ($ok -eq 'ok' -and $svc -match 'found') { $ready = $true; break }
+  Start-Sleep -Seconds 3
+}
+if (-not $ready) { L "设备服务未就绪（adb 可见但 activity 服务缺失）；请重跑"; exit 2 }
+L "设备服务就绪"
+& $adb -s $S shell "settings put global hide_error_dialogs 1" | Out-Null
+$fo0 = FocusOf
+if ($fo0 -match 'Not Responding|Application Error') {
+  & $adb -s $S shell "am force-stop com.android.systemui" | Out-Null
+  Start-Sleep -Seconds 6
+}
+& $adb -s $S shell "am start -a android.intent.action.MAIN -c android.intent.category.HOME" | Out-Null
+Start-Sleep -Seconds 3
+L ("环境：hide_error_dialogs=" + (((& $adb -s $S shell "settings get global hide_error_dialogs") -join '').Trim()) + "  焦点=" + ((FocusOf) -replace '.*u0 ', ''))
+L ("环境体检：" + $(if ((FocusOf) -match 'Not Responding') { 'NG' } else { 'OK' }))
+
 # ---- 2 装包（硬规则：先卸清数据再装）----
 if (-not $SkipInstall) {
   & $adb -s $S shell am force-stop com.macang.app | Out-Null
   & $adb -s $S uninstall com.macang.app 2>&1 | ForEach-Object { L ("uninstall: " + $_) }
   & $adb -s $S install -r -g $Apk 2>&1 | ForEach-Object { L ("install: " + $_) }
   & $adb -s $S shell dumpsys package com.macang.app | Select-String 'versionName|versionCode' | ForEach-Object { L ("ver " + $_.Line.Trim()) }
+  if (-not (WatchPkg '装包后')) { L "RESULT install=NG"; exit 2 }
 }
 
 # ---- 3 壳层冷启 ----
@@ -152,6 +217,7 @@ $routes = [ordered]@{
   'sshkeys'       = 'macang://ssh-keys'
 }
 $landing = @{}
+$dropAt = ''
 $i = 0
 foreach ($k in $routes.Keys) {
   $i++
@@ -174,6 +240,7 @@ foreach ($k in $routes.Keys) {
     if (Painted $shot) { break }
     Start-Sleep -Seconds 1
   }
+  if (-not (WatchPkg "路由 $k 之后")) { $dropAt = $k; break }
   $act = ((& $adb -s $S shell dumpsys activity activities) -join "`n")
   $recs = Records $act
   $fo = FocusRetry
@@ -194,8 +261,9 @@ $routeOK = if (@($landing.Values | Where-Object { $_ -ne 'native' }).Count -eq 0
 Calm
 Start-Sleep -Seconds 2
 StartApp 'macang://ghx/repo/A-9420/zh-github/releases'
-Start-Sleep -Seconds 6
-& $adb -s $S exec-out screencap -p > (Join-Path $Out '40-back-0-start.png')
+Start-Sleep -Seconds 4
+$sb = Join-Path $Out '40-back-0-start.png'
+for ($w = 0; $w -lt 10; $w++) { & $adb -s $S exec-out screencap -p > $sb; if (Painted $sb) { break }; Start-Sleep -Seconds 1 }
 $backLog = @()
 for ($b = 1; $b -le 3; $b++) {
   & $adb -s $S shell input keyevent 4 | Out-Null
@@ -226,7 +294,8 @@ Ensure
 Start-Sleep -Seconds 2
 & $adb -s $S shell am start -f 0x20 -n com.macang.app/.NativeActivity | Out-Null
 Start-Sleep -Seconds 5
-& $adb -s $S exec-out screencap -p > (Join-Path $Out '50-login.png')
+$s50 = Join-Path $Out '50-login.png'
+for ($w = 0; $w -lt 10; $w++) { & $adb -s $S exec-out screencap -p > $s50; if (Painted $s50) { break }; Start-Sleep -Seconds 1 }
 $loginXml = DumpXml '51-login.xml'
 $loginKeys = @()
 foreach ($k in @('粘贴', '显示明文', '登录')) { if ($loginXml -match [regex]::Escape($k)) { $loginKeys += $k } }
@@ -240,11 +309,96 @@ Calm
 Start-Sleep -Seconds 2
 StartApp 'macang://crash'
 Start-Sleep -Seconds 5
-& $adb -s $S exec-out screencap -p > (Join-Path $Out '60-crashpage.png')
+$s60 = Join-Path $Out '60-crashpage.png'
+for ($w = 0; $w -lt 10; $w++) { & $adb -s $S exec-out screencap -p > $s60; if (Painted $s60) { break }; Start-Sleep -Seconds 1 }
 $crashXml = DumpXml '61-crashpage.xml'
 $crashFocus = FocusOf
 $crashHit = if ($crashFocus -match 'NativeActivity') { 'OK' } else { 'NG' }
 L ("crash 页：焦点 " + ($crashFocus -replace '.*com\.macang\.app/','') + "  → " + $crashHit)
+
+
+# ---- 4d 调试区自助（v6.12.30 新增，补 T22/T19 那类「只能人肉点」的坑）----
+# 顺序：深链解锁调试区 → 深链触发「填入测试令牌」（App 自写剪贴板 → 读回 → 清洗空白 → 回填，
+# 结果写 logcat 一行 paste-check=OK/NG）→ 深链造崩 → 等 App 自己退出 → 深链 macang://crash 读崩溃页。
+& $adb -s $S shell am force-stop com.macang.app | Out-Null
+Calm
+Start-Sleep -Seconds 2
+StartApp 'macang://debug/unlock'
+Start-Sleep -Seconds 3
+$s45 = Join-Path $Out '45-debug-unlock.png'
+for ($w = 0; $w -lt 10; $w++) { & $adb -s $S exec-out screencap -p > $s45; if (Painted $s45) { break }; Start-Sleep -Seconds 1 }
+$unlockFocus = FocusOf
+L ("调试区解锁：焦点 " + ($unlockFocus -replace '.*com\.macang\.app/',''))
+
+& $adb -s $S logcat -c
+StartApp 'macang://debug/paste'
+Start-Sleep -Seconds 5
+$s46 = Join-Path $Out '46-debug-paste.png'
+for ($w = 0; $w -lt 10; $w++) { & $adb -s $S exec-out screencap -p > $s46; if (Painted $s46) { break }; Start-Sleep -Seconds 1 }
+$pasteLine = ((& $adb -s $S logcat -d -s MACANG-DBG) | Select-String 'paste-check' | Select-Object -Last 1)
+$pasteOK = if ($pasteLine -match 'paste-check=OK') { 'OK' } else { 'NG' }
+L ("剪贴板链路自证：" + ($pasteLine -replace '.*MACANG-DBG\s*:\s*','').Trim() + "  → " + $pasteOK)
+
+# 造崩：3 秒后崩，等它自己掉（pidof 为空 + 焦点不再是本包）
+StartApp 'macang://debug/crash'
+$crashWait = (Get-Date).AddSeconds(25)
+do {
+  Start-Sleep -Seconds 2
+  $alive = ((& $adb -s $S shell pidof com.macang.app) -join '').Trim()
+} while ($alive -and (Get-Date) -lt $crashWait)
+$crashLogSize = ((& $adb -s $S shell "run-as com.macang.app ls -l /data/data/com.macang.app/files/crash.log 2>/dev/null") -join '').Trim()
+$aliveTxt = '仍活着（NG）'
+if (-not $alive) { $aliveTxt = '已退出' }
+$crashSizeTxt = '取不到（非 debuggable 属正常）'
+if ($crashLogSize) { $crashSizeTxt = $crashLogSize }
+L ("造崩：进程 " + $aliveTxt + "  crash.log=" + $crashSizeTxt)
+
+# 复验：深链进崩溃日志页（本版新入口，和 v6.12.28 的 macang://crash 是同一条）
+StartApp 'macang://crash'
+Start-Sleep -Seconds 4
+$s47 = Join-Path $Out '47-crashpage-after-crash.png'
+for ($w = 0; $w -lt 10; $w++) { & $adb -s $S exec-out screencap -p > $s47; if (Painted $s47) { break }; Start-Sleep -Seconds 1 }
+$afterFocus = FocusOf
+$crashAfter = if ($afterFocus -match 'NativeActivity') { 'OK' } else { 'NG' }
+L ("造崩后崩溃日志页：焦点 " + ($afterFocus -replace '.*com\.macang\.app/','') + "  → " + $crashAfter)
+
+# ---- 4e 路由别名表全量回归（v6.12.30：别名表改动漏测会静默退化成网页壳）----
+$routesFile = Join-Path $PSScriptRoot 'routes.json'
+$aliasNG = @()
+if (Test-Path -LiteralPath $routesFile) {
+  $rj = Get-Content -LiteralPath $routesFile -Raw -Encoding utf8 | ConvertFrom-Json
+  L ("别名回归：共 " + $rj.routes.Count + " 条（routes.json " + $rj.version + "）")
+  # 整轮预算有限：清场只在开跑前做一次，单条最多等 10 秒，避免 27 条把整轮拖到被系统掐断
+  Calm
+  foreach ($rt in $rj.routes) {
+    if ($rt.alias -like 'debug*') { continue }   # 调试入口在 4d 单独验（会改状态/造崩）
+    & $adb -s $S shell am force-stop com.macang.app | Out-Null
+    Start-Sleep -Milliseconds 300
+    StartApp $rt.uri
+    $dl = (Get-Date).AddSeconds(10)
+    $landed = $false
+    do {
+      Start-Sleep -Milliseconds 500
+      $f = FocusOf
+      if ($f -match 'NativeActivity') { $landed = $true; break }
+      # 切页瞬间 mCurrentFocus 会短暂为 null（stars/gists 这类冷启慢的页面尤甚）：
+      # 焦点空不代表没落地，再到 ActivityRecord 里核一次「只有 NativeActivity、没有 MainActivity」
+      if (-not $f -or $f -match 'null') {
+        $ar = ((& $adb -s $S shell dumpsys activity activities) -join "`n")
+        $rr = Records $ar
+        $n1 = @($rr.Values | Where-Object { $_ -eq 'NativeActivity' }).Count
+        $n0 = @($rr.Values | Where-Object { $_ -eq 'MainActivity' }).Count
+        if ($n1 -ge 1 -and $n0 -eq 0) { $landed = $true; break }
+      }
+    } while ((Get-Date) -lt $dl)
+    if (-not $landed) { $aliasNG += ($rt.alias + '→' + ($f -replace '.*u0 ','')) }
+  }
+  $aliasOK = if ($aliasNG.Count -eq 0) { 'OK' } else { 'NG' }
+  L ("别名回归结果：" + $aliasOK + "  漏测/回落：" + ($aliasNG -join ' ; '))
+} else {
+  $aliasOK = 'NG'
+  L "缺 tools/verify/routes.json，别名回归未跑"
+}
 
 # ---- 5 12 次深链单实例（D7）----
 $mix = @('macang://ghx/repo/A-9420/zh-github', 'macang://mine', 'macang://settings')
@@ -283,11 +437,16 @@ $crash = if ($fatal) { @($fatal).Count } else { 0 }
 # 单实例判据必须同时满足「恰好 1 个 NativeActivity + 0 个 MainActivity + 进程活着」，
 # 否则包被禁用导致什么都不在时会被误判成 OK（v6.12.28 首跑就踩到）
 $singleOK = if ($nat -eq 1 -and $mai -eq 0 -and $appPid) { 'OK' } else { 'NG' }
-$sum = "RESULT launch=$launchOK route=$routeOK single=$singleOK crash=$crash back=$backOK crashpage=$crashHit login=$loginOK"
+$sum = "RESULT launch=$launchOK route=$routeOK single=$singleOK crash=$crash back=$backOK crashpage=$crashHit login=$loginOK paste=$pasteOK alias=$aliasOK"
 $sum | Set-Content -LiteralPath (Join-Path $Out 'summary.txt') -Encoding utf8
 "route repo=$($landing['repo']) mine=$($landing['mine']) settings=$($landing['settings']) trending=$($landing['trending']) crash=$($landing['crash']) stars=$($landing['stars']) notif=$($landing['notifications']) keys=$($landing['sshkeys'])" |
   Add-Content -LiteralPath (Join-Path $Out 'summary.txt') -Encoding utf8
 L $sum
 L "设备保持运行；关闭：adb -s $S emu kill"
 Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
-if ($launchOK -eq 'OK' -and $routeOK -eq 'OK' -and $singleOK -eq 'OK' -and $crash -eq 0 -and $backOK -eq 'OK' -and $crashHit -eq 'OK' -and $loginOK -eq 'OK') { exit 0 } else { exit 2 }
+$allOK = ($launchOK -eq 'OK' -and $routeOK -eq 'OK' -and $singleOK -eq 'OK' -and $crash -eq 0 -and $backOK -eq 'OK'
+          -and $crashHit -eq 'OK' -and $loginOK -eq 'OK' -and $pasteOK -eq 'OK' -and $aliasOK -eq 'OK'
+          -and $crashAfter -eq 'OK' -and -not $alive -and -not $dropAt)
+if (-not $allOK -and $dropAt) { L ("掉包发生点：路由 " + $dropAt) }
+& $adb -s $S shell "rm -f $devLock" | Out-Null
+if ($allOK) { exit 0 } else { exit 2 }
