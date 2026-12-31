@@ -34,6 +34,9 @@ public class FilePage extends Page {
     private Map<String, Object> data;
     private boolean busy = false;
     private String err = "";
+    // v6.12.11：长行折叠（minified JSON / 压缩 CSS 一行几千字符，整屏被撑爆）
+    private boolean foldLong = true;
+    private static final int LONG_LINE = 180;
 
     public FilePage(NativeActivity h, String full, String path) {
         super(h);
@@ -104,6 +107,29 @@ public class FilePage extends Page {
         sz.setIcon("zip");
         sz.arrow = false;
         meta.add(sz);
+
+        // v6.12.11：按扩展名判类型，给结构统计（不是假装语法高亮，就是给个数）
+        final String kind = kindOf(path);
+        if (text.length() > 0) {
+            RowItem kd = new RowItem(c);
+            kd.set("", "类型", kindDesc(kind, text));
+            kd.setIcon("code");
+            kd.arrow = false;
+            kd.subLines(2);
+            meta.add(kd);
+
+            RowItem fold = new RowItem(c);
+            int longs = countLongLines(text);
+            fold.set("", foldLong ? "已折叠超长行（>" + LONG_LINE + " 字符）" : "长行完整展开",
+                    longs == 0 ? "这个文件没有超长行" : ("有 " + longs + " 行超长" + (foldLong ? "，已截断显示" : "，已全部展开")));
+            fold.setIcon("archive");
+            fold.right = foldLong ? "展开" : "折叠";
+            fold.subLines(2);
+            fold.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { foldLong = !foldLong; host.rebuild(); }
+            };
+            meta.add(fold);
+        }
         // v6.12.9：这个文件的提交历史（/commits?path=...）原来只能去网页版翻
         RowItem hist = new RowItem(c);
         hist.set("", "这个文件的提交历史", "谁在什么时候动过这个文件（原生列表）");
@@ -134,7 +160,7 @@ public class FilePage extends Page {
         if (text.length() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             TextView body = new TextView(c);
-            body.setText(withLineNumbers(text));
+            body.setText(render(text, kind, foldLong, th.faint()));
             body.setTextSize(th.fontSp() - 3);
             body.setTextColor(th.text());
             body.setTypeface(Typeface.MONOSPACE);
@@ -164,17 +190,89 @@ public class FilePage extends Page {
         return r;
     }
 
-    /** v6.12.6：加行号（等宽 4 位右对齐 + 竖线），长文件也能对上位置 */
-    private static String withLineNumbers(String text) {
+    /** 扩展名 → 语言类别（决定注释前缀，不渲染语法树） */
+    private static String kindOf(String p2) {
+        String n = p2 == null ? "" : p2.toLowerCase();
+        int i = n.lastIndexOf('.');
+        String ext = i >= 0 ? n.substring(i + 1) : "";
+        if ("java".equals(ext) || "kt".equals(ext) || "kt".equals(ext) || "scala".equals(ext)
+                || "c".equals(ext) || "h".equals(ext) || "cpp".equals(ext) || "cs".equals(ext)
+                || "js".equals(ext) || "ts".equals(ext) || "jsx".equals(ext) || "tsx".equals(ext)
+                || "go".equals(ext) || "rs".equals(ext) || "swift".equals(ext)) return "c";
+        if ("py".equals(ext) || "sh".equals(ext) || "bash".equals(ext) || "yaml".equals(ext)
+                || "yml".equals(ext) || "rb".equals(ext) || "toml".equals(ext) || "conf".equals(ext)) return "hash";
+        if ("xml".equals(ext) || "html".equals(ext) || "htm".equals(ext) || "svg".equals(ext)) return "html";
+        if ("md".equals(ext) || "markdown".equals(ext)) return "md";
+        if ("json".equals(ext) || "json5".equals(ext)) return "json";
+        if ("sql".equals(ext)) return "sql";
+        if ("css".equals(ext) || "scss".equals(ext) || "less".equals(ext)) return "c";
+        return "plain";
+    }
+
+    private static String[] commentPrefixes(String kind) {
+        if ("c".equals(kind)) return new String[]{"//", "/*", "*", "*/"};
+        if ("json".equals(kind)) return new String[]{"//"};
+        if ("sql".equals(kind)) return new String[]{"--"};
+        if ("md".equals(kind)) return new String[]{">"};      // 引用块按注释色区分，标题不动
+        return new String[]{"#", ";"};                          // hash 族 + plain 兜底
+    }
+
+    private static String kindDesc(String kind, String text) {
+        String name = "c".equals(kind) ? "C 系源码（// 注释）"
+                : ("hash".equals(kind) ? "脚本/配置（# 注释）"
+                : ("html".equals(kind) ? "标记语言（<!-- --> 注释）"
+                : ("md".equals(kind) ? "Markdown"
+                : ("json".equals(kind) ? "JSON" : ("sql".equals(kind) ? "SQL" : "纯文本")))));
         String[] ls = text.split("\n", -1);
-        StringBuilder b = new StringBuilder(text.length() + ls.length * 7);
-        for (int i = 0; i < ls.length; i++) {
-            String n = String.valueOf(i + 1);
-            for (int k = n.length(); k < 4; k++) b.append(' ');
-            b.append(n).append(" | ").append(ls[i]);
-            if (i < ls.length - 1) b.append('\n');
+        int blank = 0, cmt = 0;
+        String[] pf = commentPrefixes(kind);
+        for (String l : ls) {
+            String t = l.trim();
+            if (t.length() == 0) { blank++; continue; }
+            for (String p3 : pf) if (t.startsWith(p3)) { cmt++; break; }
         }
-        return b.toString();
+        return name + "　·　共 " + ls.length + " 行　·　空行 " + blank + "　·　注释行 " + cmt;
+    }
+
+    private static int countLongLines(String text) {
+        int n = 0;
+        for (String l : text.split("\n", -1)) if (l.length() > LONG_LINE) n++;
+        return n;
+    }
+
+    /**
+     * 渲染：行号 + 注释行降级着色 + 超长行折叠。
+     * 用 SpannableStringBuilder 只给「整行」上色（不做词法着色），风险低且足够把注释与正文分开。
+     */
+    private static CharSequence render(String text, String kind, boolean fold, int faintColor) {
+        String[] ls = text.split("\n", -1);
+        String[] pf = commentPrefixes(kind);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        for (int i = 0; i < ls.length; i++) {
+            String line = ls[i];
+            String shown = line;
+            boolean folded = false;
+            if (fold && line.length() > LONG_LINE) {
+                shown = line.substring(0, LONG_LINE) + "　…（+" + (line.length() - LONG_LINE) + " 字符已折叠）";
+                folded = true;
+            }
+            String n = String.valueOf(i + 1);
+            StringBuilder pad = new StringBuilder();
+            for (int k = n.length(); k < 4; k++) pad.append(' ');
+            int start = sb.length();
+            sb.append(pad).append(n).append(" | ").append(shown);
+            String t = line.trim();
+            boolean isComment = false;
+            if (!folded) {
+                for (String p3 : pf) if (t.startsWith(p3)) { isComment = true; break; }
+            }
+            if (isComment) {
+                sb.setSpan(new android.text.style.ForegroundColorSpan(faintColor), start, sb.length(),
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (i < ls.length - 1) sb.append('\n');
+        }
+        return sb;
     }
 
     private void copy(String s) {
