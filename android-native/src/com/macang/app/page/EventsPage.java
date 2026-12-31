@@ -40,10 +40,13 @@ public class EventsPage extends Page {
 
     public String subtitle() { return "@" + login; }
 
+    public String path() { return "#/ghx/user/" + login + "/events"; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); load(); }
     }
 
     public View build() {
@@ -88,7 +91,7 @@ public class EventsPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
         return sv;
     }
 
