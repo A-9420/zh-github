@@ -54,7 +54,8 @@ public class NotifyPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); load(); }
     }
 
     public View build() {
@@ -248,10 +249,11 @@ public class NotifyPage extends Page {
 
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         final RowItem web = new RowItem(c);
-        web.set("", "打开网页版通知", "全部 / 参与 / 提及 三档聚合在网页版");
+        web.set("", "全部 / 仅参与 两档", "原生三档切换：未读 → 全部 → 仅参与");
         web.setIcon("bell");
+        web.right = "切换";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/notifications"); }
+            public void onRow(RowItem it) { host.open(new NotificationsAllPage(host), false); }
         };
         GroupCard g2 = new GroupCard(c);
         g2.title("", -1, false, false);
@@ -259,7 +261,7 @@ public class NotifyPage extends Page {
         g2.add(web);
         col.addView(g2, new LinearLayout.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy && err.length() == 0) load();
+        if (items.isEmpty() && !busy && err.length() == 0 && autoLoad("b1")) load();
         return sv;
     }
 
