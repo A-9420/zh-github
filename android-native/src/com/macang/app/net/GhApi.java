@@ -1467,6 +1467,10 @@ public final class GhApi {
      * 依据只来自服务器回的 x-ratelimit-* 头，不猜。
      */
     public static String rateExhaustedText() {
+        // v6.12.26：调试开关打开时按「额度已耗尽」处理，用于在不烧真实额度的前提下
+        // 验证降级分支（技术债 T20）。开关只由「我的 → 关于」连点 5 次解锁，默认关。
+        if (mockRate()) return "API 额度已用尽（模拟 0/5000），" + hhmm(System.currentTimeMillis() + 5 * 60000L)
+                + " 后恢复；这期间不出请求，恢复后点刷新即可";
         if (rateLimit < 0 || rateRemain > 0) return null;
         long d = rateResetAt - System.currentTimeMillis();
         if (rateResetAt <= 0 || d <= 0) return null;
@@ -1475,8 +1479,23 @@ public final class GhApi {
                 + " 后恢复；这期间不出请求，恢复后点刷新即可";
     }
 
+    /** v6.12.26：调试用「模拟额度耗尽」开关（默认关） */
+    public static boolean mockRate() {
+        try {
+            Store st = Store.get(com.macang.app.core.AppCtx.get());
+            return st.b("macang-mock-rate", false) && st.b("macang-dev-unlocked", false);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static String hhmm(long ms) {
+        return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA).format(new java.util.Date(ms));
+    }
+
     /** 额度文案（我的页/关于页用） */
     public static String rateText() {
+        if (mockRate()) return "0 / 5000（模拟耗尽）　·　" + hhmm(System.currentTimeMillis() + 5 * 60000L) + " 后重置";
         if (rateLimit < 0) return "还没请求过（进任意列表后就有数）";
         String t = rateRemain + " / " + rateLimit;
         long d = rateResetAt - System.currentTimeMillis();
@@ -1505,6 +1524,7 @@ public final class GhApi {
     /* ---------- 通用 ---------- */
 
     private static void getList(final String url, final String cacheKey, long ttl, final ListCb cb) {
+        com.macang.app.core.Trace.noteReq(cacheKey);
         // v6.12.25：额度已用尽且未到重置时刻，直接给结论，不再发一次注定 403 的请求
         final String exhausted = rateExhaustedText();
         if (exhausted != null) { cb.fail(429, exhausted); return; }
@@ -1534,6 +1554,7 @@ public final class GhApi {
     }
 
     private static void getObj(final String url, final String cacheKey, final ObjCb cb) {
+        com.macang.app.core.Trace.noteReq(cacheKey);
         final Store st = Store.get(com.macang.app.core.AppCtx.get());
         String cached = st.cache(cacheKey);
         if (cached != null && cached.length() > 2) {
