@@ -134,7 +134,7 @@ public class CodeSearchPage extends Page {
         dOpen.onRow = new RowItem.OnRow() {
             public void onRow(RowItem it) {
                 dirOpen = !dirOpen;
-                if (dirOpen && dirItems.isEmpty() && !dirBusy) loadDirs();
+                if (dirOpen && dirItems.isEmpty() && !dirBusy && autoLoad("dirs")) loadDirs();
                 host.rebuild();
             }
         };
@@ -242,7 +242,7 @@ public class CodeSearchPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (kw.length() > 0 && items.isEmpty() && !busy && err.length() == 0) load();
+        if (kw.length() > 0 && items.isEmpty() && !busy && err.length() == 0 && autoLoad("b1")) load();
         return sv;
     }
 
