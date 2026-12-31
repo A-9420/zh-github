@@ -1,55 +1,51 @@
 {
-  "project": "码仓",
-  "version": "6.12.24",
-  "versionCode": 135,
-  "path": "根目录/码仓/v6.12.19/",
-  "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-31T15:20:00+08:00",
-  "github": {
-    "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.12.19/",
-    "commit": "",
-    "versionJsonCommit": "",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.23"
-  },
-  "apk": {
-    "name": "macang-v6.12.24-native.apk",
-    "version": "6.12.24",
-    "code": 134,
-    "date": "2026-12-31",
-    "minVersion": "6.10.0",
-    "force": false,
-    "note": "Projects v2 只读列表；SSH 公钥只读；我的资料一屏；代码搜索加 language:/path: 修饰；新页深链兜底",
-    "apk": "https://aka.doubaocdn.com/s/QXYoy4gfJI",
-    "apk_name": "macang-v6.12.23-native.apk",
-    "size": 615545,
-    "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.24",
-    "url": "https://aka.doubaocdn.com/s/6bbrvILdsn",
-    "notes": [
-      "Projects v2 原生只读（GraphQL），拖拽与建项目仍留网页版",
-      "SSH 公钥只读：短指纹 + 点行复制，增删留网页版",
-      "「我的」资料一屏：简介 / 公司 / 所在地 / 博客 / 加入时间 / 关注数",
-      "全站代码搜索加 language: 与 path: 修饰，语义与网页版一致",
-      "#/ghx/keys、#/ghx/repo/<full>/projects、#/ghx/packages 深链均原生落地",
-      "docs/原生化覆盖台账.md 回填 v6.12.20–23 已消化项"
-    ],
-    "native": true,
-    "versionCode": 135
-  },
-  "assets": {
-    "apk": "macang-v6.12.19-native.apk",
-    "size": 590969,
-    "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7"
-  },
-  "keyvault": {
-    "version": "v3.8.34",
-    "versionCode": 71,
-    "file": "macang-keyvault-v3.8.34.apk",
-    "size": 242219,
-    "sha256": "dc220201e08fc85deafb842f35d6f18bc50cdb6fcb6dc60d0e9b3d2acec68def",
-    "url": "https://aka.doubaocdn.com/s/cZL5rzuyPH",
-    "uploadedAt": "2026-12-31T12:15:00+08:00"
-  },
-  "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状"
+ "project": "码仓",
+ "version": "6.12.25",
+ "versionCode": 136,
+ "path": "根目录/码仓/v6.12.25/",
+ "lanzouFolderId": "14432868",
+ "uploadedAt": "2026-12-31T19:46:00+08:00",
+ "github": {
+  "repo": "A-9420/zh-github",
+  "dir": "项目工程/码仓/版本迭代记录/v6.12.25/",
+  "commit": "",
+  "versionJsonCommit": "",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.25"
+ },
+ "apk": {
+  "name": "macang-v6.12.25-native.apk",
+  "version": "6.12.25",
+  "code": 136,
+  "date": "2026-12-31",
+  "minVersion": "6.10.0",
+  "force": false,
+  "note": "v6.12.25：包列表「正在取包列表…」死循环（空结果被当成未加载）修掉；H5 壳白屏给原生出口；H5 版本号改由原生注入；底部导航/顶栏补无障碍描述；额度耗尽不再空发请求",
+  "apk": "https://aka.doubaocdn.com/s/jfmliBaUJw",
+  "apk_name": "macang-v6.12.25-native.apk",
+  "size": 619641,
+  "sha256": "b1936152ec8f01436665317c968fc936bb926a526b0e379b40b8853cecf488ab",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.25",
+  "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.25/macang-v6.12.25-native.apk",
+  "notes": [
+   "v6.12.25：包列表「正在取包列表…」死循环（空结果被当成未加载）修掉；H5 壳白屏给原生出口；H5 版本号改由原生注入；底部导航/顶栏补无障碍描述；额度耗尽不再空发请求"
+  ],
+  "native": true,
+  "versionCode": 136,
+  "cdn": "https://aka.doubaocdn.com/s/jfmliBaUJw"
+ },
+ "assets": {
+  "apk": "macang-v6.12.19-native.apk",
+  "size": 590969,
+  "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7"
+ },
+ "keyvault": {
+  "version": "v3.8.34",
+  "versionCode": 71,
+  "file": "macang-keyvault-v3.8.34.apk",
+  "size": 242219,
+  "sha256": "dc220201e08fc85deafb842f35d6f18bc50cdb6fcb6dc60d0e9b3d2acec68def",
+  "url": "https://aka.doubaocdn.com/s/cZL5rzuyPH",
+  "uploadedAt": "2026-12-31T12:15:00+08:00"
+ },
+ "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状"
 }
