@@ -1,0 +1,187 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 搜索（原生，v6.12.0）：仓库 / 用户两档。
+ * 以前顶栏的放大镜只是 openWeb("#/search")，搜完还得回网页版看。
+ * 现在仓库点行进原生仓库页，用户点行进网页版个人主页（主页需要时间线与贡献图，仍留 H5）。
+ */
+public class SearchPage extends Page {
+
+    private EditText kwE;
+    private String kw = "";
+    private int mode = 0;                                  // 0=仓库 1=用户
+    private List<Map<String, Object>> repos = new ArrayList<Map<String, Object>>();
+    private List<Map<String, Object>> users = new ArrayList<Map<String, Object>>();
+    private boolean busy = false;
+    private String err = "";
+    private long cost = 0;
+
+    public SearchPage(NativeActivity h, String initKw) {
+        super(h);
+        kw = initKw == null ? "" : initKw;
+    }
+
+    public String title() { return "搜索"; }
+
+    public String subtitle() { return kw.length() > 0 ? kw : "仓库 · 用户"; }
+
+    public String[] actions() { return new String[]{"theme"}; }
+
+    public View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 8), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        kwE = Ui.edit(c, th, "仓库名 / 关键词，或 GitHub 用户名");
+        kwE.setText(kw);
+        kwE.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        col.addView(kwE, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, Ui.dpi(c, 8), 0, 0);
+
+        TextView go = Ui.button(c, th, "搜索");
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { kw = kwE.getText().toString().trim(); search(); }
+        });
+        row.addView(go, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView tw = Ui.button(c, th, mode == 0 ? "搜仓库 ✓" : "搜仓库");
+        tw.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                mode = 0;
+                kw = kwE.getText().toString().trim();
+                search();
+            }
+        });
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp2.leftMargin = Ui.dpi(c, 8);
+        row.addView(tw, lp2);
+
+        TextView tu = Ui.button(c, th, mode == 1 ? "搜用户 ✓" : "搜用户");
+        tu.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                mode = 1;
+                kw = kwE.getText().toString().trim();
+                search();
+            }
+        });
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp3.leftMargin = Ui.dpi(c, 8);
+        row.addView(tu, lp3);
+        col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView tip = Ui.label(c, th, busy ? "搜索中…" : (err.length() > 0 ? err
+                : (kw.length() == 0 ? "输入关键词后点「搜索」"
+                : (mode == 0 ? "仓库结果 " + repos.size() + " 条 · 用时 " + cost + " ms"
+                             : "用户结果 " + users.size() + " 条 · 用时 " + cost + " ms"))));
+        tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+        tip.setPadding(0, Ui.dpi(c, 8), 0, 0);
+        col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+
+        List<Map<String, Object>> list = mode == 0 ? repos : users;
+        if (list.size() > 0) {
+            GroupCard g = new GroupCard(c);
+            g.title(mode == 0 ? "仓库" : "用户", list.size(), false, true);
+            g.head.setVisibility(View.GONE);
+            for (final Map<String, Object> m : list) {
+                RowItem r = new RowItem(c);
+                if (mode == 0) {
+                    GhApi.Repo rp = GhApi.repoOf(m);
+                    r.set("", rp.full.length() > 0 ? rp.full : Json.str(m, "name"),
+                            (rp.desc == null || rp.desc.length() == 0 ? "（无简介）" : rp.desc)
+                                    + "\n★" + Ui.num(rp.stars) + "　⑂" + Ui.num(rp.forks)
+                                    + (rp.lang.length() > 0 ? "　·　" + rp.lang : ""));
+                    r.subLines(2);
+                    r.setIcon(rp.archived ? "archive" : (rp.fork ? "fork" : "book"));
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) { host.open(new RepoPage(host, GhApi.repoOf(m).full), false); }
+                    };
+                } else {
+                    String login = Json.str(m, "login");
+                    r.set("", "@" + login, "用户 · 点开在网页版看主页与动态");
+                    r.setIcon("user");
+                    r.right = "网页版";
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            host.openWeb("#/ghx/user/" + Json.str(m, "login"));
+                        }
+                    };
+                }
+                g.add(r);
+            }
+            col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+            col.addView(g, new LinearLayout.LayoutParams(-1, -2));
+        } else if (kw.length() > 0 && !busy && err.length() == 0) {
+            TextView empty = Ui.label(c, th, "没搜到「" + kw + "」。换个关键词，或切另一档试试。");
+            empty.setTextColor(th.sub());
+            empty.setPadding(0, Ui.dpi(c, 12), 0, 0);
+            col.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        }
+        return sv;
+    }
+
+    private void search() {
+        if (busy) return;
+        if (kw.length() == 0) { host.toast("先输关键词"); return; }
+        busy = true;
+        err = "";
+        long t0 = System.currentTimeMillis();
+        final long start = t0;
+        host.rebuild();
+        if (mode == 0) {
+            GhApi.searchRepos(kw, new GhApi.ListCb() {
+                public void ok(List<Map<String, Object>> items, boolean fromCache) {
+                    repos = items;
+                    busy = false;
+                    cost = System.currentTimeMillis() - start;
+                    host.rebuild();
+                }
+
+                public void fail(int code, String msg) {
+                    busy = false;
+                    err = "搜索失败：" + GhApi.errText(code, msg);
+                    host.rebuild();
+                }
+            });
+        } else {
+            GhApi.searchUsers(kw, new GhApi.ListCb() {
+                public void ok(List<Map<String, Object>> items, boolean fromCache) {
+                    users = items;
+                    busy = false;
+                    cost = System.currentTimeMillis() - start;
+                    host.rebuild();
+                }
+
+                public void fail(int code, String msg) {
+                    busy = false;
+                    err = "搜索失败：" + GhApi.errText(code, msg);
+                    host.rebuild();
+                }
+            });
+        }
+    }
+}
