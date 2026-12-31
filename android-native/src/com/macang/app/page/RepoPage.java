@@ -30,6 +30,8 @@ public class RepoPage extends Page {
     // v6.12.7：README 预览（纯文本折叠，不渲染 Markdown）
     private String readmeText = "", readmePath = "";
     private boolean readmeDone = false, readmeBusy = false, readmeOpen = false;
+    // v6.12.10：README 大纲（按 Markdown 标题切节，点一节只读那一节，不用滚整篇）
+    private int readmeSec = -1;
     // v6.12.8：语言占比（/repos/{full}/languages）—— 单个 language 字段看不出分布
     private Map<String, Object> langs = null;
     private boolean langsBusy = false;
@@ -120,12 +122,57 @@ public class RepoPage extends Page {
             rw.set("", "网页版 README", "表格、图片、徽章、锚点都在那边");
             rw.setIcon("globe");
             rw.right = "网页版";
-            rw.divider = false;
             rw.onRow = new RowItem.OnRow() {
                 public void onRow(RowItem it) { host.openWeb("#/ghx/" + full); }
             };
             rg.add(rw);
             col.addView(rg, new LinearLayout.LayoutParams(-1, -2));
+
+            // v6.12.10：README 大纲 —— 长 README 在手机上滚到底很难找章节，按标题切出来直接跳读
+            java.util.List<String> lines = splitLines(readmeText);
+            java.util.List<int[]> hs = headings(lines);       // {level, lineIdx}
+            if (hs.size() >= 2) {
+                col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
+                GroupCard og = new GroupCard(c);
+                og.title("目录", hs.size(), true, true);
+                og.head.setVisibility(View.GONE);
+                for (int i = 0; i < hs.size(); i++) {
+                    final int idx = i;
+                    int lv = hs.get(i)[0];
+                    int li = hs.get(i)[1];
+                    String t = lines.get(li).replaceAll("^#+\\s*", "").trim();
+                    boolean open = readmeSec == i;
+                    RowItem or = new RowItem(c);
+                    String pad = "";
+                    for (int k = 1; k < lv; k++) pad += "　";
+                    or.set("", pad + (t.length() > 0 ? t : "（无标题）"),
+                            open ? "第 " + (li + 1) + " 行起　·　点收起" : "第 " + (li + 1) + " 行");
+                    or.setIcon("book");
+                    or.right = open ? "收起" : "读";
+                    or.subLines(1);
+                    or.divider = !open;
+                    or.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            readmeSec = (readmeSec == idx) ? -1 : idx;
+                            host.rebuild();
+                        }
+                    };
+                    og.add(or);
+                    if (open) {
+                        String sec = section(lines, hs, idx);
+                        android.widget.TextView sb = new android.widget.TextView(c);
+                        sb.setText(sec.length() > 0 ? sec : "（这一节没有正文）");
+                        sb.setTextSize(th.fontSp() - 1);
+                        sb.setTextColor(sec.length() > 0 ? th.text() : th.sub());
+                        sb.setLineSpacing(Ui.sp(c, 3), 1f);
+                        sb.setTextIsSelectable(true);
+                        sb.setBackground(Ui.round(th.bg(), 10, th.line(), 0.8f, c));
+                        sb.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 10));
+                        og.body.addView(sb, new LinearLayout.LayoutParams(-1, -2));
+                    }
+                }
+                col.addView(og, new LinearLayout.LayoutParams(-1, -2));
+            }
         }
 
         // v6.12.8：关于信息块（许可证 / 语言占比 / 关注与复刻 / 未关闭问题 / 创建时间 / 官网 / 话题）
@@ -470,6 +517,48 @@ public class RepoPage extends Page {
                 readmeText = "";
             }
         });
+    }
+
+    private static java.util.List<String> splitLines(String t) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (t == null || t.length() == 0) return out;
+        for (String s2 : t.split("\n", -1)) out.add(s2);
+        return out;
+    }
+
+    /** README 里的一到六级标题：`# `、`## `…（要求 # 后有空格，避免把 `#话题` 误判成标题） */
+    private static java.util.List<int[]> headings(java.util.List<String> lines) {
+        java.util.List<int[]> out = new java.util.ArrayList<int[]>();
+        boolean inFence = false;
+        for (int i = 0; i < lines.size(); i++) {
+            String s2 = lines.get(i);
+            if (s2.trim().startsWith("```")) { inFence = !inFence; continue; }
+            if (inFence) continue;                       // 代码块里的 # 是注释，不是标题
+            int n = 0;
+            while (n < s2.length() && s2.charAt(n) == '#' && n < 6) n++;
+            if (n >= 1 && n < s2.length() && (s2.charAt(n) == ' ' || s2.charAt(n) == '\t')) {
+                out.add(new int[]{n, i});
+            }
+        }
+        return out;
+    }
+
+    /** 一节正文 = 该标题下一行起，到下一个「同级或更高」标题前为止；末节到文末 */
+    private static String section(java.util.List<String> lines, java.util.List<int[]> hs, int idx) {
+        int lv = hs.get(idx)[0];
+        int from = hs.get(idx)[1] + 1;
+        int to = lines.size();
+        for (int j = idx + 1; j < hs.size(); j++) {
+            if (hs.get(j)[0] <= lv) { to = hs.get(j)[1]; break; }
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = from; i < to; i++) {
+            String s2 = lines.get(i).trim();
+            if (s2.length() == 0 && b.length() == 0) continue;   // 去掉节首空行
+            if (b.length() > 0) b.append('\n');
+            b.append(lines.get(i));
+        }
+        return b.toString().trim();
     }
 
     /** 只取前 n 行（折叠态），不截断单行内容 */
