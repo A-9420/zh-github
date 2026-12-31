@@ -1,22 +1,22 @@
 {
-  "version": "6.12.4",
-  "code": 115,
+  "version": "6.12.5",
+  "code": 116,
   "date": "2026-12-31",
   "minVersion": "6.10.0",
   "force": false,
-  "note": "v6.12.4：我的问题聚合、Actions/分支/标签里程碑原生，搜索历史与下拉刷新",
-  "apk": "https://aka.doubaocdn.com/s/7WZuURaNro",
-  "apk_name": "macang-v6.12.4-native.apk",
-  "size": 488569,
-  "sha256": "43448cbdec5af69b5d974da55cd36b8a63652c8595d88f7ff9daa36c11cd2cf0",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.4",
+  "note": "v6.12.5：代码浏览与文件预览、新建问题与评论、订阅复刻、Gist 详情、关注用户全部原生化",
+  "apk": "https://aka.doubaocdn.com/s/zXiRvBEUTB",
+  "apk_name": "macang-v6.12.5-native.apk",
+  "size": 496761,
+  "sha256": "5eb43fc49fba786fe86738739cf7d3d84fa0f59cf03fe22fa93873eaf1c7f4e2",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.5",
   "notes": [
-    "我的问题聚合：分派我/我提的/提到我，问题与 PR 同屏",
-    "Actions 运行记录原生：结论/分支/事件/耗时",
-    "仓库分支原生：默认分支与保护标记",
-    "标签与里程碑原生：进度百分比与颜色圆点",
-    "搜索历史：最近 10 条，可清空",
-    "下拉刷新：顶部下滑统一重取，不误伤点击"
+    "仓库代码浏览原生：目录列表 + 逐层进入",
+    "文件预览原生：等宽文本直显，二进制/超限回退网页",
+    "新建问题原生：标题 + 正文直提交进详情",
+    "问题评论原生：详情页回复框，发完就地刷新",
+    "订阅与复刻原生：关注状态 200/404 判定 + 一键复刻",
+    "Gist 详情原生 + 用户关注/取关原生"
   ],
   "native": true
 }
