@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.macang.app"
-    android:versionCode="134"
-    android:versionName="6.12.23">
+    android:versionCode="135"
+    android:versionName="6.12.24">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -40,9 +40,12 @@
         </activity>
 
         <!-- H5 引擎原样保留：未原生化域、富文本、Markdown、网页预览都由它承载 -->
+        <!-- v6.12.24：H5 兜底壳原来没 launchMode，真机跑 20 条未命中深链就堆出 20 个实例
+             （每个都抢同一个固定端口 → 端口占用 toast + 页面白屏），改成 singleTask 复用同一个 WebView -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
