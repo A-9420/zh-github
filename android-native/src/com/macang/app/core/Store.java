@@ -93,6 +93,29 @@ public final class Store {
         return out;
     }
 
+    /**
+     * v6.12.14：缓存分组的「详情版」——条数 / 字节 / 最后写入时刻（毫秒）。
+     * cacheGroups() 只给条数与字节，看不出「这块是刚写的旧快照」还是「一个月没动过的死数据」，
+     * 清理时只能瞎猜。这里把 at 键一起读出来，给缓存页显示「最后写入」与体积占比。
+     */
+    public java.util.Map<String, long[]> cacheGroupsDetail() {
+        java.util.LinkedHashMap<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        for (java.util.Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+            String k = e.getKey();
+            if (!k.startsWith("mc-cache:")) continue;
+            String key = k.substring("mc-cache:".length());
+            String g = groupOf(key);
+            long[] v = out.get(g);
+            if (v == null) { v = new long[]{0, 0, 0}; out.put(g, v); }
+            v[0]++;
+            Object val = e.getValue();
+            if (val instanceof String) v[1] += ((String) val).length();
+            long at = sp.getLong("mc-cache-at:" + key, 0L);
+            if (at > v[2]) v[2] = at;
+        }
+        return out;
+    }
+
     /** 带缓存的 key 前缀 → 人话模块名（前缀来自 GhApi 各接口的 cacheKey） */
     public static String groupOf(String key) {
         if (key.startsWith("myrepos")) return "我的仓库";
