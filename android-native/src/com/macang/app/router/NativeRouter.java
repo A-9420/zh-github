@@ -69,6 +69,7 @@ public final class NativeRouter {
         public String sha = "";            // 详情页提交 sha
         public String path = "";           // v6.12.5：仓库内相对路径 / Gist id
         public String hash = "";           // 交回 H5 的原始 hash
+        public String query = "";          // v6.12.18：hash 里 ? 之后的原始 query（ref= 等）
         public String raw = "";
 
         public String toString() {
@@ -91,15 +92,38 @@ public final class NativeRouter {
     }
 
     /** 解析 hash（H5 兜底跳转时也用同一套，保证两端语义一致） */
+    /** v6.12.18：从 query 串里取一个参数值（不做 URL 解码之外的猜测） */
+    public static String param(String query, String key) {
+        if (query == null || query.length() == 0 || key == null) return "";
+        for (String kv : query.split("&")) {
+            int i = kv.indexOf('=');
+            if (i <= 0) continue;
+            if (key.equals(kv.substring(0, i))) {
+                try { return java.net.URLDecoder.decode(kv.substring(i + 1), "UTF-8"); }
+                catch (Throwable e) { return kv.substring(i + 1); }
+            }
+        }
+        return "";
+    }
+
     public static Route parseHash(String hash, String path) {
         Route r = new Route();
         r.hash = hash == null ? "" : hash;
         String p = path;
+        // v6.12.18:hash 里的 ?query 必须先剥掉，否则 ?ref=xxx 会被当成路径的一段
+        // （v6.12.17 的 FilePage 已经会把 ?ref= 写进 hash，这里不认就等于深链丢版本）
+        String q0 = "";
         if (p == null) {
             p = (hash == null ? "" : hash);
             if (p.startsWith("#")) p = p.substring(1);
+            int qi = p.indexOf('?');
+            if (qi >= 0) { q0 = p.substring(qi + 1); p = p.substring(0, qi); }
             p = p.replaceAll("^/+", "").replaceAll("/+$", "");
+        } else {
+            int qi = p.indexOf('?');
+            if (qi >= 0) { q0 = p.substring(qi + 1); p = p.substring(0, qi); }
         }
+        r.query = q0;
         String[] seg = p.split("/");
         String head = seg.length > 0 ? seg[0] : "";
 
