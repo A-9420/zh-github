@@ -27,6 +27,9 @@ import java.util.Map;
  */
 public class GistPage extends Page {
 
+    // v6.12.22：就地改描述 / 改这个文件的内容 / 删整个 gist
+    private boolean opBusy = false;
+
     private final String id;
     private Map<String, Object> data;
     private boolean busy = false;
@@ -157,6 +160,45 @@ public class GistPage extends Page {
         cp.add(g2);
         col.addView(cp, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.22：编辑入口（PATCH /gists/{id} 与 DELETE /gists/{id}）
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        GroupCard edit = new GroupCard(c);
+        edit.title("", -1, false, false);
+        edit.head.setVisibility(View.GONE);
+        RowItem e1 = new RowItem(c);
+        e1.set("", "改描述", desc.length() > 0 ? desc : "（现在没有描述）");
+        e1.setIcon("book");
+        e1.right = "改";
+        e1.subLines(2);
+        e1.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { editDesc(desc.length() > 0 ? desc : ""); }
+        };
+        edit.add(e1);
+        RowItem e2 = new RowItem(c);
+        e2.set("", "改这个文件的内容", sel + "　·　整份替换（不是逐行补丁）");
+        e2.setIcon("code");
+        e2.right = "改";
+        e2.subLines(2);
+        e2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                Map<String, Object> f0 = Json.obj(files.get(sel));
+                editFile(sel, Json.str(f0, "content"));
+            }
+        };
+        edit.add(e2);
+        RowItem e3 = new RowItem(c);
+        e3.set("", "删除这个 gist", "删了就没了，本机也会重新拉列表；需要 gist 范围权限");
+        e3.setIcon("close");
+        e3.right = "删除";
+        e3.danger = true;
+        e3.divider = false;
+        e3.subLines(2);
+        e3.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { confirmDelete(); }
+        };
+        edit.add(e3);
+        col.addView(edit, new LinearLayout.LayoutParams(-1, -2));
+
         Map<String, Object> cur = Json.obj(files.get(sel));
         String content = Json.str(cur, "content");
         if (content.length() == 0) {
@@ -187,6 +229,95 @@ public class GistPage extends Page {
             col.addView(webRow(), new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
         }
         return sv;
+    }
+
+    /** v6.12.22：改描述（PATCH description） */
+    private void editDesc(final String now) {
+        final android.widget.EditText e = Ui.edit(host, th, "gist 描述");
+        e.setText(now);
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("改描述");
+        b.setView(e);
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                String v2 = e.getText().toString().trim();
+                if (opBusy) { host.toast("上一次还在提交"); return; }
+                opBusy = true;
+                GhApi.patchGist(id, v2, null, null, null, new GhApi.ObjCb() {
+                    public void ok(Map<String, Object> item, boolean fromCache) {
+                        opBusy = false;
+                        data = null;                       // 重新拉一次，显示以服务端为准
+                        host.toast("描述已更新");
+                        host.rebuild();
+                    }
+
+                    public void fail(int code, String msg) {
+                        opBusy = false;
+                        host.toast("改失败：" + GhApi.errText(code, msg));
+                    }
+                });
+            }
+        });
+        b.show();
+    }
+
+    /** v6.12.22：整份替换某个文件的内容（PATCH files.{name}.content） */
+    private void editFile(final String name, final String now) {
+        final android.widget.EditText e = Ui.editMulti(host, th, "文件内容（整份替换）", 8);
+        e.setText(now);
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("改文件：" + name);
+        b.setView(e);
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("提交", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                String v2 = e.getText().toString();
+                if (opBusy) { host.toast("上一次还在提交"); return; }
+                opBusy = true;
+                GhApi.patchGist(id, null, null, name, v2, new GhApi.ObjCb() {
+                    public void ok(Map<String, Object> item, boolean fromCache) {
+                        opBusy = false;
+                        data = null;
+                        sel = name;
+                        host.toast("文件已更新");
+                        host.rebuild();
+                    }
+
+                    public void fail(int code, String msg) {
+                        opBusy = false;
+                        host.toast("提交失败：" + GhApi.errText(code, msg));
+                    }
+                });
+            }
+        });
+        b.show();
+    }
+
+    /** v6.12.22：删 gist —— 二次确认，204 才算成功 */
+    private void confirmDelete() {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("删除这个 gist？");
+        b.setMessage("删除后无法恢复。链接：https://gist.github.com/" + id);
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("确认删除", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                if (opBusy) { host.toast("上一次还在提交"); return; }
+                opBusy = true;
+                GhApi.deleteGist(id, new com.macang.app.core.Http.Cb() {
+                    public void done(com.macang.app.core.Http.Resp resp) {
+                        opBusy = false;
+                        if (resp.code == 204 || resp.ok() || resp.code == 404) {
+                            host.toast("gist 已删除");
+                            host.goBack();
+                        } else {
+                            host.toast("删除失败：" + GhApi.errText(resp.code, resp.msg()));
+                        }
+                    }
+                });
+            }
+        });
+        b.show();
     }
 
     private RowItem webRow() {
