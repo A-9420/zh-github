@@ -164,7 +164,7 @@ public class PullPage extends Page {
                 String stText = "added".equals(status) ? "新增" : ("removed".equals(status) ? "删除"
                         : ("renamed".equals(status) ? "改名" : "修改"));
                 String patch = Json.str(f, "patch");
-                int hunks = countHunks(patch);
+                int hunks = com.macang.app.core.Patch.count(patch);
                 boolean open = openFiles.contains(name);
                 RowItem r = new RowItem(c);
                 r.set("", name, stText + "　+" + a + "  -" + d
@@ -185,7 +185,7 @@ public class PullPage extends Page {
                 fg.add(r);
                 // v6.12.9：展开后按 @@ 头给出「原第几行 / 新第几行、增删几行」——不做 diff 着色，只给定位
                 if (open) {
-                    java.util.List<String> lines = hunkLines(patch, 8);
+                    java.util.List<String> lines = com.macang.app.core.Patch.hunks(patch, 8);
                     for (String ln : lines) {
                         RowItem hr = new RowItem(c);
                         hr.set("", "　" + ln, "");
@@ -469,50 +469,4 @@ public class PullPage extends Page {
         });
     }
 
-    /** v6.12.9：数一处改动（patch 里每个 @@ 头算一处） */
-    private static int countHunks(String patch) {
-        if (patch == null || patch.length() == 0) return 0;
-        return hunkLines(patch, Integer.MAX_VALUE).size();
-    }
-
-    /**
-     * 从 patch 里抽 @@ -a,b +c,d @@ 头，翻译成「原第 a 起 b 行 → 新第 c 起 d 行，本处 +x -y」。
-     * 只给定位信息，不渲染 diff 内容（着色还是网页版）。
-     */
-    private static java.util.List<String> hunkLines(String patch, int max) {
-        java.util.List<String> out = new java.util.ArrayList<String>();
-        if (patch == null || patch.length() == 0) return out;
-        String[] ls = patch.split("\n");
-        for (int i = 0; i < ls.length && out.size() < max; i++) {
-            String ln = ls[i];
-            if (!ln.startsWith("@@")) continue;
-            int oa = -1, ob = 1, na = -1, nb = 1;
-            try {
-                String core = ln.substring(2, ln.lastIndexOf("@@") > 0 ? ln.lastIndexOf("@@") : ln.length());
-                String[] parts = core.trim().split(" ");
-                for (String p2 : parts) {
-                    if (p2.startsWith("-") && p2.length() > 1) {
-                        String[] ab = p2.substring(1).split(",");
-                        oa = Integer.parseInt(ab[0].trim());
-                        ob = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : 1;
-                    } else if (p2.startsWith("+") && p2.length() > 1) {
-                        String[] ab = p2.substring(1).split(",");
-                        na = Integer.parseInt(ab[0].trim());
-                        nb = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : 1;
-                    }
-                }
-            } catch (Throwable e) { continue; }
-            if (oa <= 0 || na <= 0) continue;
-            // 统计本处增删行数（到下一个 @@ 为止）
-            int plus = 0, minus = 0;
-            for (int j = i + 1; j < ls.length; j++) {
-                String d2 = ls[j];
-                if (d2.startsWith("@@")) break;
-                if (d2.startsWith("+")) plus++;
-                else if (d2.startsWith("-")) minus++;
-            }
-            out.add("原第 " + oa + " 起 " + ob + " 行　→　新第 " + na + " 起 " + nb + " 行　·　+" + plus + " -" + minus);
-        }
-        return out;
-    }
 }
