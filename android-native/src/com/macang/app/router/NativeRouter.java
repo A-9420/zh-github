@@ -53,6 +53,9 @@ public final class NativeRouter {
     public static final int NOTIFY_DETAIL = 35;
     public static final int FOLLOWING = 36;
     public static final int FOLLOWERS = 37;
+    // v6.12.7：缓存与额度总览 / 组织成员与团队
+    public static final int STATUS = 38;
+    public static final int ORG_PEOPLE = 39;
 
     public static final class Route {
         public int kind = HOME;
@@ -118,7 +121,17 @@ public final class NativeRouter {
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
         if ("gists".equals(head)) { r.kind = GISTS; return r; }
         if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
+        if ("status".equals(head)) { r.kind = STATUS; return r; }
         if ("myissues".equals(head) || "my-issues".equals(head)) { r.kind = MY_ISSUES; return r; }
+        // v6.12.7：#/ghx/org/{org}/members|teams
+        if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3 && "org".equals(seg[1])) {
+            if (seg.length >= 4 && ("members".equals(seg[3]) || "teams".equals(seg[3]))) {
+                r.kind = ORG_PEOPLE;
+                r.owner = seg[2];
+                r.tail = seg[3];
+                return r;
+            }
+        }
         // v6.12.5：Gist 详情（#/ghx/gist/{id}）
         if ("gist".equals(head) && seg.length >= 2) { r.kind = GIST_DETAIL; r.path = seg[1]; return r; }
         if ("user".equals(head) && seg.length >= 2) {
