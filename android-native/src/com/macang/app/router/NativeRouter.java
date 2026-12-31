@@ -49,6 +49,10 @@ public final class NativeRouter {
     public static final int FILE_VIEW = 32;
     public static final int NEW_ISSUE = 33;
     public static final int GIST_DETAIL = 34;
+    // v6.12.6：通知详情 / 关注的人 / 粉丝
+    public static final int NOTIFY_DETAIL = 35;
+    public static final int FOLLOWING = 36;
+    public static final int FOLLOWERS = 37;
 
     public static final class Route {
         public int kind = HOME;
@@ -105,6 +109,12 @@ public final class NativeRouter {
         if ("stars".equals(head)) { r.kind = STARS; return r; }
         if ("search".equals(head)) { r.kind = SEARCH; return r; }
         if ("notifications".equals(head)) { r.kind = NOTIFY; return r; }
+        // v6.12.6：#/ghx/notifications/{id} 直开通知详情
+        if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3 && "notifications".equals(seg[1])) {
+            r.kind = NOTIFY_DETAIL;
+            r.path = seg[2];
+            return r;
+        }
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
         if ("gists".equals(head)) { r.kind = GISTS; return r; }
         if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
@@ -115,6 +125,9 @@ public final class NativeRouter {
             r.owner = seg[1];
             // v6.12.2：/user/{login}/events 直接进动态页
             if (seg.length >= 3 && ("events".equals(seg[2]) || "activity".equals(seg[2]))) { r.kind = EVENTS; return r; }
+            // v6.12.6：/user/{login}/following | followers
+            if (seg.length >= 3 && "following".equals(seg[2])) { r.kind = FOLLOWING; return r; }
+            if (seg.length >= 3 && "followers".equals(seg[2])) { r.kind = FOLLOWERS; return r; }
             r.kind = USER;
             return r;
         }
