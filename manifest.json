@@ -1,45 +1,45 @@
 {
  "project": "码仓",
- "version": "6.12.18",
- "versionCode": 129,
- "path": "根目录/码仓/v6.12.18/",
+ "version": "6.12.19",
+ "versionCode": 130,
+ "path": "根目录/码仓/v6.12.19/",
  "lanzouFolderId": "14432868",
- "uploadedAt": "2026-12-31T15:15:00+08:00",
+ "uploadedAt": "2026-12-31T15:20:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
-  "dir": "项目工程/码仓/版本迭代记录/v6.12.18/",
+  "dir": "项目工程/码仓/版本迭代记录/v6.12.19/",
   "commit": "",
   "versionJsonCommit": "",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.18"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.19"
  },
  "apk": {
-  "name": "macang-v6.12.18-native.apk",
-  "version": "6.12.18",
-  "code": 129,
+  "name": "macang-v6.12.19-native.apk",
+  "version": "6.12.19",
+  "code": 130,
   "date": "2026-12-31",
   "minVersion": "6.10.0",
   "force": false,
-  "note": "v6.12.18：深链 ?ref= / 最近搜索 / 克隆与仓库链接复制 / 议题固定链接 / 发布空态说明 / 最慢 5 次请求",
-  "apk": "https://aka.doubaocdn.com/s/O3jUcRjVN7",
-  "apk_name": "macang-v6.12.18-native.apk",
-  "size": 586873,
-  "sha256": "fbac22871552102ccc1b8208a7de882f902546902951e96c413da13b35452b63",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.18",
-  "url": "https://aka.doubaocdn.com/s/O3jUcRjVN7",
+  "note": "v6.12.19：ref 目录回归修复 / 分支名复制 / 提交 sha 复制 / Release 链接复制 / Gist 链接 / 日志导出补最慢 5 次",
+  "apk": "https://aka.doubaocdn.com/s/i73G2tOsgZ",
+  "apk_name": "macang-v6.12.19-native.apk",
+  "size": 590969,
+  "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.19",
+  "url": "https://aka.doubaocdn.com/s/i73G2tOsgZ",
   "notes": [
-   "深链 hash 里的 ?ref= 现在被解析并传给文件页，v6.12.17 写进 hash 的 ref 不再丢",
-   "搜索页记最近 10 条关键词（带 language: 限定时一起记），可回填重搜、可清空",
-   "仓库页两个复制入口：克隆地址（.git）与仓库主页链接",
-   "议题/PR 页复制各自的固定链接，PR 用 /pull/ 前缀而不是一律 /issues/",
-   "发布列表 0 条时给出「不是加载失败」与「怎么发第一条」两句，并给去发布页入口",
-   "Http 记最慢 5 次请求（成功失败都算），日志页一屏看到卡在哪"
+   "修 v6.12.18 的连带回归：code?ref=<branch> 交回网页版，原生目录页不再静默吃掉 ref",
+   "分支行点按复制分支名，长按去网页版看该分支的代码",
+   "提交详情新增「复制完整 sha」（列表只显 7 位）",
+   "发布记录头部点按复制该条 Release 链接",
+   "Gist 页复制主页链接与当前文件 raw 链接",
+   "日志导出的 txt 里补一段「最慢 5 次请求」"
   ],
   "native": true
  },
  "assets": {
-  "apk": "macang-v6.12.18-native.apk",
-  "size": 586873,
-  "sha256": "fbac22871552102ccc1b8208a7de882f902546902951e96c413da13b35452b63"
+  "apk": "macang-v6.12.19-native.apk",
+  "size": 590969,
+  "sha256": "26c2757ddca0247b3ed4470c673f8e4fdf926bdf53c80c1ced6891be49827aa7"
  },
  "keyvault": {
   "version": "v3.8.34",
