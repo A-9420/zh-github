@@ -1,7 +1,14 @@
 {
  "updated": "2026-12-31",
- "note": "v6.12.14 原生版：就地编辑 / 本地置顶 / 作者筛选 / 批量取消星标 / 缓存占比 / 按码聚合",
+ "note": "v6.12.15 原生版：标签指派 / 最近动态 / 参与筛选 / 整文件复制 / 令牌自检 / 码型过滤",
  "items": [
+  {
+   "tag": "v6.12.15",
+   "name": "macang-v6.12.15-native.apk",
+   "size": 578681,
+   "sha256": "a5f623f0d4783e508f00ff1cc0bc2c37b6f2566954cc8964844dadbff0d70c16",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.15/macang-v6.12.15-native.apk"
+  },
   {
    "tag": "v6.12.14",
    "name": "macang-v6.12.14-native.apk",
