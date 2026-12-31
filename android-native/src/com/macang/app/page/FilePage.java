@@ -4,6 +4,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -37,6 +38,9 @@ public class FilePage extends Page {
     // v6.12.11：长行折叠（minified JSON / 压缩 CSS 一行几千字符，整屏被撑爆）
     private boolean foldLong = true;
     private static final int LONG_LINE = 180;
+    // v6.12.12：只看某一段行（从第 N 行到第 M 行），并支持把这段复制走
+    private int fromLine = 0, toLine = 0;
+    private EditText fromE, toE;
 
     public FilePage(NativeActivity h, String full, String path) {
         super(h);
@@ -158,9 +162,71 @@ public class FilePage extends Page {
         col.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         if (text.length() > 0) {
+            // v6.12.12：跳行 / 区间复制（大文件里找一处改动，逐屏滚太慢）
+            int total = text.split("\n", -1).length;
+            final String FT = text;          // 内部类里要用：text 是局部可变量，必须提成 final
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard jg = new GroupCard(c);
+            jg.title("跳到某几行", -1, false, false);
+            jg.head.setVisibility(View.GONE);
+            LinearLayout jrow = new LinearLayout(c);
+            jrow.setOrientation(LinearLayout.HORIZONTAL);
+            fromE = Ui.edit(c, th, "从第几行");
+            fromE.setText(fromLine > 0 ? String.valueOf(fromLine) : "");
+            jrow.addView(fromE, new LinearLayout.LayoutParams(0, -2, 1f));
+            toE = Ui.edit(c, th, "到第几行");
+            toE.setText(toLine > 0 ? String.valueOf(toLine) : "");
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+            tlp.leftMargin = Ui.dpi(c, 6);
+            jrow.addView(toE, tlp);
+            TextView jgo = Ui.button(c, th, "看这段");
+            jgo.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    int[] r2 = parseRange();
+                    fromLine = r2[0]; toLine = r2[1];
+                    if (fromLine == 0) host.toast("起止行不合法，按 1…" + total + " 填");
+                    host.rebuild();
+                }
+            });
+            LinearLayout.LayoutParams jlp = new LinearLayout.LayoutParams(Ui.dpi(c, 68), -2);
+            jlp.leftMargin = Ui.dpi(c, 6);
+            jrow.addView(jgo, jlp);
+            jg.body.addView(jrow, new LinearLayout.LayoutParams(-1, -2));
+
+            RowItem cpr = new RowItem(c);
+            cpr.set("", "复制这一段", fromLine > 0 ? ("第 " + fromLine + "…" + toLine + " 行，共 "
+                            + (toLine - fromLine + 1) + " 行") : "没选区间时复制整份内容");
+            cpr.setIcon("link");
+            cpr.right = "复制";
+            cpr.subLines(1);
+            cpr.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    String seg = slice(FT, fromLine, toLine);
+                    if (seg.length() == 0) { host.toast("这段是空的"); return; }
+                    copy(seg);
+                    host.toast("已复制 " + seg.split("\n", -1).length + " 行");
+                }
+            };
+            jg.add(cpr);
+
+            RowItem allR = new RowItem(c);
+            allR.set("", fromLine > 0 ? "看全文" : "当前就是全文", fromLine > 0 ? "清掉区间，回到整份内容" : "共 " + total + " 行");
+            allR.setIcon("book");
+            allR.right = fromLine > 0 ? "全文" : "";
+            allR.subLines(1);
+            allR.divider = false;
+            allR.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    fromLine = 0; toLine = 0;
+                    host.rebuild();
+                }
+            };
+            jg.add(allR);
+            col.addView(jg, new LinearLayout.LayoutParams(-1, -2));
+
+            col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
             TextView body = new TextView(c);
-            body.setText(render(text, kind, foldLong, th.faint()));
+            body.setText(render(text, kind, foldLong, th.faint(), fromLine, toLine));
             body.setTextSize(th.fontSp() - 3);
             body.setTextColor(th.text());
             body.setTypeface(Typeface.MONOSPACE);
@@ -244,11 +310,14 @@ public class FilePage extends Page {
      * 渲染：行号 + 注释行降级着色 + 超长行折叠。
      * 用 SpannableStringBuilder 只给「整行」上色（不做词法着色），风险低且足够把注释与正文分开。
      */
-    private static CharSequence render(String text, String kind, boolean fold, int faintColor) {
+    private static CharSequence render(String text, String kind, boolean fold, int faintColor,
+                                       int from, int to) {
         String[] ls = text.split("\n", -1);
+        int f0 = from > 0 ? Math.max(0, from - 1) : 0;
+        int t0 = (from > 0 && to >= from) ? Math.min(ls.length - 1, to - 1) : ls.length - 1;
         String[] pf = commentPrefixes(kind);
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-        for (int i = 0; i < ls.length; i++) {
+        for (int i = f0; i <= t0; i++) {
             String line = ls[i];
             String shown = line;
             boolean folded = false;
@@ -270,9 +339,33 @@ public class FilePage extends Page {
                 sb.setSpan(new android.text.style.ForegroundColorSpan(faintColor), start, sb.length(),
                         android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
-            if (i < ls.length - 1) sb.append('\n');
+            if (i < t0) sb.append('\n');
         }
         return sb;
+    }
+
+    /** 解析起止行（非法值一律归零，调用方给提示；不做抛异常的输入校验） */
+    private int[] parseRange() {
+        int a = 0, b = 0;
+        try { a = Integer.parseInt(fromE.getText().toString().trim()); } catch (Throwable ignored) { a = 0; }
+        try { b = Integer.parseInt(toE.getText().toString().trim()); } catch (Throwable ignored) { b = 0; }
+        if (a <= 0) return new int[]{0, 0};
+        if (b <= 0 || b < a) b = a;               // 只填起始行就只看这一行
+        return new int[]{a, b};
+    }
+
+    /** 取区间文本（from<=0 返回全文） */
+    private static String slice(String text, int from, int to) {
+        if (from <= 0) return text;
+        String[] ls = text.split("\n", -1);
+        int f0 = Math.max(0, from - 1);
+        int t0 = Math.min(ls.length - 1, Math.max(f0, to - 1));
+        StringBuilder b = new StringBuilder();
+        for (int i = f0; i <= t0; i++) {
+            if (b.length() > 0) b.append('\n');
+            b.append(ls[i]);
+        }
+        return b.toString();
     }
 
     private void copy(String s) {
