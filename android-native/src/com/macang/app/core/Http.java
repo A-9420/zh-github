@@ -72,6 +72,9 @@ public final class Http {
     private static final java.util.concurrent.atomic.AtomicLong REQ_MS = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong REQ_MAX = new java.util.concurrent.atomic.AtomicLong();
     private static volatile String LAST = "";
+    /** v6.12.18：最慢 5 次请求（毫秒 + 方法 + 短地址），给日志页做「卡在哪」的直证 */
+    private static final long[] SLOW_MS = new long[5];
+    private static final String[] SLOW_TXT = new String[5];
 
     /** 记一次请求（成功/失败、耗时、最慢一次）。线程安全：统计本身不该影响请求 */
     static void mark(long ms, boolean ok, String method, String url) {
@@ -83,7 +86,33 @@ public final class Http {
             if (ms > max) REQ_MAX.compareAndSet(max, ms);
             LAST = (method == null ? "GET" : method) + " " + shortUrl(url) + "　" + ms + " ms"
                     + (ok ? "" : "　（失败）");
+            keepSlow(ms, (method == null ? "GET" : method) + " " + shortUrl(url) + (ok ? "" : "（失败）"));
         } catch (Throwable ignored) { }
+    }
+
+    /** v6.12.18：插入有序（降序）的 5 条，只在严格更慢时进榜，避免同毫秒反复替换 */
+    private static synchronized void keepSlow(long ms, String txt) {
+        if (ms <= 0) return;
+        for (int i = 0; i < SLOW_MS.length; i++) {
+            if (ms > SLOW_MS[i]) {
+                for (int j = SLOW_MS.length - 1; j > i; j--) {
+                    SLOW_MS[j] = SLOW_MS[j - 1];
+                    SLOW_TXT[j] = SLOW_TXT[j - 1];
+                }
+                SLOW_MS[i] = ms;
+                SLOW_TXT[i] = txt;
+                return;
+            }
+        }
+    }
+
+    /** 最慢 5 条，按耗时降序；没有就返回空列表 */
+    public static synchronized java.util.List<String> slowest() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (int i = 0; i < SLOW_MS.length; i++) {
+            if (SLOW_TXT[i] != null) out.add(SLOW_MS[i] + " ms　" + SLOW_TXT[i]);
+        }
+        return out;
     }
 
     private static String shortUrl(String url) {
@@ -115,6 +144,7 @@ public final class Http {
 
     public static void resetStats() {
         REQ_N.set(0); REQ_FAIL.set(0); REQ_MS.set(0); REQ_MAX.set(0); LAST = "";
+        for (int i = 0; i < SLOW_MS.length; i++) { SLOW_MS[i] = 0; SLOW_TXT[i] = null; }
     }
 
     public static String poolInfo() {
