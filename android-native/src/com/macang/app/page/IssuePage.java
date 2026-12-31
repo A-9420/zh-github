@@ -59,6 +59,8 @@ public class IssuePage extends Page {
     private List<Map<String, Object>> people = new ArrayList<Map<String, Object>>();
     private boolean metaLoaded = false;
     private final java.util.HashSet<String> labelPick = new java.util.HashSet<String>();
+    // v6.12.16：锁定对话（PUT/DELETE /issues/{n}/lock，PR 也走 issues 端点）
+    private boolean lockBusy = false;
 
     public IssuePage(NativeActivity h, String full, int num) {
         super(h);
@@ -447,6 +449,24 @@ public class IssuePage extends Page {
         stG.add(stRow);
         col.addView(stG, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.16：锁定 / 解锁对话
+        final boolean locked = issue != null && Json.bool(issue, "locked", false);
+        RowItem lkRow = new RowItem(c);
+        lkRow.set("", locked ? "解锁这条对话" : "锁定这条对话",
+                locked ? "解锁后可以继续评论" : "锁定后只有协作者能评论；需要 push 权限，无权限会 403");
+        lkRow.setIcon(locked ? "refresh" : "lock");
+        lkRow.right = lockBusy ? "处理中" : (locked ? "解锁" : "锁定");
+        lkRow.subLines(2);
+        lkRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { toggleLock(!locked); }
+        };
+        GroupCard lkG = new GroupCard(c);
+        lkG.title("", -1, false, false);
+        lkG.head.setVisibility(android.view.View.GONE);
+        lkG.add(lkRow);
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        col.addView(lkG, new LinearLayout.LayoutParams(-1, -2));
+
         // v6.12.5：原生回复框（POST /issues/{n}/comments），发完立刻刷新本页评论
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         col.addView(GroupCard.section(c, "回复"), new LinearLayout.LayoutParams(-1, -2));
@@ -455,11 +475,21 @@ public class IssuePage extends Page {
             draft = quote + draft;          // 引用插在草稿最前，且只插一次
             quote = "";
         }
+        if (draft.trim().length() == 0) {
+            com.macang.app.core.Drafts.D dd =
+                    com.macang.app.core.Drafts.get(com.macang.app.core.Drafts.COMMENT, full + "#" + num);
+            if (dd != null && dd.body.trim().length() > 0) draft = dd.body;
+        }
         cmtE.setText(draft);
         cmtE.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s2, int a, int b2, int d2) { }
             public void onTextChanged(CharSequence s2, int a, int b2, int d2) { }
-            public void afterTextChanged(android.text.Editable e2) { draft = e2.toString(); }
+            public void afterTextChanged(android.text.Editable e2) {
+                draft = e2.toString();
+                // v6.12.16：落本机草稿箱，切页/杀进程/断网发送失败都不丢
+                com.macang.app.core.Drafts.save(com.macang.app.core.Drafts.COMMENT,
+                        full + "#" + num, title() + " · " + full + "#" + num, draft);
+            }
         });
         col.addView(cmtE, new LinearLayout.LayoutParams(-1, -2));
         final TextView cmtBtn = Ui.button(c, th, cmtBusy ? "发送中…" : "发送评论");
@@ -594,6 +624,39 @@ public class IssuePage extends Page {
         });
     }
 
+    /** v6.12.16：锁 / 解锁。PR 与议题都打 /issues/{n}/lock —— /pulls 没有 lock 端点 */
+    private void toggleLock(final boolean lock) {
+        if (lockBusy) { host.toast("上一步还在处理"); return; }
+        lockBusy = true;
+        host.rebuild();
+        GhApi.lockThread(full, num, lock, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                lockBusy = false;
+                if (r.ok()) {
+                    host.toast(lock ? "已锁定对话" : "已解锁对话");
+                    // 只有 issue 这类顶层页面能拿到 locked 字段，刷新一次确认，而不是本地硬改
+                    host.rebuild();
+                    refreshIssue();
+                } else {
+                    host.toast("失败：" + GhApi.errText(r.code, r.msg())
+                            + (r.code == 403 ? "（这条需要 push 权限）" : ""));
+                    host.rebuild();
+                }
+            }
+        });
+    }
+
+    /** 重新取一次详情（锁定状态、标签、指派的唯一可信来源都在服务端） */
+    private void refreshIssue() {
+        GhApi.issue(full, num, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                issue = item;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) { }
+        });
+    }
+
     private void toggleState(final String want) {
         if (stRowBusy) { host.toast("上一请求还在跑"); return; }
         stRowBusy = true;
@@ -663,6 +726,7 @@ public class IssuePage extends Page {
                 e.setText("");
                 draft = "";
                 quote = "";
+                com.macang.app.core.Drafts.remove(com.macang.app.core.Drafts.COMMENT, full + "#" + num);
                 btn.setText("发送评论");
                 btn.setEnabled(true);
                 host.toast("评论已发送");
