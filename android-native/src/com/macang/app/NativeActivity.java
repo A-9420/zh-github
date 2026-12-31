@@ -449,6 +449,13 @@ public class NativeActivity extends Activity {
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.BranchesPage(this, r.full), false);
                 break;
+            case NativeRouter.PACKAGES:
+                open(new com.macang.app.page.PackagesPage(this), false);
+                break;
+            case NativeRouter.SECURITY:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.SecurityPage(this, r.full), false);
+                break;
             case NativeRouter.DISCUSSIONS:
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.DiscussionsPage(this, r.full), false);
