@@ -18,6 +18,11 @@ import java.util.Map;
 /** 我的（原生）：账号、设置、切号/退出、网页版入口、关于。 */
 public class MinePage extends Page {
 
+    /** v6.12.26：关于行的连点计数（只在本次进页有效，不持久化） */
+    private int taps = 0;
+    private final com.macang.app.core.Store store =
+            com.macang.app.core.Store.get(com.macang.app.core.AppCtx.get());
+
     private Map<String, Object> me;
     private int unread = -1;          // v6.12.0：未读通知数（-1 未取 / -2 取失败）
     private boolean unreadBusy = false;
@@ -291,8 +296,22 @@ public class MinePage extends Page {
         about.title("", -1, false, false);
         about.head.setVisibility(View.GONE);
         RowItem ab = new RowItem(c);
-        ab.set("ℹ", "关于", "码仓 v" + ver() + " · 原生壳 v6 · 无第三方依赖");
-        ab.arrow = false;
+        ab.set("ℹ", "关于", "码仓 v" + ver() + " · 原生壳 v6 · 无第三方依赖"
+                + (store.b("macang-dev-unlocked", false) ? "　·　调试开关已开" : ""));
+        ab.setRole("info");
+        // v6.12.26：连点 5 次解锁调试项（模拟额度耗尽等）。默认不出现，避免普通用户误触。
+        ab.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                taps++;
+                if (taps == 3) host.toast("再点 2 次打开调试开关");
+                if (taps >= 5) {
+                    taps = 0;
+                    store.setB("macang-dev-unlocked", true);
+                    host.toast("调试开关已开（设置页底部可见）");
+                    host.rebuild();
+                }
+            }
+        };
         about.add(ab);
         col.addView(about, new LinearLayout.LayoutParams(-1, -2));
 
