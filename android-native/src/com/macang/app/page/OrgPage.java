@@ -76,6 +76,31 @@ public class OrgPage extends Page {
         }
         col.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.7：成员 / 团队 原生化入口
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard people = new GroupCard(c);
+        people.title("", -1, false, false);
+        people.head.setVisibility(View.GONE);
+        RowItem mem = new RowItem(c);
+        mem.set("", "成员", "这个组织有哪些人（原生列表）");
+        mem.setIcon("user");
+        mem.right = "列出";
+        mem.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new OrgPeoplePage(host, org, OrgPeoplePage.MODE_MEMBERS), false); }
+        };
+        people.add(mem);
+        RowItem tm = new RowItem(c);
+        tm.set("", "团队", "团队名 / 说明 / 权限（点进网页版团队页）");
+        tm.setIcon("org");
+        tm.right = "列出";
+        tm.divider = false;
+        tm.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new OrgPeoplePage(host, org, OrgPeoplePage.MODE_TEAMS), false); }
+        };
+        people.add(tm);
+        col.addView(people, new LinearLayout.LayoutParams(-1, -2));
+
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         RowItem web = new RowItem(c);
         web.set("", "组织网页版", "成员、团队、权限与设置");
         web.setIcon("globe");
