@@ -29,6 +29,9 @@ public class CodeSearchPage extends Page {
 
     private final String full;
     private String kw = "";
+    // v6.12.10：路径过滤（对应网页版搜索框里的 path: 限定）
+    private String pathFilter = "";
+    private EditText pathE;
     private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
     private String err = "";
@@ -63,9 +66,31 @@ public class CodeSearchPage extends Page {
         bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
 
         TextView go = Ui.button(c, th, "搜");
+        LinearLayout prow = new LinearLayout(c);
+        prow.setOrientation(LinearLayout.HORIZONTAL);
+        pathE = Ui.edit(c, th, "只看某个目录（可留空），如 src/com/macang/app/page");
+        pathE.setText(pathFilter);
+        prow.addView(pathE, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView pgo = Ui.button(c, th, "限定");
+        pgo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pathFilter = pathE.getText().toString().trim();
+                kw = input.getText().toString().trim();
+                items.clear();
+                err = "";
+                host.rebuild();
+            }
+        });
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dpi(c, 64), -2);
+        plp.leftMargin = Ui.dpi(c, 8);
+        prow.addView(pgo, plp);
+        LinearLayout.LayoutParams ptop = new LinearLayout.LayoutParams(-1, -2);
+        ptop.topMargin = Ui.dpi(c, 6);
+        col.addView(prow, ptop);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 kw = input.getText().toString().trim();
+                if (pathE != null) pathFilter = pathE.getText().toString().trim();
                 items.clear();
                 err = "";
                 host.rebuild();
@@ -81,6 +106,12 @@ public class CodeSearchPage extends Page {
                 : (items.size() == 0 ? "没搜到（小仓库可能未被索引，可去网页版试）"
                 : items.size() + " 个文件命中 · 点一条直接看全文（带行号）"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+        if (pathFilter.length() > 0) {
+            TextView pt = Ui.label(c, th, "已限定路径：" + pathFilter + "（按路径前缀匹配，不是通配符）");
+            pt.setTextColor(th.faint());
+            pt.setPadding(0, Ui.dpi(c, 6), 0, 0);
+            col.addView(pt, new LinearLayout.LayoutParams(-1, -2));
+        }
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
@@ -116,7 +147,7 @@ public class CodeSearchPage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.codeSearch(kw, full, new GhApi.ListCb() {
+        GhApi.codeSearch(kw, full, pathFilter, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
                 items = list;
