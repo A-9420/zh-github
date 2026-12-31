@@ -74,7 +74,7 @@ public class IssuesPage extends Page {
         col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
 
         TextView tip = Ui.label(c, th, busy ? "正在取问题…" : (err.length() > 0 ? err
-                : (items.size() == 0 ? "没有符合条件的问题" : items.size() + " 条 · 点一条去网页版看正文")));
+                : (items.size() == 0 ? "没有符合条件的问题" : items.size() + " 条 · 点一条看正文与评论")));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -100,7 +100,7 @@ public class IssuesPage extends Page {
                 r.right = "看";
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
-                        host.openWeb("#/ghx/repo/" + full + "/issue/" + num);
+                        host.open(new IssuePage(host, full, num), false);   // v6.12.2：正文与评论原生
                     }
                 };
                 g.add(r);
