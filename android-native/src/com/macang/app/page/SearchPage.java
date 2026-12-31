@@ -119,6 +119,46 @@ public class SearchPage extends Page {
         row.addView(tl, lp4);
         col.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.18：最近搜索（本机 10 条，点一下回填并重搜）
+        final java.util.List<String> recent = recentList();
+        if (recent.size() > 0) {
+            GroupCard rc = new GroupCard(c);
+            rc.title("", -1, false, false);
+            rc.head.setVisibility(View.GONE);
+            for (final String one : recent) {
+                RowItem rr = new RowItem(c);
+                rr.set("", one, "点一下按这个关键词再搜一次");
+                rr.setIcon("search");
+                rr.right = "回填";
+                rr.subLines(1);
+                rr.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        if (kwE != null) kwE.setText(one);
+                        kw = one;
+                        search();
+                    }
+                };
+                rc.add(rr);
+            }
+            RowItem clr = new RowItem(c);
+            clr.set("", "清空最近搜索", "只清本机记录");
+            clr.setIcon("broom");
+            clr.right = "清空";
+            clr.danger = true;
+            clr.divider = false;
+            clr.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    com.macang.app.core.Store.get(c).set("mc-search-recent", "");
+                    host.toast("已清空");
+                    host.rebuild();
+                }
+            };
+            rc.add(clr);
+            LinearLayout.LayoutParams rclp = new LinearLayout.LayoutParams(-1, -2);
+            rclp.topMargin = Ui.dpi(c, 8);
+            col.addView(rc, rclp);
+        }
+
         if (mode == 2) {
             LinearLayout lrow = new LinearLayout(c);
             lrow.setOrientation(LinearLayout.HORIZONTAL);
@@ -310,9 +350,32 @@ public class SearchPage extends Page {
         } catch (Throwable e) { /* 脏缓存忽略 */ }
     }
 
+    /** v6.12.18：最近 10 条，新的在前，去重，竖线分隔 */
+    private java.util.List<String> recentList() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            String raw = com.macang.app.core.Store.get(host).s("mc-search-recent", "");
+            if (raw == null) return out;
+            for (String one : raw.split("\u0001")) if (one.trim().length() > 0) out.add(one);
+        } catch (Throwable ignored) { }
+        return out;
+    }
+
+    private void remember(String k) {
+        if (k == null || k.trim().length() == 0) return;
+        java.util.List<String> all = recentList();
+        all.remove(k);
+        all.add(0, k);
+        while (all.size() > 10) all.remove(all.size() - 1);
+        StringBuilder b = new StringBuilder();
+        for (String one : all) { if (b.length() > 0) b.append('\u0001'); b.append(one); }
+        com.macang.app.core.Store.get(host).set("mc-search-recent", b.toString());
+    }
+
     private void search() {
         if (busy) return;
         if (kw.length() == 0) { host.toast("先输关键词"); return; }
+        remember(mode == 2 && lang.length() > 0 ? kw + "  language:" + lang : kw);   // v6.12.18
         busy = true;
         err = "";
         resStale = false;
