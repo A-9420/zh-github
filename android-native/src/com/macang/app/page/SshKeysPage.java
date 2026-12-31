@@ -45,7 +45,8 @@ public class SshKeysPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -57,7 +58,7 @@ public class SshKeysPage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy && err.length() == 0) load();
+        if (items.isEmpty() && !busy && err.length() == 0 && autoLoad("b1")) load();
 
         TextView tip = Ui.label(c, th, busy ? "正在取公钥…" : (err.length() > 0 ? err
                 : (items.isEmpty() ? "没挂公钥" : items.size() + " 把 · 点一行复制该公钥")));
@@ -97,12 +98,12 @@ public class SshKeysPage extends Page {
         note.title("", -1, false, false);
         note.head.setVisibility(View.GONE);
         RowItem n = new RowItem(c);
-        n.set("", "新增 / 删除公钥", "账号安全写操作，只做一半更糟 —— 留网页版");
-        n.setIcon("info");
-        n.right = "网页";
+        n.set("", "新增 / 删除公钥", "原生写操作：POST /user/keys 与 DELETE /user/keys/{id}，删除二次确认");
+        n.setIcon("plus");
+        n.right = "管理";
         n.subLines(2);
         n.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/settings/keys"); }
+            public void onRow(RowItem it) { host.open(new SshKeyEditPage(host), false); }
         };
         note.add(n);
         col.addView(note, new LinearLayout.LayoutParams(-1, -2));
