@@ -481,6 +481,22 @@ public class IssuePage extends Page {
             if (dd != null && dd.body.trim().length() > 0) draft = dd.body;
         }
         cmtE.setText(draft);
+        // v6.12.17：草稿状态明示（存了没有、多少字），别让人猜
+        final TextView cmtHint = Ui.label(c, th, draftHintText(draft.length()));
+        col.addView(cmtE, new LinearLayout.LayoutParams(-1, -2));
+        col.addView(cmtHint, new LinearLayout.LayoutParams(-1, -2));
+        final TextView clearDraft = Ui.label(c, th, "清空草稿");
+        clearDraft.setTextColor(th.accent());
+        clearDraft.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) {
+                draft = "";
+                cmtE.setText("");
+                com.macang.app.core.Drafts.remove(com.macang.app.core.Drafts.COMMENT, full + "#" + num);
+                if (cmtHint != null) cmtHint.setText(draftHintText(0));
+                host.toast("草稿已清空");
+            }
+        });
+        col.addView(clearDraft, new LinearLayout.LayoutParams(-1, -2));
         cmtE.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s2, int a, int b2, int d2) { }
             public void onTextChanged(CharSequence s2, int a, int b2, int d2) { }
@@ -489,9 +505,10 @@ public class IssuePage extends Page {
                 // v6.12.16：落本机草稿箱，切页/杀进程/断网发送失败都不丢
                 com.macang.app.core.Drafts.save(com.macang.app.core.Drafts.COMMENT,
                         full + "#" + num, title() + " · " + full + "#" + num, draft);
+                if (cmtHint != null) cmtHint.setText(draftHintText(e2.length()));
             }
         });
-        col.addView(cmtE, new LinearLayout.LayoutParams(-1, -2));
+
         final TextView cmtBtn = Ui.button(c, th, cmtBusy ? "发送中…" : "发送评论");
         cmtBtn.setOnClickListener(new android.view.View.OnClickListener() {
             public void onClick(android.view.View v) { sendComment(cmtE, cmtBtn); }
@@ -622,6 +639,12 @@ public class IssuePage extends Page {
                 host.rebuild();
             }
         });
+    }
+
+    /** v6.12.17：草稿提示文案。空稿说清「没存」，有稿说清「存了、多少字」 */
+    private String draftHintText(int n) {
+        if (n == 0) return "还没有内容；写了会自动存进草稿箱，切页断网都不丢";
+        return "草稿已自动保存 · " + n + " 字（本机，不上传）";
     }
 
     /** v6.12.16：锁 / 解锁。PR 与议题都打 /issues/{n}/lock —— /pulls 没有 lock 端点 */
