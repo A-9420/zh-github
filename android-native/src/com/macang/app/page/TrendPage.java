@@ -38,11 +38,11 @@ public class TrendPage extends Page {
 
     public String subtitle() { return "近 7 天有推送 · 星标降序"; }
 
-    public String[] actions() { return new String[]{"refresh", "theme"}; }
+    public String[] actions() { return new String[]{"refresh", "search", "theme"}; }   // v6.12.0：顶部可搜
 
     public void onAction(String key) {
         if ("refresh".equals(key)) load(true);
-        else if ("search".equals(key)) host.openWeb("#/search");
+        else if ("search".equals(key)) host.open(new SearchPage(host, ""), false);   // v6.12.0：原生搜索
     }
 
     public View build() {
