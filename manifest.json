@@ -1,7 +1,7 @@
 {
   "project": "码仓",
-  "version": "6.12.23",
-  "versionCode": 134,
+  "version": "6.12.24",
+  "versionCode": 135,
   "path": "根目录/码仓/v6.12.19/",
   "lanzouFolderId": "14432868",
   "uploadedAt": "2026-12-31T15:20:00+08:00",
@@ -13,8 +13,8 @@
     "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.23"
   },
   "apk": {
-    "name": "macang-v6.12.23-native.apk",
-    "version": "6.12.23",
+    "name": "macang-v6.12.24-native.apk",
+    "version": "6.12.24",
     "code": 134,
     "date": "2026-12-31",
     "minVersion": "6.10.0",
@@ -22,10 +22,10 @@
     "note": "Projects v2 只读列表；SSH 公钥只读；我的资料一屏；代码搜索加 language:/path: 修饰；新页深链兜底",
     "apk": "https://aka.doubaocdn.com/s/QXYoy4gfJI",
     "apk_name": "macang-v6.12.23-native.apk",
-    "size": 619641,
-    "sha256": "2d3cbe6993ffaba6a94827d5124654f17f1f9be0290e9e293c3013d56da607a3",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.23",
-    "url": "https://aka.doubaocdn.com/s/QXYoy4gfJI",
+    "size": 615545,
+    "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.24",
+    "url": "https://aka.doubaocdn.com/s/6bbrvILdsn",
     "notes": [
       "Projects v2 原生只读（GraphQL），拖拽与建项目仍留网页版",
       "SSH 公钥只读：短指纹 + 点行复制，增删留网页版",
@@ -34,7 +34,8 @@
       "#/ghx/keys、#/ghx/repo/<full>/projects、#/ghx/packages 深链均原生落地",
       "docs/原生化覆盖台账.md 回填 v6.12.20–23 已消化项"
     ],
-    "native": true
+    "native": true,
+    "versionCode": 135
   },
   "assets": {
     "apk": "macang-v6.12.19-native.apk",
