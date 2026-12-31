@@ -1,39 +1,39 @@
 {
   "project": "码仓",
-  "version": "6.12.6",
-  "versionCode": 117,
-  "path": "根目录/码仓/v6.12.6/",
+  "version": "6.12.7",
+  "versionCode": 118,
+  "path": "根目录/码仓/v6.12.7/",
   "lanzouFolderId": "14432868",
-  "uploadedAt": "2026-12-31T23:55:00+08:00",
+  "uploadedAt": "2026-12-31T00:10:00+08:00",
   "github": {
     "repo": "A-9420/zh-github",
-    "dir": "项目工程/码仓/版本迭代记录/v6.12.6/",
+    "dir": "项目工程/码仓/版本迭代记录/v6.12.7/",
     "commit": "",
     "versionJsonCommit": "",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.6"
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.7"
   },
   "apk": {
-    "version": "6.12.6",
-    "code": 117,
+    "version": "6.12.7",
+    "code": 118,
     "date": "2026-12-31",
     "minVersion": "6.10.0",
     "force": false,
-    "note": "v6.12.6：通知详情、问题/合并开关、附件删除、关注粉丝列表，搜索直达文件",
-    "apk": "https://aka.doubaocdn.com/s/vscdjOpdsv",
-    "apk_name": "macang-v6.12.6-native.apk",
-    "size": 504953,
-    "sha256": "4f20223e5174b440e95bd912f7ae81446a7806c55e837f602ad12729a9124065",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.6",
+    "note": "v6.12.7：通知两档、README 顶部折叠、评论引用与 PR 评论、组织成员团队、搜索按语言、缓存额度总览",
+    "apk": "https://aka.doubaocdn.com/s/mfXD3jAiqt",
+    "apk_name": "macang-v6.12.7-native.apk",
+    "size": 513145,
+    "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.7",
     "notes": [
-      "代码搜索直达文件预览（带行号）",
-      "文件页行号 + 复制路径与链接",
-      "通知详情原生：先看再标已读，按类型跳原生实体页",
-      "问题/合并请求关闭与重开原生（已合并不给重开）",
-      "Release 附件长按删除（DELETE assets）",
-      "用户关注的人 / 粉丝列表原生"
+      "通知两档：未读 / 全部（含已读历史）",
+      "README 在仓库页顶部纯文本折叠，可展开",
+      "评论引用原文 + 回复草稿不丢字",
+      "合并请求也能原生评论（共用 issues/comments）",
+      "组织成员 / 团队原生列表",
+      "搜索三档：仓库 / 用户 / 按语言；新增缓存与额度总览页"
     ],
     "native": true,
-    "name": "macang-v6.12.6-native.apk"
+    "name": "macang-v6.12.7-native.apk"
   },
   "keyvault": {
     "version": "v3.8.34",
@@ -45,9 +45,9 @@
     "uploadedAt": "2026-12-31T12:15:00+08:00"
   },
   "assets": {
-    "apk": "macang-v6.12.6-native.apk",
-    "size": 504953,
-    "sha256": "4f20223e5174b440e95bd912f7ae81446a7806c55e837f602ad12729a9124065"
+    "apk": "macang-v6.12.7-native.apk",
+    "size": 513145,
+    "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084"
   },
   "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状"
 }
