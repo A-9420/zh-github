@@ -260,21 +260,39 @@ public class FilePage extends Page {
             jrow.addView(jgo, jlp);
             jg.body.addView(jrow, new LinearLayout.LayoutParams(-1, -2));
 
-            RowItem cpr = new RowItem(c);
-            cpr.set("", "复制这一段", fromLine > 0 ? ("第 " + fromLine + "…" + toLine + " 行，共 "
-                            + (toLine - fromLine + 1) + " 行") : "没选区间时复制整份内容");
-            cpr.setIcon("link");
-            cpr.right = "复制";
-            cpr.subLines(1);
-            cpr.onRow = new RowItem.OnRow() {
+            // v6.12.15：复制分两个入口 —— 整份 / 当前区间，避免「复制这一段」在没选区间时其实就是整份的歧义
+            RowItem whole = new RowItem(c);
+            whole.set("", "复制整份文件", total + " 行 · " + FT.length() + " 字符"
+                    + (FT.length() > 512 * 1024 ? " · 偏大，复制后粘贴可能卡顿" : ""));
+            whole.setIcon("link");
+            whole.right = "复制全文";
+            whole.subLines(2);
+            whole.onRow = new RowItem.OnRow() {
                 public void onRow(RowItem it) {
-                    String seg = slice(FT, fromLine, toLine);
-                    if (seg.length() == 0) { host.toast("这段是空的"); return; }
-                    copy(seg);
-                    host.toast("已复制 " + seg.split("\n", -1).length + " 行");
+                    if (FT.length() == 0) { host.toast("文件是空的"); return; }
+                    copy(FT);
+                    host.toast("已复制整份（" + total + " 行）");
                 }
             };
-            jg.add(cpr);
+            jg.add(whole);
+
+            if (fromLine > 0) {
+                RowItem cpr = new RowItem(c);
+                cpr.set("", "复制第 " + fromLine + "…" + toLine + " 行",
+                        "共 " + (toLine - fromLine + 1) + " 行 · 行号不会带进剪贴板");
+                cpr.setIcon("code");
+                cpr.right = "复制区间";
+                cpr.subLines(2);
+                cpr.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        String seg = slice(FT, fromLine, toLine);
+                        if (seg.length() == 0) { host.toast("这段是空的"); return; }
+                        copy(seg);
+                        host.toast("已复制 " + seg.split("\n", -1).length + " 行");
+                    }
+                };
+                jg.add(cpr);
+            }
 
             RowItem allR = new RowItem(c);
             allR.set("", fromLine > 0 ? "看全文" : "当前就是全文", fromLine > 0 ? "清掉区间，回到整份内容" : "共 " + total + " 行");
