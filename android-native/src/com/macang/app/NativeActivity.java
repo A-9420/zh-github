@@ -28,7 +28,7 @@ import com.macang.app.page.ReleasesHubPage;
 import com.macang.app.page.ReleasesPage;
 import com.macang.app.page.RepoPage;
 import com.macang.app.page.SettingsPage;
-import com.macang.app.page.TabStubPage;
+import com.macang.app.page.LinkPage;
 import com.macang.app.page.TrendPage;
 import com.macang.app.router.NativeRouter;
 import com.macang.app.ui.BottomNav;
@@ -219,26 +219,73 @@ public class NativeActivity extends Activity {
         top.invalidate();
     }
 
+    /** v6.12.32：这次 build 是否正在进行中（防 build 里同步失败回调重入重建） */
+    private boolean building;
+    /** v6.12.32：build 期间被吞掉的 rebuild 请求，build 收尾后补一次 */
+    private boolean rebuildPending;
+
+    /** v6.12.33：风暴熔断窗口与计数（同一页 2 秒内最多重建 MAX_BUILD 次） */
+    private long stormAt;
+    private int stormCount;
+    private static final int STORM_MAX = 6;
+    private static final long STORM_WINDOW = 2000L;
+
     public void rebuild() {
+        // P0（v6.12.31 真机抓到）：页面请求可能在同一线程里同步失败，fail 回调里再 rebuild，
+        // 就会在 build 栈里层层重入（UserPage 会无限递归直到开屏画不出第一帧）。
+        // 这里一律「吞掉并记账」，等这一趟 build 收尾后再补一次；配合 Page.autoLoad 的一次性闸，
+        // 补的那一次不会再把请求发出去，最终停在错误态而不是原地死循环。
+        if (building) { rebuildPending = true; return; }
         Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
         if (p == null) return;
-        com.macang.app.core.Trace.set(p);
-        content.removeAllViews();
-        View v = p.build();
-        if (v == null) return;
-        if (v.getParent() instanceof android.view.ViewGroup) {
-            ((android.view.ViewGroup) v.getParent()).removeView(v);
+        // v6.12.33：兜底熔断——哪怕某个页面漏接了 autoLoad 闸，也绝不允许「失败→重建→再失败」刷屏。
+        // 判据：同一窗口内超过 STORM_MAX 次重建就停下、记账、只提示一次，把控制权还给用户。
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - stormAt > STORM_WINDOW) { stormAt = now; stormCount = 0; }
+        if (++stormCount > STORM_MAX) {
+            try { com.macang.app.core.CrashLog.js(this, "重建风暴已熔断（" + p.getClass().getSimpleName()
+                    + "：" + STORM_WINDOW + "ms 内超过 " + STORM_MAX + " 次重建）"); } catch (Throwable ignored) { }
+            stormCount = STORM_MAX;
+            if (!stormToastShown) {
+                stormToastShown = true;
+                try { Toast.makeText(this, "页面反复重建，已停止自动重试：请点刷新或返回上一页", Toast.LENGTH_LONG).show(); } catch (Throwable ignored) { }
+            }
+            return;
         }
-        content.addView(v, new FrameLayout.LayoutParams(-1, -1));
-        top.clearActs();
-        top.setTitle(p.title());
-        top.setSub(p.subtitle());
-        top.setBack(p.showBack() && !p.isTabRoot());
-        for (String a : p.actions()) top.act(a);
-        top.invalidate();
-        nav.invalidate();
-        syncNetBanner();
+        com.macang.app.core.Trace.set(p);
+        building = true;
+        try {
+            content.removeAllViews();
+            View v = p.build();
+            if (v == null) return;
+            if (v.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) v.getParent()).removeView(v);
+            }
+            content.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            top.clearActs();
+            top.setTitle(p.title());
+            top.setSub(p.subtitle());
+            top.setBack(p.showBack() && !p.isTabRoot());
+            for (String a : p.actions()) top.act(a);
+            top.invalidate();
+            nav.invalidate();
+            syncNetBanner();
+        } catch (Throwable t) {
+            try { com.macang.app.core.CrashLog.js(this, "重建失败 " + p.getClass().getSimpleName() + " · " + t); } catch (Throwable ignored) { }
+        } finally {
+            building = false;
+        }
+        // v6.12.33：补跑改投递到消息队列，绝不在 build 栈尾继续递归（否则 pending 会自激成无限栈）
+        if (rebuildPending) {
+            rebuildPending = false;
+            getWindow().getDecorView().post(new Runnable() { public void run() { rebuild(); } });
+        }
     }
+
+    /** 熔断提示只弹一次，用户点刷新后复位 */
+    private boolean stormToastShown;
+
+    public void resetStormGate() { stormToastShown = false; stormCount = 0; stormAt = 0; }
 
     public boolean goBack() {
         if (stack.size() > 1) {
@@ -316,6 +363,7 @@ public class NativeActivity extends Activity {
         // v6.6.0：刷新即清缓存统一在这里生效——以后新增页面不用各自再写一遍
         if ("refresh".equals(key)) {
             try { store.clearCache(); } catch (Throwable ignored) { }
+            resetStormGate();   // v6.12.33：用户主动刷新 = 解开熔断
         }
         if (!stack.isEmpty()) stack.get(stack.size() - 1).onAction(key);
     }
@@ -345,13 +393,19 @@ public class NativeActivity extends Activity {
             Uri data = it.getData();
             if (data == null) return;
             if (!"macang".equals(data.getScheme())) {
-                openWeb(data.toString());
+                // v6.12.31：非码仓 scheme 的外部链接不再塞进内置 WebView，交给系统浏览器/LinkPage
+                open(new LinkPage(this, "外部链接", "这不是码仓深链，原生不接管", data.toString()), false);
                 return;
             }
             NativeRouter.Route r = NativeRouter.parse(data);
             dispatch(r);
         } catch (Throwable ignored) {
         }
+    }
+
+    /** v6.12.31：run id 以字符串形式走路由，这里安全转 long（解析失败按 0） */
+    private static long parseLong(String s) {
+        try { return Long.parseLong(s == null ? "" : s.trim()); } catch (Throwable e) { return 0L; }
     }
 
     public void dispatch(NativeRouter.Route r) {
@@ -560,13 +614,76 @@ public class NativeActivity extends Activity {
                 if (r.owner.length() > 0) open(new UserPage(this, r.owner), false);
                 open(new com.macang.app.page.EventsPage(this, r.owner), false);
                 break;
+            // ---- v6.12.31：新增原生页的深链分支 ----
+            case NativeRouter.COMMIT_DIFF:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.CommitDiffPage(this, r.full, r.sha), false);
+                break;
+            case NativeRouter.PULL_DIFF:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.PullDiffPage(this, r.full, r.no), false);
+                break;
+            case NativeRouter.RUN_DETAIL:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.RunDetailPage(this, r.full,
+                        parseLong(r.sha), ""), false);
+                break;
+            case NativeRouter.README:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.ReadmePage(this, r.full), false);
+                break;
+            case NativeRouter.INSIGHTS_GRAPH:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.InsightsGraphPage(this, r.full), false);
+                break;
+            case NativeRouter.MILESTONE_EDIT:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.MilestoneEditPage(this, r.full, null), false);
+                break;
+            case NativeRouter.REPO_DANGER:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.RepoDangerPage(this, r.full), false);
+                break;
+            case NativeRouter.PEOPLE_ALL:
+                if ("org".equals(r.tail)) {
+                    open(new com.macang.app.page.OrgPage(this, r.owner), false);
+                    open(new com.macang.app.page.PeopleAllPage(this, "org", r.owner), false);
+                } else {
+                    open(new RepoPage(this, r.full), false);
+                    open(new com.macang.app.page.PeopleAllPage(this, "repo", r.full), false);
+                }
+                break;
+            case NativeRouter.ORG_PANEL:
+                open(new com.macang.app.page.OrgPanelPage(this, r.owner), false);
+                break;
+            case NativeRouter.SEARCH_ALL:
+                open(new com.macang.app.page.SearchAllPage(this, r.path), false);
+                break;
+            case NativeRouter.NOTIFY_ALL:
+                open(new com.macang.app.page.NotificationsAllPage(this), false);
+                break;
+            case NativeRouter.KEYS_EDIT:
+                open(new com.macang.app.page.SshKeyEditPage(this), false);
+                break;
+            case NativeRouter.GIST_FULL:
+                open(new com.macang.app.page.GistFullPage(this, r.path), false);
+                break;
+            case NativeRouter.USER_ACTIVITY:
+                open(new UserPage(this, r.owner), false);
+                open(new com.macang.app.page.UserActivityPage(this, r.owner), false);
+                break;
             default:
-                openWeb(r.hash);
+                // v6.12.31：路由兜底 = 原生 LinkPage（说明 + 系统浏览器 / 复制），不再是 WebView
+                open(new LinkPage(this, "网页功能", "这条地址原生没有对应页", NativeRouter.toMacang(r.hash)), false);
         }
     }
 
     /** 交回 H5 引擎（未原生化域 / 富文本 / 网页预览） */
-    public void openWeb(String hash) {
+    /**
+     * v6.12.31：唯一保留的「网页版」入口（legacy）。
+     * 30 个网页跳转点全部原生化之后，这个方法只剩设置页里那一个显式兜底，别在页面里再直接调它。
+     */
+    public void openLegacyWeb(String hash) {
         try {
             Intent i = new Intent(this, MainActivity.class);
             i.setAction(Intent.ACTION_VIEW);
@@ -580,6 +697,72 @@ public class NativeActivity extends Activity {
     public void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
+
+    /** v6.12.31：页面里的「返回上一页」统一走这里 */
+    /** v6.12.31：页面手里的 hash 统一从这里进门 —— 命中路由就进原生页，没命中就落 LinkPage */
+    public void openHash(String hash) {
+        try {
+            dispatch(NativeRouter.parseHash(hash, null));
+        } catch (Throwable e) {
+            open(new LinkPage(this, "网页功能", "路由解析失败：" + e, NativeRouter.toMacang(hash)), false);
+        }
+    }
+
+    public void back() {
+        if (!goBack()) toast("已经在首页");
+    }
+
+    /** v6.12.31：真正的外链（Release 页 / raw 文件 / 官网）交给系统浏览器，不再塞进 WebView */
+    public void openExternal(String url) {
+        if (url == null || url.length() == 0) { toast("没有地址"); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable e) {
+            toast("没有可用的浏览器：" + e);
+        }
+    }
+
+    /** v6.12.31：写操作前的二次确认（合并 / 删除仓库 / 归档 / 关告警都用它） */
+    public void confirm(String title, String msg, final Runnable ok) {
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(title)
+                    .setMessage(msg)
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("确认执行", new android.content.DialogInterface.OnClickListener() {
+                        public void onClick(android.content.DialogInterface d, int w) { ok.run(); }
+                    })
+                    .show();
+        } catch (Throwable e) {
+            toast("弹不出确认框：" + e);
+        }
+    }
+
+    /** v6.12.31：单行输入（新增公钥标题、里程碑标题、删除仓库时输仓库名） */
+    public void prompt(String title, String hint, String prefill, final OnText onOk) {
+        try {
+            final android.widget.EditText ed = new android.widget.EditText(this);
+            ed.setHint(hint);
+            ed.setText(prefill == null ? "" : prefill);
+            ed.setSingleLine(true);
+            int pad = Math.round(getResources().getDisplayMetrics().density * 14);
+            ed.setPadding(pad, pad, pad, pad);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(title)
+                    .setView(ed)
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("确定", new android.content.DialogInterface.OnClickListener() {
+                        public void onClick(android.content.DialogInterface d, int w) { onOk.onText(ed.getText().toString()); }
+                    })
+                    .show();
+        } catch (Throwable e) {
+            toast("弹不出输入框：" + e);
+        }
+    }
+
+    public interface OnText { void onText(String s); }
 
     /** 系统文件选择（原生上传附件用）；结果回传给栈顶页 */
     public static final int REQ_PICK = 4101;
