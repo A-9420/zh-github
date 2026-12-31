@@ -1,22 +1,22 @@
 {
- "version": "6.12.16",
- "code": 127,
+ "version": "6.12.17",
+ "code": 128,
  "date": "2026-12-31",
  "minVersion": "6.10.0",
  "force": false,
- "note": "v6.12.16：锁定对话 / 重跑失败任务 / 按 ref 看历史文件 / 单条线程订阅 / 离线草稿箱 / 日志导出分享",
- "apk": "https://aka.doubaocdn.com/s/oFoNXDQ9IO",
- "apk_name": "macang-v6.12.16-native.apk",
+ "note": "v6.12.17：分组折叠记忆 / ref 版本提示 / 直链复制 / 草稿状态明示 / 标已读二次确认 / 草稿字数",
+ "apk": "https://aka.doubaocdn.com/s/GHOF7v7aKy",
+ "apk_name": "macang-v6.12.17-native.apk",
  "size": 586873,
- "sha256": "ff367b9a270f0663b183a8a9593868371ce2575bad33f644c49e7a59cdc9c9d7",
- "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.16",
+ "sha256": "be021c27e92577c1bff1d91885c82aae129054badc509a8b9ae03d2aac3335ea",
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.17",
  "notes": [
-  "议题/PR 锁定与解锁对话：PUT /issues/{n}/lock，「resolved」原因，PR 同样走 issues 端点",
-  "运行记录「重跑最近一次失败的运行」：只重跑失败 job，全成功的 run 会 403 并说明原因",
-  "提交详情文件行可按该 commit 的 ref 打开那一刻的文件（带 ref=sha 取内容）",
-  "通知详情单条线程订阅/退订（PUT/DELETE threads/{id}/subscription），与整仓静音分层",
-  "离线草稿箱：评论与新建议题自动落本机，切页/断网/杀进程不丢，设置页可管理",
-  "接口日志导出成 txt 并走系统分享面板（只含方法/地址/状态码/原因）"
+  "仓库首页分组折叠状态持久化：我建立的 / 公开仓库各记各的",
+  "文件页标题与提示条标明看的是哪个 ref 的版本，并给「回最新」一键切换",
+  "提交详情文件行可复制该提交下的 raw 下载直链",
+  "评论区明示草稿状态（已自动保存 · N 字）与「清空草稿」",
+  "通知「全部标为已读」二次确认（GitHub 侧没有撤销接口）",
+  "草稿箱条目显示正文字数"
  ],
  "native": true
 }
