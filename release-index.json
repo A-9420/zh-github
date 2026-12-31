@@ -1,7 +1,15 @@
 {
  "updated": "2027-01-01",
- "note": "v6.12.33：把「失败→重建→再失败」彻底掐死——GhApi 前置闸（没令牌 / 额度用尽）改成异步回调，任何页面 build() 里发请求都不会在同一条主线程栈里同步失败；其余 39 个页面 53 个自动加载点全部接 autoLoad 闸，宿主 rebuild 再加 2 秒 6 次的重建风暴熔断，漏接闸的页面也不会再刷屏",
+ "note": "v6.12.34：体感与省电一版——首次取数出骨架屏（5 个列表页）不再大片空白；重建保留滚动位置不再回顶；接口级失败退避 2s/5s/15s，退避窗口内不再真发注定失败的请求，状态页可看「退避中」清单，点刷新立即解除",
  "items": [
+  {
+   "tag": "v6.12.34",
+   "name": "macang-v6.12.34-native.apk",
+   "size": 676985,
+   "sha256": "ab87d6253fa377c5e99b62d4b721f39e6e8e8df9cad1cd5bc972bd287ad43b4a",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.34/macang-v6.12.34-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/lviP7aWpx7"
+  },
   {
    "tag": "v6.12.33",
    "name": "macang-v6.12.33-native.apk",
