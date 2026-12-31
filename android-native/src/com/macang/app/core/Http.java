@@ -66,6 +66,57 @@ public final class Http {
     public static ExecutorService pool() { return POOL; }
 
     /** 池状态（关于页/诊断用） */
+    /* ---------- v6.12.11：请求计数（本机观察窗口，进程内累计，不懂持久化） ---------- */
+    private static final java.util.concurrent.atomic.AtomicLong REQ_N = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong REQ_FAIL = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong REQ_MS = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong REQ_MAX = new java.util.concurrent.atomic.AtomicLong();
+    private static volatile String LAST = "";
+
+    /** 记一次请求（成功/失败、耗时、最慢一次）。线程安全：统计本身不该影响请求 */
+    static void mark(long ms, boolean ok, String method, String url) {
+        try {
+            REQ_N.incrementAndGet();
+            REQ_MS.addAndGet(ms < 0 ? 0 : ms);
+            if (!ok) REQ_FAIL.incrementAndGet();
+            long max = REQ_MAX.get();
+            if (ms > max) REQ_MAX.compareAndSet(max, ms);
+            LAST = (method == null ? "GET" : method) + " " + shortUrl(url) + "　" + ms + " ms"
+                    + (ok ? "" : "　（失败）");
+        } catch (Throwable ignored) { }
+    }
+
+    private static String shortUrl(String url) {
+        if (url == null) return "";
+        String u = url;
+        int i = u.indexOf("api.github.com");
+        if (i >= 0) u = u.substring(i + 14);
+        int q = u.indexOf('?');
+        if (q > 0) u = u.substring(0, q);
+        if (u.length() > 44) u = u.substring(0, 44) + "…";
+        return u.length() == 0 ? "/" : u;
+    }
+
+    public static String reqStats() {
+        long n = REQ_N.get(), f = REQ_FAIL.get(), ms = REQ_MS.get(), max = REQ_MAX.get();
+        if (n == 0) return "还没发过请求";
+        return "共 " + n + " 次 · 失败 " + f + " · 平均 " + (ms / Math.max(1, n)) + " ms · 最慢 " + max + " ms";
+    }
+
+    public static long reqCount() { return REQ_N.get(); }
+
+    public static long reqFailCount() { return REQ_FAIL.get(); }
+
+    public static long reqAvgMs() { return REQ_N.get() == 0 ? 0 : REQ_MS.get() / REQ_N.get(); }
+
+    public static long reqMaxMs() { return REQ_MAX.get(); }
+
+    public static String reqLast() { return LAST.length() == 0 ? "还没发过请求" : LAST; }
+
+    public static void resetStats() {
+        REQ_N.set(0); REQ_FAIL.set(0); REQ_MS.set(0); REQ_MAX.set(0); LAST = "";
+    }
+
     public static String poolInfo() {
         return "cpu " + CPU + " · core " + POOL.getCorePoolSize() + " · max " + POOL.getMaximumPoolSize()
                 + " · 活跃 " + POOL.getActiveCount() + " · 在用线程 " + POOL.getPoolSize();
@@ -230,6 +281,7 @@ public final class Http {
     }
 
     public static Resp doReq(String method, String url, String token, String body, String accept, long timeoutMs) {
+        long t0 = System.currentTimeMillis();
         Resp r = new Resp();
         HttpURLConnection c = null;
         try {
@@ -298,6 +350,8 @@ public final class Http {
         if (!r.ok() || r.err.length() > 0) {
             try { com.macang.app.core.ApiLog.add(method, url, r.code, r.msg()); } catch (Throwable ignored) { }
         }
+        // v6.12.11：每次请求都记一笔（次数/失败/平均/最慢），设置页有面板可看可清零
+        mark(System.currentTimeMillis() - t0, r.ok(), method, url);
         return r;
     }
 }
