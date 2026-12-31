@@ -217,6 +217,41 @@ public final class GhApi {
                 "pulls:" + full + ":" + st2, 60000, cb);
     }
 
+    /* ---------- v6.12.2：问题详情 / 合并详情 / 提交详情 / 用户动态 ---------- */
+
+    /** 单条问题详情（正文、状态、标签、评论数） */
+    public static void issue(String full, int num, final ObjCb cb) {
+        getObj(API + "/repos/" + full + "/issues/" + num, "issue:" + full + ":" + num, cb);
+    }
+
+    /** 问题的评论列表（合并请求的评论也走这里：PR 与 issue 共用编号序列） */
+    public static void issueComments(String full, int num, final ListCb cb) {
+        getList(API + "/repos/" + full + "/issues/" + num + "/comments?per_page=50",
+                "icmt:" + full + ":" + num, 60000, cb);
+    }
+
+    /** 单条合并请求详情（增删行数、分支、可合并状态） */
+    public static void pull(String full, int num, final ObjCb cb) {
+        getObj(API + "/repos/" + full + "/pulls/" + num, "pull:" + full + ":" + num, cb);
+    }
+
+    /** 合并请求改了哪些文件（每个文件给增删行数，patch 太长的只在网页版看） */
+    public static void pullFiles(String full, int num, final ListCb cb) {
+        getList(API + "/repos/" + full + "/pulls/" + num + "/files?per_page=100",
+                "pfiles:" + full + ":" + num, 60000, cb);
+    }
+
+    /** 单条提交详情（含 files[] 增删统计） */
+    public static void commit(String full, String sha, final ObjCb cb) {
+        getObj(API + "/repos/" + full + "/commits/" + sha, "commit:" + full + ":" + sha, cb);
+    }
+
+    /** 用户公开动态（PushEvent / WatchEvent / CreateEvent 等） */
+    public static void userEvents(String login, final ListCb cb) {
+        getList(API + "/users/" + q(login) + "/events/public?per_page=50",
+                "uev:" + login, 60000, cb);
+    }
+
     /** 星标状态：HTTP 204 = 已星标，404 = 未星标 */
     public static void starOf(String full, final Http.Cb cb) {
         Http.get(API + "/user/starred/" + full, tok(), 20000, new Http.Cb() {
