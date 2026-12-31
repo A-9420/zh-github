@@ -67,8 +67,12 @@ public class StatusPage extends Page {
         RowItem q2 = new RowItem(c);
         String resetTxt = "";
         if (GhApi.rateResetAt > 0) {
-            long left = GhApi.rateResetAt - System.currentTimeMillis() / 1000L;
-            resetTxt = left > 0 ? (left / 60) + " 分钟后重置（" + hhmm(GhApi.rateResetAt) + "）" : "已过重置时刻，刷新即可";
+            // v6.12.24：rateResetAt 是毫秒（GhApi 里把 x-ratelimit-reset 的秒 ×1000 存下来），
+            // 这里原来又按「秒」减一次 System.currentTimeMillis()/1000，差值成了 1.79e12，
+            // 真机显示成「29948641490 分钟后重置」。统一用毫秒算。
+            long left = GhApi.rateResetAt - System.currentTimeMillis();
+            resetTxt = left > 0 ? (left / 60000L + 1) + " 分钟后重置（" + hhmm(GhApi.rateResetAt) + "）"
+                    : "已过重置时刻，刷新即可";
         }
         q2.set("", "重置", resetTxt.length() > 0 ? resetTxt : "还没取到");
         q2.setIcon("refresh");
@@ -171,9 +175,10 @@ public class StatusPage extends Page {
         return String.format("%.1f MB", b / 1024.0 / 1024.0);
     }
 
-    private static String hhmm(long sec) {
+    /** v6.12.24：入参统一为毫秒（以前传的是秒，乘 1000 后时间戳被放大成 1.79e12 年） */
+    private static String hhmm(long ms) {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA);
-        return f.format(new java.util.Date(sec * 1000L));
+        return f.format(new java.util.Date(ms));
     }
 
 }
