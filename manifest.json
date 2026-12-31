@@ -13,13 +13,26 @@
     "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.0"
   },
   "apk": {
-    "name": "macang-v6.12.0-native.apk",
-    "size": 447609,
-    "sha256": "56dc3912066ae7643ba2419daab687bfa11bc9a91fb1438af9c71c179ac3c21e",
-    "url": "https://aka.doubaocdn.com/s/jRMzAaQtoj",
-    "versionCode": 111,
-    "versionName": "6.12.0",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.0"
+    "version": "6.12.1",
+    "code": 112,
+    "date": "2026-12-31",
+    "minVersion": "6.10.0",
+    "force": false,
+    "note": "v6.12.1：星标列表、用户主页、提交与合并请求全部原生，深链补齐，设置页可看运行状态",
+    "apk": "https://aka.doubaocdn.com/s/KuemmapdKP",
+    "apk_name": "macang-v6.12.1-native.apk",
+    "size": 455801,
+    "sha256": "09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.1",
+    "notes": [
+      "我的星标：原生列表，点行进仓库页可取消星标",
+      "用户主页原生：资料卡 + 公开仓库列表，点行进原生仓库页",
+      "提交列表原生：短 sha / 首行信息 / 作者 / 日期，点一条看 diff",
+      "合并请求原生：进行中 / 已关闭 / 全部三档，草稿与已合并标记",
+      "深链补齐：stars/search/notifications/updates/user + repo 子页全部进原生",
+      "设置页「运行状态」：线程池、缓存快照、接口额度、令牌、本机 code"
+    ],
+    "native": true
   },
   "keyvault": {
     "version": "v3.8.34",
