@@ -122,12 +122,14 @@ public class SearchPage extends Page {
                     };
                 } else {
                     String login = Json.str(m, "login");
-                    r.set("", "@" + login, "用户 · 点开在网页版看主页与动态");
+                    r.set("", "@" + login, "用户 · 点开看资料与公开仓库");
                     r.setIcon("user");
-                    r.right = "网页版";
+                    r.right = "进入";
                     r.onRow = new RowItem.OnRow() {
                         public void onRow(RowItem it) {
-                            host.openWeb("#/ghx/user/" + Json.str(m, "login"));
+                            String login = Json.str(m, "login");
+                            if (login.length() == 0) return;
+                            host.open(new UserPage(host, login), false);   // v6.12.1：原生主页
                         }
                     };
                 }
