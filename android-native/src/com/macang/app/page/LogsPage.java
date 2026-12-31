@@ -144,6 +144,30 @@ public class LogsPage extends Page {
             col.addView(ag, new LinearLayout.LayoutParams(-1, -2));
         }
 
+        // v6.12.18：最慢 5 条（成功也记，用来判断「卡」是网络还是接口本身慢）
+        java.util.List<String> slow = com.macang.app.core.Http.slowest();
+        GroupCard sg = new GroupCard(c);
+        sg.title("", -1, false, false);
+        sg.head.setVisibility(View.GONE);
+        RowItem st = new RowItem(c);
+        st.set("", "最慢 5 次请求", slow.isEmpty() ? "还没记到，发几次请求再看"
+                : "按耗时降序；成功失败的都算，用来分清是网慢还是接口慢");
+        st.setIcon("trend");
+        st.arrow = false;
+        st.subLines(2);
+        sg.add(st);
+        for (int i = 0; i < slow.size(); i++) {
+            RowItem sr = new RowItem(c);
+            sr.set("", slow.get(i), "第 " + (i + 1) + " 慢");
+            sr.setIcon("bolt");
+            sr.arrow = false;
+            sr.subLines(1);
+            sr.divider = i != slow.size() - 1;
+            sg.add(sr);
+        }
+        col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
+        col.addView(sg, new LinearLayout.LayoutParams(-1, -2));
+
         col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
         GroupCard act = new GroupCard(c);
         act.title("", -1, false, false);
