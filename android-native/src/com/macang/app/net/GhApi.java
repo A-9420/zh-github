@@ -524,6 +524,49 @@ public final class GhApi {
         });
     }
 
+    /**
+     * v6.12.14：就地改议题标题/正文（PATCH /repos/{full}/issues/{n}）。
+     * 只送 title/body 两个字段——PATCH 是「送什么改什么」，不送 state 就不会误改开关状态。
+     */
+    public static void editIssue(String full, int num, String title, String body, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        if (title != null && title.length() > 0) b.put("title", title);
+        if (body != null) b.put("body", body);
+        Http.req("PATCH", API + "/repos/" + full + "/issues/" + num, tok(), Json.write(b),
+                "application/vnd.github+json", 25000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** v6.12.14：就地改合并请求标题/正文（PATCH /repos/{full}/pulls/{n}，字段同议题） */
+    public static void editPull(String full, int num, String title, String body, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        if (title != null && title.length() > 0) b.put("title", title);
+        if (body != null) b.put("body", body);
+        Http.req("PATCH", API + "/repos/" + full + "/pulls/" + num, tok(), Json.write(b),
+                "application/vnd.github+json", 25000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /**
+     * v6.12.14：按作者筛提交（GET /repos/{full}/commits?author=...）。
+     * author 由接口侧下发过滤（GitHub 支持 login 或邮箱），不是本地过滤，所以翻页结果也是对的。
+     */
+    public static void commitsByAuthor(String full, String author, int page, final ListCb cb) {
+        String a = author == null ? "" : author.trim();
+        getList(API + "/repos/" + full + "/commits?author=" + q(a) + "&per_page=30&page=" + page,
+                "cmtsa:" + full + ":" + a + ":" + page, 60000, cb);
+    }
+
     /** 删除 Release 附件（DELETE /repos/{full}/releases/assets/{id}） */
     public static void deleteAsset(String full, long assetId, final Http.Cb cb) {
         Http.req("DELETE", API + "/repos/" + full + "/releases/assets/" + assetId, tok(), null,
