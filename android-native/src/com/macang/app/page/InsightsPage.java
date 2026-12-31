@@ -49,7 +49,8 @@ public class InsightsPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { commit = null; part = null; freq = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); commit = null; part = null; freq = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -61,7 +62,7 @@ public class InsightsPage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
-        if (epochs() == 0 && !busy) load();
+        if (epochs() == 0 && !busy && autoLoad("b1")) load();
 
         TextView tip = Ui.label(c, th, busy ? "正在取仓库统计…"
                 : (err.length() > 0 ? err : "数据来自 /stats/*（GitHub 固定给 52 周，这里只画最近 12 周）"));
@@ -103,13 +104,13 @@ public class InsightsPage extends Page {
         n.subLines(2);
         note.add(n);
         RowItem w = new RowItem(c);
-        w.set("", "完整 Insights（Pulse / Network / Contributors）", "是图形页与 fork 关系图，网页版更完整");
-        w.setIcon("globe");
-        w.right = "网页";
+        w.set("", "看图形：语言占比 / 每周提交 / 贡献者 / 复刻", "本机 Canvas 画条形图，不联网取图");
+        w.setIcon("chart");
+        w.right = "图形";
         w.divider = false;
         w.subLines(2);
         w.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/" + full + "/graphs"); }
+            public void onRow(RowItem it) { host.open(new InsightsGraphPage(host, full), false); }
         };
         note.add(w);
         col.addView(note, new LinearLayout.LayoutParams(-1, -2));
