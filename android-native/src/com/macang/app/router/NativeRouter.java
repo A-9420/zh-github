@@ -73,6 +73,10 @@ public final class NativeRouter {
     public static final int REPO_PEOPLE = 40;
     // v6.12.28：崩溃日志详情页深链（macang://crash）
     public static final int CRASH = 50;
+    // v6.12.30：调试区自动化入口（只为让验机脚本能自助解锁调试区、自助造崩，别无它用）
+    public static final int DEBUG_UNLOCK = 52;
+    public static final int DEBUG_CRASH = 53;
+    public static final int DEBUG_PASTE = 54;
     // v6.12.29：单段路由别名表（新增写法只改这里）
     private static final java.util.HashMap<String, Integer> HEADS = new java.util.HashMap<String, Integer>();
     static {
@@ -103,6 +107,10 @@ public final class NativeRouter {
         head("status", STATUS);
         head("myissues", MY_ISSUES);
         head("my-issues", MY_ISSUES);
+        // v6.12.30：调试区入口（两段写法 macang://debug/unlock、macang://debug/crash 由 head="debug" 分派见下）
+        head("debugunlock", DEBUG_UNLOCK);
+        head("debugcrash", DEBUG_CRASH);
+        head("debugpaste", DEBUG_PASTE);
     }
     private static void head(String alias, int kind) { HEADS.put(alias, Integer.valueOf(kind)); }
 
@@ -222,6 +230,12 @@ public final class NativeRouter {
                 }
                 return r;
             }
+        }
+        // v6.12.30：macang://debug/{unlock|crash} —— 调试区自动化入口（先于别名表判定，因为第二段才是动作）
+        if ("debug".equals(head) && seg.length >= 2) {
+            if ("unlock".equals(seg[1])) { r.kind = DEBUG_UNLOCK; return r; }
+            if ("crash".equals(seg[1])) { r.kind = DEBUG_CRASH; return r; }
+            if ("paste".equals(seg[1])) { r.kind = DEBUG_PASTE; return r; }
         }
         Integer hk = HEADS.get(head);
         if (hk != null) { r.kind = hk.intValue(); return r; }
