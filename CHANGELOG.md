@@ -1,3 +1,20 @@
+## v6.12.3 — 原生 · code 114（2026-12-31）
+
+六项一次改完：
+
+1. **仓库设置原生**：新增 `page/RepoSettingsPage.java` + `GhApi.patchRepo`（`PATCH /repos/{full}`）。描述、默认分支、私有/公开一次提交；归档单独一块（可再取消）；删除仓库只给网页版入口，不在原生做不可逆动作。`RepoPage` 的「设置」行不再 `openWeb`。
+2. **协作者原生**：新增 `page/CollaboratorsPage.java` + `GhApi.collaborators`。权限位翻中文（管理员 / 维护 / 可推送 / 分诊 / 只读），点一位进原生 `UserPage`。加人删人仍留网页版。
+3. **仓库内代码搜索原生**：新增 `page/CodeSearchPage.java` + `GhApi.codeSearch`（`/search/code?q=kw+repo:{full}`）。命中文件列表，点一条进网页版看具体行；提示里说明「小仓库可能未被索引」。
+4. **代码片段（Gist）原生**：新增 `page/GistsPage.java` + `GhApi.gists`（`/gists`）。描述 / 文件表 / 公开私密 / 更新时间，我的页入口。新建与编辑留网页版。
+5. **缓存管理页**：新增 `page/CachePage.java`，`Store.cacheGroups()`（按 key 前缀分组 → 条数 + 字节）与 `clearCacheGroup()`（键与时间戳一起清，不留孤儿）。可单清一块、可全清；设置页「缓存快照」行改为可点进。
+6. **启动恢复**：`Page.path()` 给出可恢复 hash；宿主 `recordPath()` 每次切页记栈顶、`restoreLast()` 在 `onCreate` 恢复（只恢复原生化域，网页版域与登录页不恢复）；tab 根页会清掉记录，避免每次启动都跳回旧子页。
+
+深链补齐：`#/ghx/gists`、`#/ghx/cache`、`repo/{o}/{n}/{settings|collaborators|search}`（`NativeRouter` 新增 `REPO_SETTINGS / COLLABORATORS / CODE_SEARCH / GISTS / CACHE` 五个 kind）。
+
+产物：`dist/6.12.3/macang-v6.12.3-native.apk` 476 281 B / sha256 `bbb72d3935dbba1a6d7097360dcd9ebec6e042b1aafce798b165c292502c271d`；CDN `https://aka.doubaocdn.com/s/SG5SspP1lg`；Release `v6.12.3`（504914066）。静态门禁 15/15，版本一致性通过。
+
+真机验收未做（手机 USB 断连），待办并入同一批。
+
 ## v6.12.2 — 原生 · code 113（2026-12-31）
 
 六项一次改完（都在 v6.12.1 已经原生化之后仍留着 WebView 一跳的位置）：
