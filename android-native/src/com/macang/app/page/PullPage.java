@@ -3,6 +3,7 @@ package com.macang.app.page;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -35,6 +36,8 @@ public class PullPage extends Page {
     private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
     private boolean pullBusy = false;    // v6.12.6：关闭/重开在途
+    private boolean cmtBusy = false;     // v6.12.7：评论在途
+    private String cmtDraft = "", quote = "";   // v6.12.7：评论草稿与引用块（draft 已被「草稿 PR」占用）
     private String err = "";
 
     public PullPage(NativeActivity h, String full, int num) {
@@ -192,7 +195,7 @@ public class PullPage extends Page {
             GroupCard cg = new GroupCard(c);
             cg.title("评论", comments.size(), false, true);
             cg.head.setVisibility(View.GONE);
-            for (Map<String, Object> m : comments) {
+            for (final Map<String, Object> m : comments) {
                 String who = Json.str(Json.obj(m.get("user")), "login");
                 String txt = Json.str(m, "body");
                 String at = Json.str(m, "created_at");
@@ -200,12 +203,40 @@ public class PullPage extends Page {
                 r.set("", "@" + who + (at.length() >= 10 ? "　" + at.substring(0, 10) : ""),
                         txt.length() == 0 ? "（空评论）" : txt);
                 r.setIcon("user");
-                r.arrow = false;
+                r.right = "引用";
                 r.subLines(3);
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        String w = Json.str(Json.obj(m.get("user")), "login");
+                        String t = Json.str(m, "body");
+                        quote = "> @" + w + " 写道：\n> " + (t.length() == 0 ? "" : t.replace("\n", "\n> ")) + "\n\n";
+                        host.rebuild();
+                    }
+                };
                 cg.add(r);
             }
             col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
         }
+
+        // v6.12.7：原生回复框（PR 评论与问题同一个接口）+ 引用原文
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        col.addView(GroupCard.section(c, "回复"), new LinearLayout.LayoutParams(-1, -2));
+        final EditText cmtE = Ui.editMulti(c, th, "写一条评论（纯文本 / Markdown 源码）", 3);
+        if (quote.length() > 0) { cmtDraft = quote + cmtDraft; quote = ""; }
+        cmtE.setText(cmtDraft);
+        cmtE.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s2, int a, int b2, int d2) { }
+            public void onTextChanged(CharSequence s2, int a, int b2, int d2) { }
+            public void afterTextChanged(android.text.Editable e2) { cmtDraft = e2.toString(); }
+        });
+        col.addView(cmtE, new LinearLayout.LayoutParams(-1, -2));
+        final TextView cmtBtn = Ui.button(c, th, "发送评论");
+        cmtBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { sendComment(cmtE, cmtBtn); }
+        });
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        blp.topMargin = Ui.dpi(c, 8);
+        col.addView(cmtBtn, blp);
 
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         GroupCard tail = new GroupCard(c);
@@ -221,6 +252,36 @@ public class PullPage extends Page {
         tail.add(web);
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
         return sv;
+    }
+
+    /** v6.12.7：发评论（PR 与问题共用 /issues/{n}/comments），成功就地追加 */
+    private void sendComment(final EditText e, final TextView btn) {
+        if (cmtBusy) { host.toast("上一条还在发"); return; }
+        final String body = e.getText().toString().trim();
+        if (body.length() == 0) { host.toast("评论不能为空"); e.requestFocus(); return; }
+        cmtBusy = true;
+        btn.setText("发送中…");
+        btn.setEnabled(false);
+        GhApi.addComment(full, num, body, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                cmtBusy = false;
+                e.setText("");
+                cmtDraft = "";
+                quote = "";
+                btn.setText("发送评论");
+                btn.setEnabled(true);
+                host.toast("评论已发送");
+                comments.add(item);
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                cmtBusy = false;
+                btn.setText("发送评论");
+                btn.setEnabled(true);
+                host.toast("发送失败：" + GhApi.errText(code, msg));
+            }
+        });
     }
 
     /** v6.12.6：关闭 / 重开合并请求 */
