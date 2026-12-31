@@ -102,10 +102,11 @@ public class OrgPage extends Page {
 
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         RowItem web = new RowItem(c);
-        web.set("", "组织网页版", "成员、团队、权限与设置");
-        web.setIcon("globe");
+        web.set("", "组织面板", "成员、团队、权限（原生只读）");
+        web.setIcon("org");
+        web.right = "面板";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/cloud"); }
+            public void onRow(RowItem it) { host.open(new OrgPanelPage(host, org), false); }
         };
         GroupCard webCard = new GroupCard(c);
         webCard.title("", -1, false, false);
@@ -114,7 +115,7 @@ public class OrgPage extends Page {
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         col.addView(webCard, new LinearLayout.LayoutParams(-1, -2));
 
-        if (!loaded) load(false);
+        if (!loaded && autoLoad("main")) load(false);
         return sv;
     }
 
