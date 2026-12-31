@@ -210,11 +210,17 @@ public final class GhApi {
         getList(API + "/repos/" + full + "/commits?per_page=30", "cmts:" + full, 60000, cb);
     }
 
-    /** 合并请求列表（state = open / closed / all） */
+    /** 合并请求列表（state = open / closed / all）—— 第 1 页 */
     public static void pulls(String full, String state, final ListCb cb) {
+        pullsPaged(full, state, 1, cb);
+    }
+
+    /** v6.12.8：合并请求分页版（per_page=30 + page），滚到底自动续页 */
+    public static void pullsPaged(String full, String state, final int page, final ListCb cb) {
         String st2 = state == null || state.length() == 0 ? "open" : state;
-        getList(API + "/repos/" + full + "/pulls?state=" + q(st2) + "&per_page=30&sort=updated&direction=desc",
-                "pulls:" + full + ":" + st2, 60000, cb);
+        getList(API + "/repos/" + full + "/pulls?state=" + q(st2) + "&per_page=30&page=" + page
+                        + "&sort=updated&direction=desc",
+                "pulls:" + full + ":" + st2 + ":" + page, 60000, cb);
     }
 
     /* ---------- v6.12.2：问题详情 / 合并详情 / 提交详情 / 用户动态 ---------- */
@@ -224,10 +230,15 @@ public final class GhApi {
         getObj(API + "/repos/" + full + "/issues/" + num, "issue:" + full + ":" + num, cb);
     }
 
-    /** 问题的评论列表（合并请求的评论也走这里：PR 与 issue 共用编号序列） */
+    /** 问题的评论列表（合并请求的评论也走这里：PR 与 issue 共用编号序列）—— 第 1 页 */
     public static void issueComments(String full, int num, final ListCb cb) {
-        getList(API + "/repos/" + full + "/issues/" + num + "/comments?per_page=50",
-                "icmt:" + full + ":" + num, 60000, cb);
+        issueComments(full, num, 1, cb);
+    }
+
+    /** v6.12.8：评论分页版（per_page=30 + page）：原来一次性 50 条封顶，超过 50 条的老帖评论看不全 */
+    public static void issueComments(String full, int num, final int page, final ListCb cb) {
+        getList(API + "/repos/" + full + "/issues/" + num + "/comments?per_page=30&page=" + page,
+                "icmt:" + full + ":" + num + ":" + page, 60000, cb);
     }
 
     /** 单条合并请求详情（增删行数、分支、可合并状态） */
@@ -564,17 +575,24 @@ public final class GhApi {
         });
     }
 
-    /** 仓库问题列表（state = open / closed / all；排除 PR） */
+    /** 仓库问题列表（state = open / closed / all；排除 PR）—— 第 1 页，等价于 issuesPaged(full, state, 1, cb) */
     public static void issues(String full, String state, final ListCb cb) {
+        issuesPaged(full, state, 1, cb);
+    }
+
+    /**
+     * v6.12.8：问题列表分页版（per_page=30 + page）。
+     * 原来列表只有第一页 30 条，「第 31 条之后的问题在原生侧根本看不到」，滚到底也无路可走。
+     */
+    public static void issuesPaged(String full, String state, final int page, final ListCb cb) {
         String st2 = state == null || state.length() == 0 ? "open" : state;
-        String url = API + "/repos/" + full + "/issues?state=" + q(st2) + "&per_page=30&sort=updated";
+        String url = API + "/repos/" + full + "/issues?state=" + q(st2) + "&per_page=30&page=" + page + "&sort=updated";
         Http.get(url, tok(), 30000, new Http.Cb() {
             public void done(Http.Resp r) {
                 noteRate(r);
                 if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
-                List<Map<String, Object>> all = toList(r.body);
                 List<Map<String, Object>> only = new ArrayList<Map<String, Object>>();
-                for (Map<String, Object> m : all) {
+                for (Map<String, Object> m : toList(r.body)) {
                     if (m.get("pull_request") != null) continue;      // issues 接口会混进 PR
                     only.add(m);
                 }
@@ -591,6 +609,71 @@ public final class GhApi {
                 noteRate(r);
                 if (r.ok()) cb.ok(srItems(r.body), false);
                 else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /* ---------- v6.12.8：语言占比 / 收藏者与关注者 / 贡献日历 ---------- */
+
+    /**
+     * 仓库语言占比（GET /repos/{full}/languages，返回 {语言: 字节数}）。
+     * 仓库详情里的 language 只有一个「主语言」，看不出「Java 73% + Kotlin 21%」这种分布。
+     */
+    public static void languages(String full, final ObjCb cb) {
+        getObj(API + "/repos/" + full + "/languages", "langs:" + full, cb);
+    }
+
+    /** 收藏者（点星标的人）：GET /repos/{full}/stargazers，每页 100 */
+    public static void stargazers(String full, int page, final ListCb cb) {
+        getList(API + "/repos/" + full + "/stargazers?per_page=100&page=" + page,
+                "stargz:" + full + ":" + page, 120000, cb);
+    }
+
+    /** 关注者（订阅动态 / watch 的人）：GET /repos/{full}/subscribers，每页 100 */
+    public static void watchers(String full, int page, final ListCb cb) {
+        getList(API + "/repos/" + full + "/subscribers?per_page=100&page=" + page,
+                "subs:" + full + ":" + page, 120000, cb);
+    }
+
+    /**
+     * 贡献日历（GraphQL contributionsCollection）。
+     * REST 没有贡献日历接口，只有 GraphQL 有；老版 classic 令牌带全权限可直接调。
+     * 缓存 10 分钟（日历一天才变一次，没必要每次进首页都打一枪）。
+     */
+    public static void contribCalendar(long ttlMs, final ObjCb cb) {
+        final Store st = Store.get(com.macang.app.core.AppCtx.get());
+        final String key = "contrib:cal";
+        String cached = st.cache(key);
+        long at = st.cacheAt(key);
+        if (cached != null && cached.length() > 2) {
+            final Map<String, Object> early = Json.obj(Json.parse(cached));
+            if (early.size() > 0) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    public void run() { cb.ok(early, true); }
+                });
+                if (System.currentTimeMillis() - at < ttlMs) return;   // 还新鲜就不重打
+            }
+        }
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("query", "query{viewer{contributionsCollection{contributionCalendar{"
+                + "totalContributions weeks{contributionDays{date contributionCount weekday}}}}}}");
+        Http.post(API + "/graphql", tok(), Json.write(body), "application/json", new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                Map<String, Object> root = Json.obj(Json.parse(r.body));
+                Map<String, Object> data = Json.obj(root.get("data"));
+                if (data.size() == 0) {
+                    // 令牌不支持 GraphQL / 被限流：如实失败，不编造格子
+                    cb.fail(0, "GraphQL 没有返回数据（令牌可能不支持 GraphQL）");
+                    return;
+                }
+                Map<String, Object> viewer = Json.obj(data.get("viewer"));
+                Map<String, Object> col = Json.obj(viewer.get("contributionsCollection"));
+                Map<String, Object> cal = Json.obj(col.get("contributionCalendar"));
+                if (cal.size() == 0) { cb.fail(0, "贡献日历为空"); return; }
+                st.putCache(key, Json.write(cal), System.currentTimeMillis());
+                cb.ok(cal, false);
             }
         });
     }
