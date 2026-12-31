@@ -146,7 +146,17 @@ public class MainActivity extends Activity {
             public void onClick(android.view.View v) {
                 if (fallback != null) fallback.setVisibility(android.view.View.GONE);
                 pageReady = false;
-                try { web.reload(); } catch (Throwable ignored) {}
+                // v6.12.27：先把「故障构造」开关清掉，再把停掉的内置服务重新拉起来，否则重试永远失败
+                try { com.macang.app.core.Store.get(MainActivity.this).setB(BREAK_KEY, false); } catch (Throwable ignored) {}
+                try {
+                    if (server == null || server.closed()) {
+                        server = new AssetServer(MainActivity.this);
+                        server.start();
+                    }
+                    web.loadUrl("http://127.0.0.1:" + server.port + "/index.html");
+                } catch (Throwable e) {
+                    try { web.reload(); } catch (Throwable ignored) {}
+                }
             }
         });
         fallback.addView(retry);
@@ -158,6 +168,9 @@ public class MainActivity extends Activity {
     }
     /** v6.12.26：崩溃日志文件名对外开放，供设置页调试区读取 */
     public static final String CRASH_FILE = "crash.log";
+    /** v6.12.27（T21）：调试用的「故障构造」开关——只影响网页壳能否取到内置静态服务。
+        目的：让 v6.12.25 加的白屏守卫真正走一次触发分支，而不是永远只证到「不误报」。 */
+    public static final String BREAK_KEY = "macang-break-shell";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -166,6 +179,8 @@ public class MainActivity extends Activity {
         try {
             server = new AssetServer(this);
             server.start();
+            // v6.12.27：调试开关打开时立刻关掉服务，构造「网页壳拿不到页面」的真实故障
+            if (com.macang.app.core.Store.get(this).b(BREAK_KEY, false)) server.close();
         } catch (IOException e) {
             Toast.makeText(this, "启动内置服务失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
             finish();
@@ -479,55 +494,15 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- 崩溃日志：闪退后能导出给开发者定位 ---------- */
+    // v6.12.27（D9/T25）：写入与读取都统一到 core.CrashLog；以前网页壳写 crash.log、
+    // 原生壳写 native-crash.log，从 NativeActivity 冷启动时只装了后者，导致"崩了退出"
+    // 但设置页一直显示"还没有崩溃记录"。
     private void installCrashHandler() {
-        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
-        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
-            @Override
-            public void uncaughtException(Thread t, Throwable e) {
-                try {
-                    File f = new File(getFilesDir(), CRASH_FILE);
-                    if (f.exists() && f.length() > 200 * 1024) f.delete();     // 只留最近一次
-                    FileOutputStream fo = new FileOutputStream(f, true);
-                    // v6.12.26：头一行补「版本 + code + 路由 + 页面 + 最近请求」，
-                    // 以前只有时间/机型/系统版本，真机崩了不知道用户停在哪一页。
-                    String ver = "";
-                    int vcode = 0;
-                    try {
-                        android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-                        ver = pi.versionName;
-                        vcode = pi.versionCode;
-                    } catch (Throwable ignored) {
-                    }
-                    String head = "==== " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
-                            .format(new java.util.Date()) + " / 码仓 v" + ver + " (" + vcode + ")"
-                            + " / " + Build.MODEL + " / Android " + Build.VERSION.RELEASE + " ====\n"
-                            + "线程 " + t.getName() + " · " + com.macang.app.core.Trace.line() + "\n";
-                    fo.write(head.getBytes("UTF-8"));
-                    java.io.PrintWriter pw = new java.io.PrintWriter(new java.io.OutputStreamWriter(fo, "UTF-8"));
-                    e.printStackTrace(pw);
-                    pw.flush();
-                    fo.close();
-                } catch (Throwable ignored) {
-                }
-                if (prev != null) prev.uncaughtException(t, e);
-            }
-        });
+        com.macang.app.core.CrashLog.install(this);
     }
 
     private String readCrashLog() {
-        try {
-            File f = new File(getFilesDir(), CRASH_FILE);
-            if (!f.exists()) return "";
-            java.io.FileInputStream fi = new java.io.FileInputStream(f);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = fi.read(buf)) > 0) bo.write(buf, 0, n);
-            fi.close();
-            return new String(bo.toByteArray(), "UTF-8");
-        } catch (Throwable e) {
-            return "";
-        }
+        return com.macang.app.core.CrashLog.read(this);
     }
 
     private String readAsset(String name) {
@@ -1042,17 +1017,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void logJs(String msg) {
-            try {
-                File f = new File(getFilesDir(), CRASH_FILE);
-                if (f.exists() && f.length() > 200 * 1024) f.delete();
-                FileOutputStream fo = new FileOutputStream(f, true);
-                String head = "---- " + new java.text.SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA)
-                        .format(new java.util.Date()) + " JS ----\n";
-                fo.write(head.getBytes("UTF-8"));
-                fo.write((String.valueOf(msg) + "\n").getBytes("UTF-8"));
-                fo.close();
-            } catch (Throwable ignored) {
-            }
+            com.macang.app.core.CrashLog.js(MainActivity.this, msg);
         }
 
         @JavascriptInterface
@@ -1332,6 +1297,11 @@ public class MainActivity extends Activity {
                 ss.close();
             } catch (Throwable ignored) {
             }
+        }
+
+        /** v6.12.27：供重试路径判断服务是不是已经停了 */
+        boolean closed() {
+            return ss.isClosed() || !ss.isBound();
         }
 
         public void run() {
