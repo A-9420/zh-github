@@ -1,3 +1,16 @@
+## v6.12.16（2026-12-31，code 127）
+
+原生版第六项收口，六条一次改完：
+
+1. **议题/PR 锁定对话** — `PUT /issues/{n}/lock` 带 `{"lock_reason":"resolved"}`，解锁走 DELETE。PR 没有 `/pulls/{n}/lock`，同样打 issues 端点。锁定状态以服务端 `locked` 字段为准，改完重新拉一次详情而不是本地硬改；403 明确提示"这条需要 push 权限"。
+2. **重跑失败任务** — `POST /actions/runs/{id}/rerun-failed-jobs`，只针对列表里最近一次 `failure`/`timed_out` 的 run，不会把跑成功的再跑一遍。成功延迟 2.5s 再拉列表（太早拉还是旧数据）；403 如实提示"这条 run 可能没有失败 job，或令牌缺 actions:write"。
+3. **按 ref 看历史文件** — `GhApi.contentOf(full,path,ref)` 三参重载 + `FilePage` 带 ref 构造。提交详情展开文件后多一行"看 X 在这次提交时的内容"，打开的是那一刻的版本，而不是默认分支最新版。
+4. **单条线程订阅** — `PUT /notifications/threads/{id}/subscription` 订阅、DELETE 退订。与 v6.12.10 的"整仓静音"分层：一个是这条线程，一个是整个仓库。
+5. **离线草稿箱** — 新增 `core/Drafts.java`（本机 `mc-drafts`，`kind|key|标题|正文|时间`，换行与竖线转义）与 `page/DraftsPage.java`。评论与新建议题的输入实时落盘，切页、断网发送失败、杀进程都不丢；发送成功自动清，正文清空自动删，不攒空记录。设置页"草稿"分组显示条数并进管理页。
+6. **日志导出分享** — 日志页"导出成文件并分享"，写 `cacheDir/share/macang-log-时间.txt`，走 `ShareProvider`（`content://com.macang.app.files/share/<name>`）进系统分享面板。文件只含方法/地址/状态码/原因，不含令牌与响应正文。
+
+**门禁**：`javac` 零错误（新增 2 个源文件，共 74 个），dex 侧核对 `DraftsPage`/`Drafts`/`LogsPage`/`NotifyDetailPage`/`ActionsPage`/`FilePage` 均在包里；`aapt2 dump badging` = 127 / 6.12.16；签名 SHA-256 与历版一致。**真机未验**（手机仍离线，累积十七版）。
+
 ## v6.12.15 — 原生 · code 126（2026-12-31）
 
 六项一次改完：
