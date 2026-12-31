@@ -32,6 +32,8 @@ public class FilePage extends Page {
 
     private final String full;
     private final String path;
+    /** v6.12.16：看某个提交/分支时的文件（空 = 默认分支最新） */
+    private final String ref;
     private Map<String, Object> data;
     private boolean busy = false;
     private String err = "";
@@ -47,9 +49,15 @@ public class FilePage extends Page {
     private java.util.List<Integer> hits = new java.util.ArrayList<Integer>();
 
     public FilePage(NativeActivity h, String full, String path) {
+        this(h, full, path, "");
+    }
+
+    /** v6.12.16：带 ref 的构造（提交详情里点文件，看那一刻的内容） */
+    public FilePage(NativeActivity h, String full, String path, String ref) {
         super(h);
         this.full = full;
         this.path = path == null ? "" : path.replaceAll("^/+", "");
+        this.ref = ref == null ? "" : ref.trim();
     }
 
     public String title() {
@@ -500,7 +508,7 @@ public class FilePage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.contentOf(full, path, new GhApi.ObjCb() {
+        GhApi.contentOf(full, path, ref, new GhApi.ObjCb() {
             public void ok(Map<String, Object> item, boolean fromCache) {
                 busy = false;
                 data = item;
