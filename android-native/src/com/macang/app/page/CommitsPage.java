@@ -37,6 +37,9 @@ public class CommitsPage extends Page {
     private boolean more = true;
     private boolean busy = false, loadingMore = false;
     private String err = "";
+    // v6.12.14：按作者筛（接口 ?author= 下发过滤，不是本地筛，翻页结果也是对的）
+    private String author = "";
+    private android.widget.EditText authorE;
 
     public CommitsPage(NativeActivity h, String full) {
         this(h, full, "");
@@ -83,7 +86,8 @@ public class CommitsPage extends Page {
 
         TextView tip = Ui.label(c, th, busy && items.isEmpty() ? "正在取提交…" : (err.length() > 0 ? err
                 : (items.size() == 0 ? (path.length() > 0 ? "这个文件还没有提交记录" : "这个仓库还没有提交")
-                : items.size() + " 条（第 " + page + " 页已取）· 点一条看改了什么")));
+                : (author.length() > 0 ? "@" + author + " 的提交 " : "") + items.size() + " 条（第 " + page
+                        + " 页已取）· 点一条看改了什么")));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
@@ -99,6 +103,43 @@ public class CommitsPage extends Page {
             LinearLayout.LayoutParams lp0 = new LinearLayout.LayoutParams(-1, -2);
             lp0.topMargin = Ui.dpi(c, 8);
             col.addView(pg0, lp0);
+        }
+
+        if (path.length() == 0) {
+            GroupCard ag = new GroupCard(c);
+            ag.title("按作者筛", -1, false, false);
+            ag.head.setVisibility(View.GONE);
+            LinearLayout arow = new LinearLayout(c);
+            arow.setOrientation(LinearLayout.HORIZONTAL);
+            authorE = Ui.edit(c, th, "GitHub 用户名（或提交邮箱）");
+            authorE.setText(author);
+            arow.addView(authorE, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView go = Ui.button(c, th, "筛");
+            go.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    author = authorE.getText().toString().trim().replaceAll("^@", "");
+                    reset();
+                }
+            });
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(Ui.dpi(c, 56), -2);
+            glp.leftMargin = Ui.dpi(c, 6);
+            arow.addView(go, glp);
+            ag.body.addView(arow, new LinearLayout.LayoutParams(-1, -2));
+            if (author.length() > 0) {
+                RowItem cur = new RowItem(c);
+                cur.set("", "正在只看 @" + author, "点「清除」回到全仓提交");
+                cur.setIcon("user");
+                cur.right = "清除";
+                cur.divider = false;
+                cur.subLines(1);
+                cur.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { author = ""; reset(); }
+                };
+                ag.add(cur);
+            }
+            LinearLayout.LayoutParams al0 = new LinearLayout.LayoutParams(-1, -2);
+            al0.topMargin = Ui.dpi(c, 8);
+            col.addView(ag, al0);
         }
 
         if (items.size() > 0) {
@@ -214,6 +255,7 @@ public class CommitsPage extends Page {
         busy = true;
         err = "";
         if (path.length() > 0) GhApi.commitsOfPath(full, path, page, cbFor(false, page));
+        else if (author.length() > 0) GhApi.commitsByAuthor(full, author, page, cbFor(false, page));
         else GhApi.commitsPaged(full, page, cbFor(false, page));
     }
 
@@ -223,6 +265,7 @@ public class CommitsPage extends Page {
         final int want = page + 1;
         host.rebuild();
         if (path.length() > 0) GhApi.commitsOfPath(full, path, want, cbFor(true, want));
+        else if (author.length() > 0) GhApi.commitsByAuthor(full, author, want, cbFor(true, want));
         else GhApi.commitsPaged(full, want, cbFor(true, want));
     }
 }
