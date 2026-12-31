@@ -34,6 +34,7 @@ public class IssuePage extends Page {
     private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
     private boolean cmtBusy = false;      // v6.12.5：发送评论在途
+    private boolean stRowBusy = false;    // v6.12.6：关闭/重开在途
     private String err = "";
 
     public IssuePage(NativeActivity h, String full, int num) {
@@ -140,6 +141,23 @@ public class IssuePage extends Page {
             col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
         }
 
+        // v6.12.6：关闭 / 重开（PATCH /issues/{n}），状态未知时不谎报、按钮按当前 state 取反
+        final boolean isOpen = !"closed".equals(stateS);
+        RowItem stRow = new RowItem(c);
+        stRow.set("", isOpen ? "关闭这条问题" : "重新打开",
+                isOpen ? "关掉后仍可继续评论，随时可重开" : "重新变成进行中");
+        stRow.setIcon(isOpen ? "close" : "refresh");
+        stRow.right = stRowBusy ? "处理中" : (isOpen ? "关闭" : "重开");
+        stRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { toggleState(isOpen ? "closed" : "open"); }
+        };
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard stG = new GroupCard(c);
+        stG.title("", -1, false, false);
+        stG.head.setVisibility(android.view.View.GONE);
+        stG.add(stRow);
+        col.addView(stG, new LinearLayout.LayoutParams(-1, -2));
+
         // v6.12.5：原生回复框（POST /issues/{n}/comments），发完立刻刷新本页评论
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         col.addView(GroupCard.section(c, "回复"), new LinearLayout.LayoutParams(-1, -2));
@@ -169,6 +187,27 @@ public class IssuePage extends Page {
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
 
         return sv;
+    }
+
+    /** v6.12.6：关闭 / 重开（成功后重取详情，状态与网页一致） */
+    private void toggleState(final String want) {
+        if (stRowBusy) { host.toast("上一请求还在跑"); return; }
+        stRowBusy = true;
+        host.rebuild();
+        GhApi.setIssueState(full, num, want, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                stRowBusy = false;
+                issue = item;
+                host.toast("open".equals(want) ? "已重新打开" : "已关闭");
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                stRowBusy = false;
+                host.toast("操作失败：" + GhApi.errText(code, msg));
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.5：发评论（成功就地刷新评论列表，不跳页） */
