@@ -146,7 +146,8 @@ public class MainActivity extends Activity {
     /** v3.8.19：签名记录页的包名筛选词（空=全部） */
     String histFilter = null;        // v3.8.20：持久化到 prefs，重进页面不丢（null=未从 prefs 取过）
     String logFilter = "";           // v3.8.20：日志页筛选
-    boolean logSummary = false;      // v3.8.21：日志页「按密钥汇总」视图
+    boolean logSummary = false;      // v3.8.21：日志页「按密钥汇总」视图（旧开关，保留兼容）
+    int logView = 0;                 // v3.8.24：日志页视图 0=明细 1=按密钥汇总 2=按包名汇总
     int histRange = 0;               // v3.8.21：记录页时间维度 0=全部 1=24h 2=7天
     String signOutExistHint = null;  // v3.8.21：同名产物已存在提示
     final java.util.Set<String> batchPickMemo = new java.util.HashSet<String>();  // v3.8.21：本进程内记住批量勾选
@@ -2935,13 +2936,61 @@ public class MainActivity extends Activity {
                 }
                 final java.io.File t = new java.io.File(dir, fn);
                 writeAll(t, data);
-                runOnUiThread(new Runnable() { @Override public void run() { installStaged(t, data); } });
+                final byte[] keep = data;
+                runOnUiThread(new Runnable() { @Override public void run() { preInstallCheck(t.getName(), keep, t); } });
             } catch (final Throwable e) {
                 runOnUiThread(new Runnable() { @Override public void run() {
                     errDialog("读取产物失败", String.valueOf(e.getMessage()));
                 } });
             }
         } }).start();
+    }
+
+    /** v3.8.24：装之前先把「能不能装上」说清楚，别等系统报一句看不懂的失败 */
+    void preInstallCheck(final String fn, final byte[] data, final java.io.File staged) {
+        StringBuilder sb = new StringBuilder();
+        boolean canGo = true;
+        // ① 安装未知应用权限
+        boolean grant = true;
+        try { grant = android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls(); }
+        catch (Throwable ignored) { }
+        sb.append(grant ? "✅ 已允许本应用安装应用\n" : "⚠ 还没允许本应用安装应用，点「继续」会先跳授权页\n");
+        // ② 签名 / 版本
+        ApkMeta am = null;
+        try { am = metaOf(data); } catch (Throwable ignoredM) { }
+        if (am != null && am.err == null) {
+            ApkMeta in = null;
+            try { in = installedOf(am.pkg); } catch (Throwable ignoredI) { }
+            if (in == null) {
+                sb.append("✅ 本机还没装 ").append(am.pkg).append("，可以直接装\n");
+            } else {
+                boolean same = in.cert != null && am.cert != null && in.cert.equalsIgnoreCase(am.cert);
+                if (same) {
+                    sb.append("✅ 本机已装的「").append(appLabelOf(am.pkg))
+                      .append("」和这份签名一致，覆盖安装会保留数据\n");
+                } else {
+                    canGo = false;
+                    sb.append("⚠ 本机已装的「").append(appLabelOf(am.pkg)).append("」是另一个签名（已装 ")
+                      .append(in.cert == null ? "?" : in.cert).append(" / 这份 ")
+                      .append(am.cert == null ? "?" : am.cert)
+                      .append("）\n   → 系统一定拒绝覆盖，只能先卸载再装（会清掉它的数据）\n");
+                }
+                if (am.vc >= 0 && in.vc >= 0 && am.vc < in.vc) {
+                    canGo = false;
+                    sb.append("⚠ 这份是 ").append(am.ver).append("（").append(am.vc)
+                      .append("），低过已装的 ").append(in.ver).append("（").append(in.vc)
+                      .append("），系统会拦版本回退\n");
+                }
+            }
+            sb.append("\n包名  ").append(am.pkg).append("\n版本  ").append(am.ver)
+              .append("（").append(am.vc).append("）\n文件  ").append(fn);
+        } else {
+            sb.append("⚠ 读不出这个包的包信息（").append(am == null ? "?" : am.err)
+              .append("），可能不是标准 APK\n文件  ").append(fn);
+        }
+        shell("装之前先看一眼", sb.toString(), null, canGo ? "继续安装" : "仍要继续", 0, new Act() {
+            @Override public void run() { installStaged(staged, data); }
+        }, "取消").show();
     }
 
     /** v3.8.22：把 cache/out 里现成的 apk 交给安装器（与签名后直装同一套逻辑） */
@@ -3815,6 +3864,36 @@ public class MainActivity extends Activity {
         cp.setTextSize(12);
         btns.addView(cp, new LinearLayout.LayoutParams(0, dp(44), 1f));
         box.addView(btns);
+        // v3.8.24：签完立刻能装——直接抓目录里最新的那个产物，省得再去翻记录页
+        TextView installNew = linkBtn("📲 装刚签好的那个包", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                final java.util.List<String[]> outs = listOutFiles();
+                String newest = null;
+                long bestMt = -1;
+                for (String[] o : outs) {
+                    if (!o[0].toLowerCase(Locale.US).endsWith(".apk")) continue;
+                    long mt = 0;
+                    try { mt = Long.parseLong(o[2]); } catch (Throwable ignoredMt) { }
+                    if (mt > bestMt) { bestMt = mt; newest = o[0]; }
+                }
+                if (newest == null) {
+                    // 目录不给修改时间时，退一步用签名记录里最新那条的产物名
+                    String rec = vault.meta("releases", "");
+                    if (rec.length() > 0) {
+                        String[] rf = rec.split("\n", 2)[0].split("\\|", 6);
+                        if (rf.length > 1) {
+                            String cand = outNameFor(rf[1]);
+                            for (String[] o : outs) if (o[0].equalsIgnoreCase(cand)) { newest = o[0]; break; }
+                        }
+                    }
+                }
+                if (newest == null) { toast("产物目录里还没扫到 APK，点「📂 打开产物目录」看看"); return; }
+                installOutFile(newest);
+            }
+        });
+        installNew.setPadding(0, dp(10), 0, 0);
+        box.addView(installNew);
         TextView close = linkBtn("知道了", new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
@@ -3884,6 +3963,120 @@ public class MainActivity extends Activity {
             sb.append(l);
         }
         vault.putMeta("releases", sb.toString());
+    }
+
+    /** v3.8.24：签名记录多选——勾几条一起删，删掉的整批可恢复 */
+    void showRecordPicker(final java.util.List<String> allRows) {
+        if (allRows.isEmpty()) { toast("没有记录可选"); return; }
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(18), dp(18), dp(16));
+        box.setBackground(bg(C_CARD2, dp(18), C_BORDER, dp(1)));
+        TextView ttl = tv("多选删除签名记录", 15, C_TEXT);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(ttl);
+        TextView hint = tv("只删本机记录，已落盘的 APK 不动。删完这一页顶部可「恢复全部记录」。", 11, C_MUTED);
+        hint.setPadding(0, dp(6), 0, 0);
+        hint.setLineSpacing(dp(2), 1f);
+        box.addView(hint);
+
+        final int cap = Math.min(allRows.size(), 60);
+        final boolean[] sel = new boolean[cap];
+        final TextView cnt = tv("已选 0 / " + cap, 11, C_MUTED);
+        cnt.setPadding(0, dp(8), 0, 0);
+        box.addView(cnt);
+        final TextView[] rowViews = new TextView[cap];
+        final String[] label = new String[cap];
+        for (int i = 0; i < cap; i++) {
+            String[] f = allRows.get(i).split("\\|", 6);
+            String nm = f.length > 1 ? f[1] : "?";
+            long ts = tsOf(allRows.get(i));
+            label[i] = "☐ " + nm + "\n     " + timeText(ts);
+        }
+        LinearLayout listBox = new LinearLayout(this);
+        listBox.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < cap; i++) {
+            final int idx = i;
+            TextView r = tv(label[i], 11, C_MUTED);
+            r.setPadding(dp(10), dp(10), dp(10), dp(10));
+            r.setLineSpacing(dp(2), 1f);
+            r.setBackground(bg(C_CARD, dp(10), C_BORDER, dp(1)));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            rlp.topMargin = dp(6);
+            r.setLayoutParams(rlp);
+            r.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    sel[idx] = !sel[idx];
+                    rowViews[idx].setText((sel[idx] ? "☑ " : "☐ ") + label[idx].substring(2));
+                    rowViews[idx].setTextColor(sel[idx] ? C_GREEN_LT : C_MUTED);
+                    int n = 0;
+                    for (boolean b : sel) if (b) n++;
+                    cnt.setText("已选 " + n + " / " + cap);
+                    cnt.setTextColor(n > 0 ? C_GREEN_LT : C_MUTED);
+                }
+            });
+            rowViews[i] = r;
+            listBox.addView(r, rlp);
+        }
+        ScrollView sc = new ScrollView(this);
+        sc.addView(listBox);
+        box.addView(sc, new LinearLayout.LayoutParams(MATCH, dp(360)));
+
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setPadding(0, dp(12), 0, 0);
+        TextView cancel = pill("取消", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        cancel.setTextSize(12);
+        btns.addView(cancel, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        btns.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(44)));
+        TextView doDel = pill("删除选中的", true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                int n = 0;
+                java.util.Set<String> drop = new java.util.HashSet<String>();
+                for (int i = 0; i < cap; i++) if (sel[i]) { drop.add(allRows.get(i)); n++; }
+                if (n == 0) { toast("一个都没勾"); return; }
+                d.dismiss();
+                final int nn = n;
+                final java.util.Set<String> keep = drop;
+                shell("删除 " + nn + " 条记录？", "只删本机记录，不删文件。删完可在记录页顶部一键恢复。",
+                        null, "删除", 0, new Act() {
+                            @Override public void run() {
+                                StringBuilder kept = new StringBuilder();
+                                for (String l : allRows) {
+                                    if (keep.contains(l)) continue;
+                                    if (kept.length() > 0) kept.append("\n");
+                                    kept.append(l);
+                                }
+                                undoWipe = vault.meta("releases", "");
+                                vault.putMeta("releases", kept.toString());
+                                toast("已删除 " + nn + " 条（本页顶部可恢复）");
+                                render(PAGE_HISTORY);
+                            }
+                        }, "取消").show();
+            }
+        });
+        doDel.setTextSize(12);
+        btns.addView(doDel, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        box.addView(btns);
+
+        int width = (int) (getResources().getDisplayMetrics().widthPixels - dp(40));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setBackgroundColor(0xAA000000);
+        FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(width, WRAP);
+        wlp.gravity = Gravity.CENTER;
+        wrap.addView(box, wlp);
+        d.setContentView(wrap, new android.view.ViewGroup.LayoutParams(MATCH, MATCH));
+        try {
+            android.view.Window w = d.getWindow();
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000));
+            w.setLayout(MATCH, MATCH);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        } catch (Throwable ignored) { }
+        d.show();
     }
 
     /** v3.8.13④：签名记录页 */
@@ -3978,10 +4171,19 @@ public class MainActivity extends Activity {
         final String qf = histFilter == null ? "" : histFilter.trim().toLowerCase(Locale.US);
         final long nowMs = System.currentTimeMillis();
         final long rangeMs = histRange == 1 ? 24L * 3600 * 1000 : (histRange == 2 ? 7L * 24 * 3600 * 1000 : 0L);
+        // v3.8.24：筛选同时匹配「源包名 / 产物名」，多个词用空格分隔需全部命中
+        final String[] qTokens = qf.length() == 0 ? new String[0] : qf.split("\\s+");
         for (String l : allLines) {
             String[] c0 = l.split("\\|", 6);
-            String nm0 = c0.length > 1 ? c0[1].toLowerCase(Locale.US) : "";
-            if (qf.length() > 0 && !nm0.contains(qf)) continue;
+            String nm0 = c0.length > 1 ? c0[1] : "";
+            String hay0 = (nm0 + " " + outNameFor(nm0)).toLowerCase(Locale.US);
+            if (qTokens.length > 0) {
+                boolean allHit = true;
+                for (String tk : qTokens) {
+                    if (tk.length() > 0 && !hay0.contains(tk)) { allHit = false; break; }
+                }
+                if (!allHit) continue;
+            }
             if (rangeMs > 0) {
                 long t0 = tsOf(l);
                 if (t0 > 0 && nowMs - t0 > rangeMs) continue;
@@ -4006,7 +4208,7 @@ public class MainActivity extends Activity {
         p.addView(rbar);
 
         LinearLayout filterBar = card();
-        final EditText fFilter = input("按包名筛选（如 macang、mc）；留空=全部", histFilter == null ? "" : histFilter);
+        final EditText fFilter = input("按包名或产物名筛选（如 macang、signed；多个词用空格）", histFilter == null ? "" : histFilter);
         // v3.8.20：键盘上直接按搜索即筛选，不用再挪手指去点按钮
         fFilter.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         fFilter.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -4117,6 +4319,14 @@ public class MainActivity extends Activity {
         });
         wipeAll.setTextSize(11);
         wipeBar.addView(wipeAll);
+        // v3.8.24：多条一起删（删前整批留在内存里，可一键恢复）
+        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(0, dp(30), 1f);
+        wipeBar.addView(new View(this), spLp);
+        TextView multi = linkBtn("☑ 多选删除", new View.OnClickListener() {
+            @Override public void onClick(View v) { showRecordPicker(new java.util.ArrayList<String>(allLines)); }
+        });
+        multi.setTextSize(11);
+        wipeBar.addView(multi);
         p.addView(wipeBar);
 
         // v3.8.23：进页时一次性扫一遍私钥目录，记着的包若已不在，行内直接标出来
@@ -4257,6 +4467,15 @@ public class MainActivity extends Activity {
         TextView h = tv("🧹 私钥目录体检", 13, C_TEXT);
         h.setTypeface(Typeface.DEFAULT_BOLD);
         c.addView(h);
+        // v3.8.24：把上次体检结论落盘，方便和这次对比（"上次 1 个孤儿，这次 0 个"）
+        String lastSum = prefs().getString("auditSum", "");
+        long lastAt = prefs().getLong("auditAt", 0L);
+        if (lastSum.length() > 0) {
+            TextView lastTv = tv("上次体检（" + timeFull(lastAt) + "）：" + lastSum, 10, C_MUTED);
+            lastTv.setPadding(0, dp(4), 0, 0);
+            lastTv.setLineSpacing(dp(2), 1f);
+            c.addView(lastTv);
+        }
         if (savedTree() == null) {
             TextView e = tv("还没授权保存目录，体检要先知道包存在哪。", 11, C_MUTED);
             e.setPadding(0, dp(6), 0, 0);
@@ -4297,6 +4516,11 @@ public class MainActivity extends Activity {
                 11, (orphans.isEmpty() && mismatched.isEmpty()) ? C_MUTED : C_AMBER);
         sum.setPadding(0, dp(6), 0, 0);
         c.addView(sum);
+        try {
+            String record = "目录 " + apkCount + " 个 APK · 对得上 " + matched + " · 孤儿 " + orphans.size()
+                    + (mismatched.isEmpty() ? "" : " · 内容不符 " + mismatched.size());
+            prefs().edit().putString("auditSum", record).putLong("auditAt", System.currentTimeMillis()).apply();
+        } catch (Throwable ignoredAudit) { }
         if (!mismatched.isEmpty()) {
             StringBuilder msb = new StringBuilder("同名但体积和记录不一样（记录里的那个已不在，或被别的包占了名字）：\n");
             int shownM = 0;
@@ -4500,17 +4724,17 @@ public class MainActivity extends Activity {
         LinearLayout vbar = new LinearLayout(this);
         vbar.setOrientation(LinearLayout.HORIZONTAL);
         vbar.setPadding(0, dp(8), 0, 0);
-        TextView v1 = pill("明细", logSummary ? false : true, new View.OnClickListener() {
-            @Override public void onClick(View v) { logSummary = false; render(PAGE_LOG); }
-        });
-        v1.setTextSize(12);
-        vbar.addView(v1, new LinearLayout.LayoutParams(0, dp(40), 1f));
-        vbar.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
-        TextView v2 = pill("按密钥汇总", logSummary ? true : false, new View.OnClickListener() {
-            @Override public void onClick(View v) { logSummary = true; render(PAGE_LOG); }
-        });
-        v2.setTextSize(12);
-        vbar.addView(v2, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        // v3.8.24：三态视图——明细 / 按密钥 / 按包名
+        final String[] vNames = {"明细", "按密钥", "按包名"};
+        for (int vi = 0; vi < 3; vi++) {
+            final int vIdx = vi;
+            TextView vp = pill(vNames[vi], logView == vi, new View.OnClickListener() {
+                @Override public void onClick(View v) { logView = vIdx; logSummary = (vIdx == 1); render(PAGE_LOG); }
+            });
+            vp.setTextSize(12);
+            vbar.addView(vp, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            if (vi < 2) vbar.addView(new View(this), new LinearLayout.LayoutParams(dp(6), dp(40)));
+        }
         p.addView(vbar);
 
         LinearLayout fb = card();
@@ -4550,7 +4774,7 @@ public class MainActivity extends Activity {
         p.addView(stat);
 
         int shown = 0;
-        if (!logSummary) for (final String l : rows) {
+        if (logView == 0) for (final String l : rows) {
             final String[] f = l.split("\\|", 6);
             if (f.length < 4) continue;
             long tsx = 0;
@@ -4580,24 +4804,27 @@ public class MainActivity extends Activity {
             if (++shown >= 120) break;
         }
 
-        if (logSummary) {
-            // 汇总：谁用过、几次、最近一次、成功/失败各几
+        if (logView == 1 || logView == 2) {
+            // 汇总：谁用过、几次、最近一次、成功/失败各几（logView=1 按密钥，2 按包名）
             java.util.LinkedHashMap<String, int[]> agg = new java.util.LinkedHashMap<String, int[]>();
             java.util.LinkedHashMap<String, Long> lastTs = new java.util.LinkedHashMap<String, Long>();
             java.util.LinkedHashMap<String, String> lastWhat = new java.util.LinkedHashMap<String, String>();
             for (String l : rows) {
                 String[] f4 = l.split("\\|", 6);
                 if (f4.length < 4) continue;
-                int[] c4 = agg.get(f4[1]);
-                if (c4 == null) { c4 = new int[]{0, 0}; agg.put(f4[1], c4); }
+                String gkey = logView == 2 ? f4[2] : f4[1];
+                int[] c4 = agg.get(gkey);
+                if (c4 == null) { c4 = new int[]{0, 0}; agg.put(gkey, c4); }
                 long t4 = 0;
                 try { t4 = Long.parseLong(f4[0]); } catch (Throwable ignoredT4) { }
                 boolean ok4 = !(f4.length > 4 && "0".equals(f4[4]));
                 if (ok4) c4[0]++; else c4[1]++;
-                Long prev = lastTs.get(f4[1]);
+                Long prev = lastTs.get(gkey);
                 if (prev == null || t4 > prev) {
-                    lastTs.put(f4[1], t4);
-                    lastWhat.put(f4[1], f4[2] + " → " + f4[3]);
+                    lastTs.put(gkey, t4);
+                    lastWhat.put(gkey, logView == 2
+                            ? (f4[1] + " 签的 → " + f4[3])
+                            : (f4[2] + " → " + f4[3]));
                 }
             }
             for (java.util.Map.Entry<String, int[]> e : agg.entrySet()) {
@@ -4619,7 +4846,7 @@ public class MainActivity extends Activity {
                 final String k5 = e.getKey();
                 c5.setClickable(true);
                 c5.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { logFilter = k5; logSummary = false; render(PAGE_LOG); }
+                    @Override public void onClick(View v) { logFilter = k5; logView = 0; logSummary = false; render(PAGE_LOG); }
                 });
                 p.addView(c5, cardLp());
             }
