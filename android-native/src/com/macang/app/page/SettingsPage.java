@@ -217,6 +217,23 @@ public class SettingsPage extends Page {
         runLp.topMargin = Ui.dpi(c, 14);
         col.addView(run, runLp);
 
+        // v6.12.2：接口日志入口（失败请求的环形记录，出问题不必靠复现）
+        GroupCard logCard = new GroupCard(c);
+        logCard.title("", -1, false, false);
+        logCard.head.setVisibility(View.GONE);
+        RowItem logRow = new RowItem(c);
+        logRow.set("", "接口日志", com.macang.app.core.ApiLog.count() + " 条失败记录 · 可看可复制可清空");
+        logRow.setIcon("issue");
+        logRow.right = "查看";
+        logRow.divider = false;
+        logRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new LogsPage(host), false); }
+        };
+        logCard.add(logRow);
+        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(-1, -2);
+        logLp.topMargin = Ui.dpi(c, 12);
+        col.addView(logCard, logLp);
+
         return sv;
     }
 
