@@ -449,6 +449,30 @@ public class IssuePage extends Page {
         stG.add(stRow);
         col.addView(stG, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.18：复制这条的固定链接（issue 与 PR 前缀不同，别一律拼 issues）
+        RowItem perma = new RowItem(c);
+        final boolean isPr2 = issue != null && issue.get("pull_request") != null;
+        final String permaUrl = "https://github.com/" + full + (isPr2 ? "/pull/" : "/issues/") + num;
+        perma.set("", "复制这条的固定链接", permaUrl);
+        perma.setIcon("link");
+        perma.right = "复制";
+        perma.subLines(2);
+        perma.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-issue", permaUrl));
+                host.toast("链接已复制");
+            }
+        };
+        GroupCard permaG = new GroupCard(c);
+        permaG.title("", -1, false, false);
+        permaG.head.setVisibility(android.view.View.GONE);
+        permaG.add(perma);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+        plp.topMargin = Ui.dpi(c, 12);
+        col.addView(permaG, plp);
+
         // v6.12.16：锁定 / 解锁对话
         final boolean locked = issue != null && Json.bool(issue, "locked", false);
         RowItem lkRow = new RowItem(c);
