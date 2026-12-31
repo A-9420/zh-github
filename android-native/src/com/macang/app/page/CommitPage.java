@@ -49,7 +49,8 @@ public class CommitPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { commit = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); commit = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -62,7 +63,7 @@ public class CommitPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (commit == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取提交…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -260,11 +261,11 @@ public class CommitPage extends Page {
         tail.title("", -1, false, false);
         tail.head.setVisibility(View.GONE);
         RowItem web = new RowItem(c);
-        web.set("", "在网页版看逐行 diff", "行内着色、历史版本对比都在这边");
-        web.setIcon("globe");
-        web.right = "网页版";
+        web.set("", "看逐行差异", "本机解析 unified patch，逐行着色，不联网取页面");
+        web.setIcon("code");
+        web.right = "逐行";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/commit/" + sha); }
+            public void onRow(RowItem it) { host.open(new CommitDiffPage(host, full, sha), false); }
         };
         tail.add(web);
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
