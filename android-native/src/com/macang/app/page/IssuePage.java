@@ -35,6 +35,8 @@ public class IssuePage extends Page {
     private boolean busy = false;
     private boolean cmtBusy = false;      // v6.12.5：发送评论在途
     private boolean stRowBusy = false;    // v6.12.6：关闭/重开在途
+    private String draft = "";            // v6.12.7：回复草稿（rebuild 不丢字）
+    private String quote = "";            // v6.12.7：待插入的引用块（点评论行产生）
     private String err = "";
 
     public IssuePage(NativeActivity h, String full, int num) {
@@ -126,7 +128,7 @@ public class IssuePage extends Page {
             GroupCard cg = new GroupCard(c);
             cg.title("评论", comments.size(), false, true);
             cg.head.setVisibility(android.view.View.GONE);
-            for (Map<String, Object> m : comments) {
+            for (final Map<String, Object> m : comments) {
                 String who = Json.str(Json.obj(m.get("user")), "login");
                 String txt = Json.str(m, "body");
                 String at = Json.str(m, "created_at");
@@ -134,8 +136,16 @@ public class IssuePage extends Page {
                 r.set("", "@" + who + (at.length() >= 10 ? "　" + at.substring(0, 10) : ""),
                         txt.length() == 0 ? "（空评论）" : txt);
                 r.setIcon("user");
-                r.arrow = false;
+                r.right = "引用";       // v6.12.7：点评论行 = 把这段原文带进回复框
                 r.subLines(3);
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        String w = Json.str(Json.obj(m.get("user")), "login");
+                        String t = Json.str(m, "body");
+                        quote = "> @" + w + " 写道：\n> " + (t.length() == 0 ? "" : t.replace("\n", "\n> ")) + "\n\n";
+                        host.rebuild();
+                    }
+                };
                 cg.add(r);
             }
             col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
@@ -162,6 +172,16 @@ public class IssuePage extends Page {
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         col.addView(GroupCard.section(c, "回复"), new LinearLayout.LayoutParams(-1, -2));
         final EditText cmtE = Ui.editMulti(c, th, ("closed".equals(stateS) ? "已关闭也能继续评论" : "写一条评论") + "（纯文本 / Markdown 源码）", 3);
+        if (quote.length() > 0) {
+            draft = quote + draft;          // 引用插在草稿最前，且只插一次
+            quote = "";
+        }
+        cmtE.setText(draft);
+        cmtE.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s2, int a, int b2, int d2) { }
+            public void onTextChanged(CharSequence s2, int a, int b2, int d2) { }
+            public void afterTextChanged(android.text.Editable e2) { draft = e2.toString(); }
+        });
         col.addView(cmtE, new LinearLayout.LayoutParams(-1, -2));
         final TextView cmtBtn = Ui.button(c, th, cmtBusy ? "发送中…" : "发送评论");
         cmtBtn.setOnClickListener(new android.view.View.OnClickListener() {
@@ -222,6 +242,8 @@ public class IssuePage extends Page {
             public void ok(Map<String, Object> item, boolean fromCache) {
                 cmtBusy = false;
                 e.setText("");
+                draft = "";
+                quote = "";
                 btn.setText("发送评论");
                 btn.setEnabled(true);
                 host.toast("评论已发送");
