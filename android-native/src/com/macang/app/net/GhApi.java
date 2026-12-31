@@ -192,6 +192,31 @@ public final class GhApi {
 
     /* ---------- v6.12.0：星标 / 通知 / 问题 / 用户搜索 / 接口额度 ---------- */
 
+    /* ---------- v6.12.1：星标列表 / 用户主页 / 提交 / 合并 ---------- */
+
+    /** 我星标的仓库（星标列表页） */
+    public static void starredRepos(int page, final ListCb cb) {
+        getList(API + "/user/starred?per_page=100&page=" + page + "&sort=created&direction=desc",
+                "stars:" + page, 60000, cb);
+    }
+
+    /** 用户主页（资料） */
+    public static void user(String login, final ObjCb cb) {
+        getObj(API + "/users/" + q(login), "user:" + login, cb);
+    }
+
+    /** 仓库提交列表（最近 30 条） */
+    public static void commits(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/commits?per_page=30", "cmts:" + full, 60000, cb);
+    }
+
+    /** 合并请求列表（state = open / closed / all） */
+    public static void pulls(String full, String state, final ListCb cb) {
+        String st2 = state == null || state.length() == 0 ? "open" : state;
+        getList(API + "/repos/" + full + "/pulls?state=" + q(st2) + "&per_page=30&sort=updated&direction=desc",
+                "pulls:" + full + ":" + st2, 60000, cb);
+    }
+
     /** 星标状态：HTTP 204 = 已星标，404 = 未星标 */
     public static void starOf(String full, final Http.Cb cb) {
         Http.get(API + "/user/starred/" + full, tok(), 20000, new Http.Cb() {
