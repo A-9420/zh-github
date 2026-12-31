@@ -36,6 +36,9 @@ public class NotifyDetailPage extends Page {
     private boolean subKnown = false, subBusy = false, subscribed = false, ignored = false;
     // v6.12.10：仓库级通知（静音整仓 / 退订整仓）—— 单条线程之外的另一层开关
     private boolean rpKnown = false, rpBusy = false, rpSub = false, rpIgnored = false;
+    // v6.12.16：单条线程订阅（PUT/DELETE /notifications/threads/{id}/subscription）
+    private boolean thBusy = false;
+    private String thNote = "";
 
     public NotifyDetailPage(NativeActivity h, String id) {
         super(h);
@@ -263,7 +266,67 @@ public class NotifyDetailPage extends Page {
         ops.add(copy);
         col.addView(ops, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.16：单条线程订阅（与「整仓静音」不同层：这条只管这一个线程）
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        col.addView(GroupCard.section(c, "这条线程的订阅"), new LinearLayout.LayoutParams(-1, -2));
+        GroupCard tg = new GroupCard(c);
+        tg.title("", -1, false, false);
+        tg.head.setVisibility(android.view.View.GONE);
+        if (thNote.length() > 0) {
+            RowItem nt = new RowItem(c);
+            nt.set("", "结果", thNote);
+            nt.setIcon("info");
+            nt.arrow = false;
+            nt.subLines(2);
+            nt.divider = true;
+            tg.add(nt);
+        }
+        RowItem subOn = new RowItem(c);
+        subOn.set("", thBusy ? "处理中…" : "订阅这条线程", "之后这条有新评论会推给你（不等同于整仓订阅）");
+        subOn.setIcon("bell");
+        subOn.right = thBusy ? "…" : "订阅";
+        subOn.subLines(2);
+        if (!thBusy) {
+            subOn.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { threadSub(true); }
+            };
+        }
+        tg.add(subOn);
+        RowItem subOff = new RowItem(c);
+        subOff.set("", thBusy ? "处理中…" : "不再订阅这条线程", "DELETE 订阅关系；这条线程的提醒到此为止");
+        subOff.setIcon("close");
+        subOff.right = thBusy ? "…" : "退订";
+        subOff.subLines(2);
+        subOff.divider = false;
+        if (!thBusy) {
+            subOff.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { threadSub(false); }
+            };
+        }
+        tg.add(subOff);
+        col.addView(tg, new LinearLayout.LayoutParams(-1, -2));
+
         return sv;
+    }
+
+    /** v6.12.16：单条线程订阅开关。204 = 成功；404 = 这条线程已经不存在（或 id 失效） */
+    private void threadSub(final boolean on) {
+        if (thBusy) return;
+        thBusy = true;
+        host.rebuild();
+        GhApi.threadSubscription(id, on, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                thBusy = false;
+                if (r.ok()) {
+                    thNote = on ? "已订阅这条线程" : "已退订这条线程";
+                    host.toast(thNote);
+                } else {
+                    thNote = "失败：" + r.code + " · " + GhApi.errText(r.code, r.msg())
+                            + (r.code == 404 ? "（这条线程可能已经不在通知里了）" : "");
+                }
+                host.rebuild();
+            }
+        });
     }
 
     /** subject.url 的形状决定去哪个原生页：#/ghx/repo/{o}/{n}/issue|pull/{no} */
