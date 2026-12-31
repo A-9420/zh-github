@@ -1,7 +1,14 @@
 {
   "updated": "2026-12-31",
-  "note": "新增 v6.12.4（code 115）原生包与 .sha256 附件；历史条目保留。",
+  "note": "新增 v6.12.5（code 116）原生包与 .sha256 附件；历史条目保留。",
   "items": [
+    {
+      "tag": "v6.12.5",
+      "name": "macang-v6.12.5-native.apk",
+      "size": 496761,
+      "sha256": "5eb43fc49fba786fe86738739cf7d3d84fa0f59cf03fe22fa93873eaf1c7f4e2",
+      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.5/macang-v6.12.5-native.apk"
+    },
     {
       "tag": "v6.12.4",
       "name": "macang-v6.12.4-native.apk",
