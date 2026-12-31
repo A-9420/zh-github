@@ -158,6 +158,10 @@ public class MainActivity extends Activity {
     java.util.List<String> recentSrc = new java.util.ArrayList<String>();
     // v3.8.22：保险箱列表搜索词
     String vaultQ = "";
+    // v3.8.23：保险箱类型快捷筛 0=全部 1=只看密钥 2=只看非密钥
+    int vaultKindFilter = 0;
+    // v3.8.23：清空全部记录后可在本页恢复
+    String undoWipe = null;
     /** 保存目录授权已失效（系统回收），下次落盘前需重新授权 */
     boolean saveTreeBroken = false;
     String pendingPkg = null;
@@ -2027,7 +2031,8 @@ public class MainActivity extends Activity {
         List<Vault.Entry> list = sortVaultEntries(vault.entries());
         final List<Vault.Entry> allVaultEntries = new java.util.ArrayList<Vault.Entry>(list);
         // v3.8.22：保险箱条目多了以后按别名/类型搜一下，键盘回车即筛
-        if (list.size() > 4) {
+        // v3.8.23：不再等到 5 条才出现——有条目就能搜，并给「全部 / 密钥 / 口令」快捷筛
+        if (!list.isEmpty()) {
             LinearLayout sc = card();
             final EditText q = input("搜索别名或类型（如 测试、密钥）；留空=全部", vaultQ);
             q.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
@@ -2056,28 +2061,53 @@ public class MainActivity extends Activity {
             });
             sb.addView(cl, new LinearLayout.LayoutParams(0, dp(40), 1f));
             sc.addView(sb);
+            // v3.8.23：类型快捷筛——密钥 / 口令 / 其他，一点就只看这一类
+            LinearLayout kb = new LinearLayout(this);
+            kb.setOrientation(LinearLayout.HORIZONTAL);
+            kb.setPadding(0, dp(8), 0, 0);
+            final String[] kNames = {"全部", "🔑 密钥", "🔒 口令"};
+            for (int ki = 0; ki < 3; ki++) {
+                final int kIdx = ki;
+                TextView kp = pill(kNames[ki], vaultKindFilter == ki, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        vaultKindFilter = kIdx;
+                        render(PAGE_VAULT);
+                    }
+                });
+                kp.setTextSize(11);
+                kb.addView(kp, new LinearLayout.LayoutParams(0, dp(38), 1f));
+                if (ki < 2) kb.addView(new View(this), new LinearLayout.LayoutParams(dp(6), dp(38)));
+            }
+            sc.addView(kb);
             p.addView(sc, cardLp());
             String qq = vaultQ == null ? "" : vaultQ.trim().toLowerCase(Locale.US);
-            if (qq.length() > 0) {
-                List<Vault.Entry> hits = new java.util.ArrayList<Vault.Entry>();
-                for (Vault.Entry en : allVaultEntries) {
+            List<Vault.Entry> hits = new java.util.ArrayList<Vault.Entry>();
+            for (Vault.Entry en : allVaultEntries) {
+                boolean isKs0 = "keystore".equals(en.kind);
+                if (vaultKindFilter == 1 && !isKs0) continue;
+                if (vaultKindFilter == 2 && isKs0) continue;
+                if (qq.length() > 0) {
                     String hay = (en.name == null ? "" : en.name.toLowerCase(Locale.US)) + " "
                             + (en.kind == null ? "" : en.kind.toLowerCase(Locale.US)) + " "
                             + kindLabel(en.kind).toLowerCase(Locale.US);
-                    if (hay.contains(qq)) hits.add(en);
+                    if (!hay.contains(qq)) continue;
                 }
-                list = hits;
+                hits.add(en);
             }
+            list = hits;
         }
         if (list.isEmpty() && allVaultEntries.size() > 0) {
             LinearLayout e = card();
-            TextView t = tv("没有匹配「" + vaultQ + "」的条目。换个词，或点上面「清除」。", 12, C_MUTED);
+            TextView t = tv((vaultQ != null && vaultQ.trim().length() > 0
+                    ? "没有匹配「" + vaultQ + "」的条目。"
+                    : "这一类里还没有条目。") + "换个词或点上面「清除 / 全部」。", 12, C_MUTED);
             t.setGravity(Gravity.CENTER);
             e.addView(t);
             p.addView(e, cardLp());
             p.addView(groupTitle("共 " + allVaultEntries.size() + " 条 · 命中 0"));
         } else if (!list.isEmpty()) {
-            p.addView(groupTitle(vaultQ != null && vaultQ.trim().length() > 0
+            boolean vFiltered = (vaultQ != null && vaultQ.trim().length() > 0) || vaultKindFilter != 0;
+            p.addView(groupTitle(vFiltered
                     ? "共 " + allVaultEntries.size() + " 条 · 命中 " + list.size()
                     : "共 " + list.size() + " 条"));
         }
@@ -3682,6 +3712,8 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 final StringBuilder okSb = new StringBuilder();
                 final StringBuilder badSb = new StringBuilder();
+                // v3.8.23：批量签成功的源包也进「最近签过的源包」快捷条
+                final java.util.List<String> okSrcNames = new java.util.ArrayList<String>();
                 int nok = 0;
                 try {
                     X509Gen.Result r = X509Gen.inspect(ksBytes, passWord, aliasHint);
@@ -3700,6 +3732,7 @@ public class MainActivity extends Activity {
                             saveBytesToFixed(fn, out);
                             okSb.append("✅ ").append(nm).append("  →  ").append(fn).append("\n");
                             nok++;
+                            okSrcNames.add(nm);
                             try {
                                 java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
                                 byte[] d = md.digest(out);
@@ -3735,6 +3768,7 @@ public class MainActivity extends Activity {
                     @Override public void run() {
                         busy.dismiss();
                         saveTreeBroken = false;
+                        for (int ri = okSrcNames.size() - 1; ri >= 0; ri--) pushRecentSrc(okSrcNames.get(ri));
                         // v3.8.18：批量里的产物同样要回填「同一份已装」判定
                         syncInstalledPill();
                         render(PAGE_SIGN);
@@ -3890,6 +3924,38 @@ public class MainActivity extends Activity {
             uc.addView(ub);
             p.addView(uc, cardLp());
         }
+        // v3.8.23：清空全部记录后的一次性恢复入口
+        if (undoWipe != null && undoWipe.trim().length() > 0) {
+            int wn = 0;
+            for (String wl : undoWipe.split("\n")) if (wl.trim().length() > 0) wn++;
+            LinearLayout wc = card();
+            wc.setBackground(bg(0xFF1B1512, dp(16), 0xFF6B4A1F, dp(1)));
+            wc.addView(tv("已清空 " + wn + " 条签名记录", 12, C_AMBER));
+            TextView wh = tv("清空前已自动导出备份 CSV（没授权目录时除外）。点下面可把记录整批写回。", 11, C_MUTED);
+            wh.setPadding(0, dp(4), 0, 0);
+            wh.setLineSpacing(dp(2), 1f);
+            wc.addView(wh);
+            LinearLayout wb = new LinearLayout(this);
+            wb.setOrientation(LinearLayout.HORIZONTAL);
+            wb.setPadding(0, dp(8), 0, 0);
+            TextView wBack = pill("↩ 恢复全部记录", false, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    String row = undoWipe;
+                    undoWipe = null;
+                    vault.putMeta("releases", row);
+                    toast("记录已恢复");
+                    render(PAGE_HISTORY);
+                }
+            });
+            wb.addView(wBack, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            wb.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+            TextView wDrop = pill("不用了", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { undoWipe = null; render(PAGE_HISTORY); }
+            });
+            wb.addView(wDrop, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            wc.addView(wb);
+            p.addView(wc, cardLp());
+        }
         String all = vault.meta("releases", "");
         final java.util.List<String> allLines = new java.util.ArrayList<String>();
         for (String l : all.split("\n")) if (l.trim().length() > 0) allLines.add(l);
@@ -4040,9 +4106,10 @@ public class MainActivity extends Activity {
                                     try { saveTextToFixed("签名记录备份_" + stamp() + ".csv", "text/csv", sb.toString()); }
                                     catch (Throwable t) { errDialog("备份失败，已停止清空", String.valueOf(t.getMessage())); return; }
                                 }
+                                undoWipe = vault.meta("releases", "");
                                 vault.putMeta("releases", "");
                                 undoRow = null;
-                                toast("已清空签名记录");
+                                toast("已清空签名记录（本页顶部可恢复）");
                                 render(PAGE_HISTORY);
                             }
                         }, "取消").show();
@@ -4052,6 +4119,12 @@ public class MainActivity extends Activity {
         wipeBar.addView(wipeAll);
         p.addView(wipeBar);
 
+        // v3.8.23：进页时一次性扫一遍私钥目录，记着的包若已不在，行内直接标出来
+        final java.util.Set<String> dirNow = new java.util.HashSet<String>();
+        final boolean dirKnown = savedTree() != null;
+        if (dirKnown) {
+            try { for (String[] df : listOutFiles()) dirNow.add(df[0]); } catch (Throwable ignored) { }
+        }
         int n = 0;
         for (final String line : lines) {
             final String[] f = line.split("\\|", 6);
@@ -4080,6 +4153,15 @@ public class MainActivity extends Activity {
                     11, C_MUTED);
             sub.setPadding(0, dp(6), 0, 0);
             c.addView(sub);
+
+            // v3.8.23：文件不在位就别等点「装这个包」才发现
+            final boolean fileMissing = dirKnown && !dirNow.contains(outNameFor(nm));
+            if (fileMissing) {
+                TextView miss = tv("⚠ 私钥目录里已没有 " + outNameFor(nm) + "（可能被删、改名或被清理）", 11, C_AMBER);
+                miss.setPadding(0, dp(6), 0, 0);
+                miss.setLineSpacing(dp(2), 1f);
+                c.addView(miss);
+            }
 
             LinearLayout act = new LinearLayout(this);
             act.setOrientation(LinearLayout.HORIZONTAL);
@@ -4182,23 +4264,59 @@ public class MainActivity extends Activity {
             return c;
         }
         final java.util.List<String[]> files = listOutFiles();
-        final java.util.Set<String> known = new java.util.HashSet<String>();
+        // v3.8.23：不只看名字——同名但体积对不上也算异常（产物被别的包顶掉）
+        final java.util.Map<String, Long> known = new java.util.HashMap<String, Long>();
         for (String l : vault.meta("releases", "").split("\n")) {
             String[] f = l.split("\\|", 6);
-            if (f.length > 1 && f[1].trim().length() > 0) known.add(outNameFor(f[1]));
+            if (f.length > 1 && f[1].trim().length() > 0) {
+                long rs = 0;
+                try { rs = Long.parseLong(f[2]); } catch (Throwable ignored) { }
+                known.put(outNameFor(f[1]), rs);
+            }
         }
         int apkCount = 0;
         final java.util.List<String[]> orphans = new java.util.ArrayList<String[]>();
+        final java.util.List<String[]> mismatched = new java.util.ArrayList<String[]>();
         for (String[] f : files) {
             String nm = f[0];
             if (nm == null || !nm.toLowerCase(Locale.US).endsWith(".apk")) continue;
             apkCount++;
-            if (!known.contains(nm)) orphans.add(f);
+            Long rs = known.get(nm);
+            if (rs == null) {
+                orphans.add(f);
+            } else {
+                long ds = 0;
+                try { ds = Long.parseLong(f[1]); } catch (Throwable ignored) { }
+                if (rs > 0 && ds > 0 && rs != ds) mismatched.add(f);
+            }
         }
-        TextView sum = tv("目录里 " + apkCount + " 个 APK · 与记录对得上 " + (apkCount - orphans.size())
-                + " 个 · 孤儿 " + orphans.size() + " 个", 11, orphans.isEmpty() ? C_MUTED : C_AMBER);
+        int matched = apkCount - orphans.size() - mismatched.size();
+        TextView sum = tv("目录里 " + apkCount + " 个 APK · 对得上 " + matched
+                + " 个 · 孤儿 " + orphans.size() + " 个"
+                + (mismatched.isEmpty() ? "" : " · 同名但内容不符 " + mismatched.size() + " 个"),
+                11, (orphans.isEmpty() && mismatched.isEmpty()) ? C_MUTED : C_AMBER);
         sum.setPadding(0, dp(6), 0, 0);
         c.addView(sum);
+        if (!mismatched.isEmpty()) {
+            StringBuilder msb = new StringBuilder("同名但体积和记录不一样（记录里的那个已不在，或被别的包占了名字）：\n");
+            int shownM = 0;
+            for (String[] f : mismatched) {
+                if (shownM >= 4) { msb.append("… 共 ").append(mismatched.size()).append(" 个\n"); break; }
+                long ds = 0;
+                try { ds = Long.parseLong(f[1]); } catch (Throwable ignored2) { }
+                Long rs = known.get(f[0]);
+                msb.append("· ").append(f[0]).append("：目录 ").append(sizeText(ds))
+                   .append(" / 记录 ").append(sizeText(rs == null ? 0 : rs)).append("\n");
+                shownM++;
+            }
+            TextView mt = tv(msb.toString(), 11, C_AMBER);
+            mt.setPadding(0, dp(6), 0, 0);
+            mt.setLineSpacing(dp(2), 1f);
+            c.addView(mt);
+            TextView mnote = tv("这几项不自动删：先确认是不是你手工放进来的。要清就删掉再重签一次。", 10, C_MUTED);
+            mnote.setPadding(0, dp(2), 0, 0);
+            c.addView(mnote);
+        }
         TextView note = tv("孤儿 = 目录里有这个包，但签名记录里找不到它（可能是手推进去的、记录被删过、或更早版本留下的）。", 10, C_MUTED);
         note.setPadding(0, dp(4), 0, 0);
         note.setLineSpacing(dp(2), 1f);
