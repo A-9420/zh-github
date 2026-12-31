@@ -2487,6 +2487,20 @@ function ghLoad() {
       if (o.token) { t = o.token; secPut('gh_token', t); }
     } catch (e) {}
   }
+  /*
+   * v6.12.26：登录态打通。
+   * 令牌本来就同源（secGet('gh_token') 走 AndroidSecret，原生 Store.token() 走 core/Secret，
+   * 同一 Keystore alias + 同一 SharedPreferences 文件）；但「登录的是哪个账号」两边各记一份，
+   * 于是原生已经登录、进到网页壳仍显示「还没有连接 GitHub 账号」。
+   * 这里在网页侧没账号名时向原生要一次，拿到就当成已登录；要不到才走未登录引导。
+   */
+  if (t && !u) {
+    try {
+      const b = window.AndroidBridge;
+      if (b && typeof b.loginName === 'function') u = String(b.loginName() || '');
+      if (u) { try { localStorage.setItem(GH_KEY, JSON.stringify({ user: u, token: '' })); } catch (e) {} }
+    } catch (e) {}
+  }
   GH.user = u; GH.token = t;
   if (u) acctAdd(u);
 }
@@ -4070,6 +4084,11 @@ function trAutoAll() {
   function saveAcc(u, t) {
     try { localStorage.setItem(KEY, JSON.stringify({ user: u || '', token: '' })); } catch (e) {}
     secPut('gh_token', t || '');
+    // v6.12.26：回写账号名给原生，避免「网页登录了、原生还说未登录」
+    try {
+      var b = window.AndroidBridge;
+      if (b && typeof b.saveLoginName === 'function' && u) b.saveLoginName(u);
+    } catch (e) {}
     GH.user = u || ''; GH.token = t || '';
   }
 
