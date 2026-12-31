@@ -137,6 +137,22 @@ public final class NativeRouter {
             if (qi >= 0) { q0 = p.substring(qi + 1); p = p.substring(0, qi); }
         }
         r.query = q0;
+        // v6.12.24（真机 v6.12.23 实测缺陷）：macang://ghx/repo/{owner}/{name} 这类带一层命名空间的深链，
+        // 原来直接把 "repo" 当成 owner，整条链接判成 WEB 掉回 H5 壳（真机 18 条 repo 深链全部白屏）。
+        // 这里先把命名空间归一掉，后面的分支就按 {owner}/{name} 正常解析。
+        if (p.indexOf('/') > 0) {
+            String ns0 = p.substring(0, p.indexOf('/'));
+            if ("ghx".equals(ns0) || "hash".equals(ns0)) {
+                String rest0 = p.substring(p.indexOf('/') + 1);
+                String n0 = rest0.indexOf('/') > 0 ? rest0.substring(0, rest0.indexOf('/')) : rest0;
+                if ("repo".equals(n0) || "user".equals(n0) || "org".equals(n0) || "gist".equals(n0)
+                        || "notifications".equals(n0) || "packages".equals(n0) || "keys".equals(n0)
+                        || "cache".equals(n0) || "caches".equals(n0) || "status".equals(n0)
+                        || "myissues".equals(n0) || "my-issues".equals(n0)) {
+                    p = rest0;
+                }
+            }
+        }
         String[] seg = p.split("/");
         String head = seg.length > 0 ? seg[0] : "";
 
@@ -150,6 +166,12 @@ public final class NativeRouter {
         if ("new".equals(head)) { r.kind = NEWREPO; return r; }
         if ("stars".equals(head)) { r.kind = STARS; return r; }
         if ("search".equals(head)) { r.kind = SEARCH; return r; }
+        // v6.12.24：归一化后 #/notifications/{id} 也要直开通知详情
+        if ("notifications".equals(head) && seg.length >= 2 && seg[1].length() > 0) {
+            r.kind = NOTIFY_DETAIL;
+            r.path = seg[1];
+            return r;
+        }
         if ("notifications".equals(head)) { r.kind = NOTIFY; return r; }
         // v6.12.6：#/ghx/notifications/{id} 直开通知详情
         if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3 && "notifications".equals(seg[1])) {
@@ -177,6 +199,18 @@ public final class NativeRouter {
                 }
                 return r;
             }
+        }
+        // v6.12.24：归一化后 #/org/{org}/members|teams[/slug]
+        if ("org".equals(head) && seg.length >= 3
+                && ("members".equals(seg[2]) || "teams".equals(seg[2]))) {
+            r.kind = ORG_PEOPLE;
+            r.owner = seg[1];
+            r.tail = seg[2];
+            if ("teams".equals(seg[2]) && seg.length >= 4) {
+                r.kind = TEAM;
+                r.path = seg[3];
+            }
+            return r;
         }
         // v6.12.5：Gist 详情（#/ghx/gist/{id}）
         if ("gist".equals(head) && seg.length >= 2) { r.kind = GIST_DETAIL; r.path = seg[1]; return r; }
