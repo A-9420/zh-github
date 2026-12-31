@@ -36,7 +36,11 @@ public class SearchPage extends Page {
     private String lang = "Java";                          // v6.12.7：按语言档的限定值
     private EditText langE;
     private List<Map<String, Object>> byLang = new ArrayList<Map<String, Object>>();
-    private List<String> hist = new ArrayList<String>();     // v6.12.4：最近搜过的词（收藏式复用）
+    // v6.12.10：历史改为「档 + 词」一起存（原来不分档，从「用户」档点回历史会按仓库档去搜）
+    private List<String[]> hist = new ArrayList<String[]>();   // {mode, lang, kw}
+    private boolean cacheTried = false;                       // 本页生命期内只尝试回填一次
+    private boolean resStale = false;                          // 当前结果是本机缓存回填的
+    private String resTs = "";
 
     public SearchPage(NativeActivity h, String initKw) {
         super(h);
@@ -51,6 +55,10 @@ public class SearchPage extends Page {
 
     public View build() {
         Context c = host;
+        if (!cacheTried && kw.length() > 0) {          // 重新进页面时先把上次的结果秒开
+            cacheTried = true;
+            restoreCache();
+        }
         ScrollView sv = Ui.scroll(c);
         sv.setBackgroundColor(th.bg());
         LinearLayout col = new LinearLayout(c);
@@ -140,14 +148,20 @@ public class SearchPage extends Page {
             GroupCard hg = new GroupCard(c);
             hg.title("最近搜过", hist.size(), true, true);
             hg.head.setVisibility(View.GONE);
-            for (final String h : new ArrayList<String>(hist)) {
+            for (final String[] h : new ArrayList<String[]>(hist)) {
                 RowItem r = new RowItem(c);
-                r.set("", h, "点一下直接再搜");
+                r.set("", h[2], "上次在「" + modeCn(Integer.parseInt(h[0]), h[1]) + "」档搜过　·　点一下按原档再搜");
                 r.setIcon("search");
-                r.right = "再搜";
+                r.right = modeCn(Integer.parseInt(h[0]), h[1]);
                 r.subLines(1);
                 r.onRow = new RowItem.OnRow() {
-                    public void onRow(RowItem it) { kw = h; search(); }
+                    public void onRow(RowItem it) {
+                        mode = Integer.parseInt(h[0]);
+                        lang = h[1];
+                        kw = h[2];
+                        cacheTried = false;
+                        search();
+                    }
                 };
                 hg.add(r);
             }
@@ -167,7 +181,8 @@ public class SearchPage extends Page {
 
         TextView tip = Ui.label(c, th, busy ? "搜索中…" : (err.length() > 0 ? err
                 : (kw.length() == 0 ? "输入关键词后点「搜索」"
-                : (mode == 0 ? "仓库结果 " + repos.size() + " 条 · 用时 " + cost + " ms"
+                : (resStale ? "（本机缓存 · " + resTs + "）" : "")
+                        + (mode == 0 ? "仓库结果 " + repos.size() + " 条 · 用时 " + cost + " ms"
                              : mode == 2 ? (lang + " 结果 " + byLang.size() + " 条 · 用时 " + cost + " ms")
                              : "用户结果 " + users.size() + " 条 · 用时 " + cost + " ms"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
@@ -218,29 +233,81 @@ public class SearchPage extends Page {
         return sv;
     }
 
-    /** 读历史（JSON 数组）；坏数据当空，不因一条脏记录让搜索页打不开 */
-    private void loadHist() {
-        try {
-            Object o = com.macang.app.core.Json.parse(store.s("mc-search-hist", "[]"));
-            List<String> out = new ArrayList<String>();
-            for (Object it : com.macang.app.core.Json.arr(o)) {
-                String v = it instanceof String ? (String) it : String.valueOf(it);
-                if (v != null && v.trim().length() > 0 && !out.contains(v)) out.add(v);
-            }
-            hist = out;
-        } catch (Throwable e) {
-            hist = new ArrayList<String>();
-        }
+    private static String modeCn(int m, String lg) {
+        return m == 0 ? "仓库" : (m == 2 ? "语言" + (lg == null || lg.length() == 0 ? "" : ":" + lg) : "用户");
     }
 
-    /** 记一条历史：去重、最近在前、最多 10 条 */
+    /**
+     * 读历史。v6.12.10 起每条存成 "mode|lang|kw"；旧版只存了词（没有分隔符），
+     * 按「仓库档」兼容读取，不丢用户以前搜过的记录。
+     */
+    private void loadHist() {
+        List<String[]> out = new ArrayList<String[]>();
+        try {
+            Object o = com.macang.app.core.Json.parse(store.s("mc-search-hist", "[]"));
+            for (Object it : com.macang.app.core.Json.arr(o)) {
+                String v = it instanceof String ? (String) it : String.valueOf(it);
+                if (v == null || v.trim().length() == 0) continue;
+                String[] parts = v.split("\\|", -1);
+                String[] rec;
+                if (parts.length >= 3) rec = new String[]{parts[0].length() == 0 ? "0" : parts[0], parts[1], parts[2]};
+                else rec = new String[]{"0", "", v};             // 旧数据：当作仓库档
+                if (rec[2].trim().length() == 0) continue;
+                boolean dup = false;
+                for (String[] h : out) if (h[2].equals(rec[2]) && h[0].equals(rec[0]) && h[1].equals(rec[1])) dup = true;
+                if (!dup) out.add(rec);
+            }
+        } catch (Throwable e) {
+            out = new ArrayList<String[]>();
+        }
+        hist = out;
+    }
+
+    /** 记一条历史：同一档同词去重、最近在前、最多 12 条 */
     private void pushHist(String k) {
         if (k == null || k.trim().length() == 0) return;
         loadHist();
-        hist.remove(k);
-        hist.add(0, k);
-        while (hist.size() > 10) hist.remove(hist.size() - 1);
-        store.set("mc-search-hist", com.macang.app.core.Json.write(hist));
+        List<String[]> keep = new ArrayList<String[]>();
+        String m = String.valueOf(mode);
+        String lg = mode == 2 ? lang : "";
+        for (String[] h : hist) if (!(h[2].equals(k) && h[0].equals(m) && h[1].equals(lg))) keep.add(h);
+        keep.add(0, new String[]{m, lg, k});
+        while (keep.size() > 12) keep.remove(keep.size() - 1);
+        hist = keep;
+        List<String> flat = new ArrayList<String>();
+        for (String[] h : hist) flat.add(h[0] + "|" + h[1] + "|" + h[2]);
+        store.set("mc-search-hist", com.macang.app.core.Json.write(flat));
+    }
+
+    /** v6.12.10：结果按「档 + 语言 + 词」落本机，重进页面/断网也能先把上次结果摆出来 */
+    private void saveCache(List<Map<String, Object>> list) {
+        if (kw.length() == 0) return;
+        String key = "mc-search-res:" + mode + ":" + (mode == 2 ? lang : "") + ":" + kw;
+        try {
+            store.set(key, com.macang.app.core.Json.write(list));
+            store.set(key + ":t", String.valueOf(System.currentTimeMillis()));
+        } catch (Throwable e) { /* 缓存写失败不影响主流程 */ }
+    }
+
+    private void restoreCache() {
+        String key = "mc-search-res:" + mode + ":" + (mode == 2 ? lang : "") + ":" + kw;
+        if (mode == 0 && repos.size() > 0) return;
+        if (mode == 1 && users.size() > 0) return;
+        if (mode == 2 && byLang.size() > 0) return;
+        String raw = store.s(key, "");
+        if (raw == null || raw.length() <= 2) return;
+        try {
+            List<Map<String, Object>> list = com.macang.app.net.GhApi.toList(raw);
+            if (list.isEmpty()) return;
+            if (mode == 0) repos = list; else if (mode == 2) byLang = list; else users = list;
+            resStale = true;
+            long t = 0;
+            try { t = Long.parseLong(store.s(key + ":t", "0")); } catch (Throwable e) { t = 0; }
+            if (t > 0) {
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MM-dd HH:mm");
+                resTs = f.format(new java.util.Date(t));
+            } else resTs = "未知时间";
+        } catch (Throwable e) { /* 脏缓存忽略 */ }
     }
 
     private void search() {
@@ -248,6 +315,8 @@ public class SearchPage extends Page {
         if (kw.length() == 0) { host.toast("先输关键词"); return; }
         busy = true;
         err = "";
+        resStale = false;
+        cacheTried = true;
         pushHist(kw);
         long t0 = System.currentTimeMillis();
         final long start = t0;
@@ -257,6 +326,7 @@ public class SearchPage extends Page {
                 public void ok(List<Map<String, Object>> items, boolean fromCache) {
                     repos = items;
                     busy = false;
+                    saveCache(items);
                     cost = System.currentTimeMillis() - start;
                     host.rebuild();
                 }
@@ -272,6 +342,7 @@ public class SearchPage extends Page {
                 public void ok(List<Map<String, Object>> items, boolean fromCache) {
                     byLang = items;
                     busy = false;
+                    saveCache(items);
                     cost = System.currentTimeMillis() - start;
                     host.rebuild();
                 }
@@ -287,6 +358,7 @@ public class SearchPage extends Page {
                 public void ok(List<Map<String, Object>> items, boolean fromCache) {
                     users = items;
                     busy = false;
+                    saveCache(items);
                     cost = System.currentTimeMillis() - start;
                     host.rebuild();
                 }
