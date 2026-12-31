@@ -1,7 +1,14 @@
 {
   "updated": "2026-12-31",
-  "note": "目录页原生支持任意 ref 浏览；新增里程碑原生页；通知详情线程内回复；复制浅克隆命令；设置页本机包信息；草稿箱按类型分组",
+  "note": "讨论区原生（列表/详情/未答与分类筛选）；统计原生条图（提交节奏/参与度/代码增减）；团队成员原生化",
   "items": [
+    {
+      "tag": "v6.12.21",
+      "name": "macang-v6.12.21-native.apk",
+      "size": 607353,
+      "sha256": "f97f8fd5c6b7922ed13b6aa2169322092ba2575c3f3788fd5dfacd747e6df2c8",
+      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.21/macang-v6.12.21-native.apk"
+    },
     {
       "tag": "v6.12.20",
       "name": "macang-v6.12.20-native.apk",
