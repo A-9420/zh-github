@@ -33,6 +33,14 @@ public class RowItem extends View {
     public Object tag;
     public OnRow onRow;
 
+    /**
+     * v6.12.26 无障碍第三轮：给每行一个「角色」。
+     * v6.12.24 只是把标题/副标题/右值串成流水句，读屏念出来分不清这行是能点的链接、
+     * 是个开关、还是纯信息。角色只影响朗读前缀，不改视觉。
+     */
+    public String role = "";          // link / button / toggle / info / expand；空=按行自身推断
+    public boolean toggleOn = false;  // role=toggle 时的开关状态
+
     private boolean pressed = false;
     private int lines = 2;
 
@@ -55,14 +63,41 @@ public class RowItem extends View {
         return this;
     }
 
+    /** 推断角色：没显式指定时按行自身形态判断（能点的是链接，不能点的是信息） */
+    private String roleOf() {
+        if (role != null && role.length() > 0) return role;
+        if (onRow == null && arrow == false) return "info";
+        if (onRow == null && arrow) return "expand";
+        return "link";
+    }
+
+    private String roleWord() {
+        String r = roleOf();
+        if ("button".equals(r)) return "按钮";
+        if ("toggle".equals(r)) return toggleOn ? "开关，已开" : "开关，已关";
+        if ("info".equals(r)) return "";
+        if ("expand".equals(r)) return "可展开";
+        return "链接";
+    }
+
     /** 供 set() / right 变更后统一刷新无障碍描述 */
     public void applyDesc() {
         StringBuilder b = new StringBuilder();
+        String rw = roleWord();
+        if (rw.length() > 0) b.append(rw).append("，");
         if (title.length() > 0) b.append(title);
-        if (sub.length() > 0) b.append(b.length() > 0 ? "，".concat(sub) : sub);
-        if (right.length() > 0) b.append(b.length() > 0 ? "，".concat(right) : right);
+        if (sub.length() > 0) b.append(b.length() > 0 && b.charAt(b.length() - 1) != '，'
+                ? "，".concat(sub) : sub);
+        if (right.length() > 0) b.append(b.length() > 0 && b.charAt(b.length() - 1) != '，'
+                ? "，".concat(right) : right);
         setContentDescription(b.toString());
     }
+
+    /** 设置角色（无障碍朗读前缀），不改视觉 */
+    public RowItem setRole(String r) { role = r == null ? "" : r; applyDesc(); return this; }
+
+    /** 设置开关状态（配合 setRole("toggle")） */
+    public RowItem setToggle(boolean on) { toggleOn = on; applyDesc(); return this; }
 
     public RowItem subLines(int n) { lines = n; invalidate(); return this; }
 
@@ -82,9 +117,11 @@ public class RowItem extends View {
     /** v6.12.24：外部直接改 right / danger 后描述会滞后，绘制前补一次（开销极小） */
     private void syncDesc() {
         String cur = getContentDescription() == null ? "" : getContentDescription().toString();
-        String want = (title.length() > 0 ? title : "")
-                + (sub.length() > 0 ? (title.length() > 0 ? "，" + sub : sub) : "")
-                + (right.length() > 0 ? ((title.length() > 0 || sub.length() > 0) ? "，" + right : right) : "");
+        String rw = roleWord();
+        String want = (rw.length() > 0 ? rw + "，" : "")
+                + (title.length() > 0 ? title : "")
+                + (sub.length() > 0 ? (title.length() > 0 || rw.length() > 0 ? "，" + sub : sub) : "")
+                + (right.length() > 0 ? ((title.length() > 0 || sub.length() > 0 || rw.length() > 0) ? "，" + right : right) : "");
         if (!want.equals(cur)) setContentDescription(want);
     }
 
