@@ -417,6 +417,59 @@ public final class GhApi {
         });
     }
 
+    /* ---------- v6.12.6：通知线程详情 / 问题与合并开关 / 附件删除 / 关注与粉丝 ---------- */
+
+    /** 通知线程详情（GET /notifications/threads/{id}）：subject 里带 url/title/type，latest_comment_url 可看最后一跳 */
+    public static void thread(String id, final ObjCb cb) {
+        getObj(API + "/notifications/threads/" + q(id), "thread:" + id, cb);
+    }
+
+    /** 关闭 / 重开问题（PATCH /repos/{full}/issues/{n}，body 只带 state） */
+    public static void setIssueState(String full, int num, final String state, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("state", state);
+        Http.req("PATCH", API + "/repos/" + full + "/issues/" + num, tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 关闭 / 重开合并请求（PATCH /repos/{full}/pulls/{n}）；合并状态不接受重开，先看 merged_at */
+    public static void setPullState(String full, int num, final String state, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("state", state);
+        Http.req("PATCH", API + "/repos/" + full + "/pulls/" + num, tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 删除 Release 附件（DELETE /repos/{full}/releases/assets/{id}） */
+    public static void deleteAsset(String full, long assetId, final Http.Cb cb) {
+        Http.req("DELETE", API + "/repos/" + full + "/releases/assets/" + assetId, tok(), null,
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 他关注的人（GET /users/{login}/following） */
+    public static void following(String login, final ListCb cb) {
+        getList(API + "/users/" + q(login) + "/following?per_page=100", "flwing:" + login, 60000, cb);
+    }
+
+    /** 他的粉丝（GET /users/{login}/followers） */
+    public static void followers(String login, final ListCb cb) {
+        getList(API + "/users/" + q(login) + "/followers?per_page=100", "flwers:" + login, 60000, cb);
+    }
+
     /** 单个 Gist 详情（含 files 全量内容） */
     public static void gist(String id, final ObjCb cb) {
         getObj(API + "/gists/" + q(id), "gist:" + id, cb);
