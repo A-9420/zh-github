@@ -190,6 +190,122 @@ public final class GhApi {
         getObj(API + "/user", "me", cb);
     }
 
+    /* ---------- v6.12.0：星标 / 通知 / 问题 / 用户搜索 / 接口额度 ---------- */
+
+    /** 星标状态：HTTP 204 = 已星标，404 = 未星标 */
+    public static void starOf(String full, final Http.Cb cb) {
+        Http.get(API + "/user/starred/" + full, tok(), 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 星标 / 取消星标（PUT / DELETE /user/starred/{owner}/{repo}） */
+    public static void star(String full, final boolean on, final Http.Cb cb) {
+        // PUT 必须带 Content-Length（传空 JSON 对象即可）；DELETE 不带 body，避免某些运行时拒绝
+        Http.req(on ? "PUT" : "DELETE", API + "/user/starred/" + full, tok(), on ? "{}" : null, null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 通知列表（只看未读线程） */
+    public static void notifications(final ListCb cb) {
+        Http.get(API + "/notifications?all=false&per_page=50", tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(toList(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 单个线程标已读 */
+    public static void markThreadRead(String id, final Http.Cb cb) {
+        Http.req("PATCH", API + "/notifications/threads/" + id, tok(), "{}", null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 全部标已读 */
+    public static void markAllRead(final Http.Cb cb) {
+        Http.req("PUT", API + "/notifications", tok(), "{}", null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 仓库问题列表（state = open / closed / all；排除 PR） */
+    public static void issues(String full, String state, final ListCb cb) {
+        String st2 = state == null || state.length() == 0 ? "open" : state;
+        String url = API + "/repos/" + full + "/issues?state=" + q(st2) + "&per_page=30&sort=updated";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                List<Map<String, Object>> all = toList(r.body);
+                List<Map<String, Object>> only = new ArrayList<Map<String, Object>>();
+                for (Map<String, Object> m : all) {
+                    if (m.get("pull_request") != null) continue;      // issues 接口会混进 PR
+                    only.add(m);
+                }
+                cb.ok(only, false);
+            }
+        });
+    }
+
+    /** 搜用户（搜索接口同为 items 包装） */
+    public static void searchUsers(String kw, final ListCb cb) {
+        String url = API + "/search/users?q=" + q(kw) + "&per_page=30";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(srItems(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /* ---- 接口额度：每收到响应就把 x-ratelimit-* 记下来，任何页面都能读 ---- */
+
+    public static int rateRemain = -1, rateLimit = -1;
+    public static long rateResetAt = 0;
+
+    static void noteRate(Http.Resp r) {
+        try {
+            if (r == null || r.head == null) return;
+            String rem = r.head.get("x-ratelimit-remaining");
+            String lim = r.head.get("x-ratelimit-limit");
+            String rst = r.head.get("x-ratelimit-reset");
+            if (rem != null) rateRemain = Integer.parseInt(rem.trim());
+            if (lim != null) rateLimit = Integer.parseInt(lim.trim());
+            if (rst != null) rateResetAt = Long.parseLong(rst.trim()) * 1000L;
+        } catch (Throwable ignored) { }
+    }
+
+    /** 额度文案（我的页/关于页用） */
+    public static String rateText() {
+        if (rateLimit < 0) return "还没请求过（进任意列表后就有数）";
+        String t = rateRemain + " / " + rateLimit;
+        long d = rateResetAt - System.currentTimeMillis();
+        if (rateResetAt > 0 && d > 0) t += "　·　" + (d / 60000 + 1) + " 分钟后重置";
+        return t;
+    }
+
+    /** 错误人话化：401/403/404/422/5xx 分别说清楚该干什么，不再把 GitHub 原文直接甩给用户 */
+    public static String errText(int code, String msg) {
+        String m = msg == null ? "" : msg;
+        String low = m.toLowerCase();
+        if (code == 401) return "令牌失效或未授权：去「我的 → 退出登录」换一个能用的令牌";
+        if (code == 403) {
+            if (low.contains("rate limit") || low.contains("abuse") || rateRemain == 0)
+                return "接口额度用完了（每小时限次，等重置或换令牌）";
+            return "没有权限做这个操作（令牌缺 scope，或该仓库你没写权限）";
+        }
+        if (code == 404) return "对象不存在或你无权访问";
+        if (code == 422) return "参数被 GitHub 拒绝：" + m;
+        if (code >= 500) return "GitHub 服务异常（HTTP " + code + "），稍后再试";
+        if (code == 0) return "网络不通：" + (m.length() > 0 ? m : "检查连接后重试");
+        return m.length() > 0 ? m : ("HTTP " + code);
+    }
+
     /* ---------- 通用 ---------- */
 
     private static void getList(final String url, final String cacheKey, long ttl, final ListCb cb) {
