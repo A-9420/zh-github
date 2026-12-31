@@ -1,0 +1,240 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 单条合并请求详情（原生，v6.12.2）。
+ *
+ * 定位到的缺陷：v6.12.1 的 PullsPage 只到列表，点一条 openWeb —— 想知道「这个 PR 改了哪些文件、
+ * 加了几行删了几行」必须开网页版。GitHub 的 /pulls/{n} 与 /pulls/{n}/files 都是纯 JSON，
+ * 原生可算也可列：分支从哪到哪、可合并与否、改了 N 个文件、+a/-d 合计，再逐文件列增删。
+ * 具体 diff 行仍留给网页版（patch 长、要语法着色，原生不做半成品）。
+ */
+public class PullPage extends Page {
+
+    private final String full;
+    private final int num;
+    private Map<String, Object> pull;
+    private List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
+    private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
+    private boolean busy = false;
+    private String err = "";
+
+    public PullPage(NativeActivity h, String full, int num) {
+        super(h);
+        this.full = full;
+        this.num = num;
+    }
+
+    public String title() { return "#" + num; }
+
+    public String subtitle() { return full; }
+
+    public String[] actions() { return new String[]{"refresh", "theme"}; }
+
+    public void onAction(String key) {
+        if ("refresh".equals(key)) { pull = null; files.clear(); comments.clear(); err = ""; host.rebuild(); }
+    }
+
+    public View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        if (pull == null) {
+            if (!busy) load();
+            TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取合并请求…");
+            tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+            col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+            if (err.length() > 0) {
+                TextView b = Ui.button(c, th, "再试一次");
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { pull = null; host.rebuild(); }
+                });
+                col.addView(b, new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
+            }
+            return sv;
+        }
+
+        String title = Json.str(pull, "title");
+        String stateS = Json.str(pull, "state");
+        boolean merged = Json.str(pull, "merged_at").length() > 0;
+        boolean draft = Json.bool(pull, "draft", false);
+        boolean mergeable = Json.bool(pull, "mergeable", true);
+        String user = Json.str(Json.obj(pull.get("user")), "login");
+        String from = Json.str(Json.obj(pull.get("head")), "label");
+        String to = Json.str(Json.obj(pull.get("base")), "label");
+        int add = Json.i(pull, "additions", 0);
+        int del = Json.i(pull, "deletions", 0);
+        int changed = Json.i(pull, "changed_files", 0);
+        int cmt = Json.i(pull, "comments", 0);
+        String created = Json.str(pull, "created_at");
+
+        GroupCard head = new GroupCard(c);
+        head.title("", -1, false, false);
+        head.head.setVisibility(View.GONE);
+
+        RowItem t1 = new RowItem(c);
+        t1.set("", title, "合并请求 · " + (merged ? "已合并" : ("open".equals(stateS) ? "进行中" : "已关闭"))
+                + (draft ? " · 草稿" : "") + "　·　@" + user);
+        t1.setIcon("pull");
+        t1.arrow = false;
+        t1.subLines(2);
+        head.add(t1);
+
+        RowItem t2 = new RowItem(c);
+        t2.set("", "从哪到哪", (from.length() > 0 ? from : "?") + "  →  " + (to.length() > 0 ? to : "?")
+                + (mergeable ? "　·　可合并" : "　·　有冲突"));
+        t2.setIcon("fork");
+        t2.arrow = false;
+        t2.subLines(2);
+        head.add(t2);
+
+        RowItem t3 = new RowItem(c);
+        t3.set("", "改动合计", "+" + add + "  -" + del + "　·　" + changed + " 个文件　·　💬" + cmt
+                + (created.length() >= 10 ? "　·　" + created.substring(0, 10) : ""));
+        t3.setIcon("code");
+        t3.arrow = false;
+        t3.subLines(2);
+        t3.divider = false;
+        head.add(t3);
+        col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        if (files.size() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard fg = new GroupCard(c);
+            fg.title("改了哪些文件", files.size(), false, true);
+            fg.head.setVisibility(View.GONE);
+            for (Map<String, Object> f : files) {
+                String name = Json.str(f, "filename");
+                int a = Json.i(f, "additions", 0), d = Json.i(f, "deletions", 0);
+                String status = Json.str(f, "status");
+                String stText = "added".equals(status) ? "新增" : ("removed".equals(status) ? "删除"
+                        : ("renamed".equals(status) ? "改名" : "修改"));
+                RowItem r = new RowItem(c);
+                r.set("", name, stText + "　+" + a + "  -" + d);
+                r.setIcon("code");
+                r.arrow = false;
+                r.subLines(1);
+                fg.add(r);
+            }
+            col.addView(fg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        String body = Json.str(pull, "body");
+        if (body.length() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            LinearLayout box = new LinearLayout(c);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+            box.setPadding(Ui.dpi(c, 14), Ui.dpi(c, 12), Ui.dpi(c, 14), Ui.dpi(c, 14));
+            TextView h = new TextView(c);
+            h.setText("说明");
+            h.setTextSize(th.fontSp() - 3);
+            h.setTextColor(th.faint());
+            box.addView(h, new LinearLayout.LayoutParams(-1, -2));
+            TextView t = new TextView(c);
+            t.setText(body);
+            t.setTextSize(th.fontSp());
+            t.setTextColor(th.text());
+            t.setLineSpacing(Ui.sp(c, 3), 1f);
+            t.setGravity(Gravity.LEFT);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dpi(c, 6);
+            box.addView(t, lp);
+            col.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        if (comments.size() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard cg = new GroupCard(c);
+            cg.title("评论", comments.size(), false, true);
+            cg.head.setVisibility(View.GONE);
+            for (Map<String, Object> m : comments) {
+                String who = Json.str(Json.obj(m.get("user")), "login");
+                String txt = Json.str(m, "body");
+                String at = Json.str(m, "created_at");
+                RowItem r = new RowItem(c);
+                r.set("", "@" + who + (at.length() >= 10 ? "　" + at.substring(0, 10) : ""),
+                        txt.length() == 0 ? "（空评论）" : txt);
+                r.setIcon("user");
+                r.arrow = false;
+                r.subLines(3);
+                cg.add(r);
+            }
+            col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard tail = new GroupCard(c);
+        tail.title("", -1, false, false);
+        tail.head.setVisibility(View.GONE);
+        RowItem web = new RowItem(c);
+        web.set("", "在网页版看 diff", "逐行对比、行内评论、合并按钮都在这边");
+        web.setIcon("globe");
+        web.right = "网页版";
+        web.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/pull/" + num); }
+        };
+        tail.add(web);
+        col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
+        return sv;
+    }
+
+    private void load() {
+        if (busy) return;
+        busy = true;
+        err = "";
+        GhApi.pull(full, num, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                pull = item;
+                host.rebuild();
+                loadRest();
+            }
+
+            public void fail(int code, String msg) {
+                busy = false;
+                err = "取合并请求失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    private void loadRest() {
+        GhApi.pullFiles(full, num, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                busy = false;
+                if (list.size() != files.size()) { files = list; host.rebuild(); }
+            }
+
+            public void fail(int code, String msg) { busy = false; }
+        });
+        GhApi.issueComments(full, num, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                if (list.size() != comments.size()) { comments = list; host.rebuild(); }
+            }
+
+            public void fail(int code, String msg) { }
+        });
+    }
+}
