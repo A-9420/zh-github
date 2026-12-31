@@ -41,6 +41,10 @@ public class FilePage extends Page {
     // v6.12.12：只看某一段行（从第 N 行到第 M 行），并支持把这段复制走
     private int fromLine = 0, toLine = 0;
     private EditText fromE, toE;
+    // v6.12.13：文件内查找（关键词高亮命中行 + 命中行号列表点一下跳到那一行）
+    private String findKw = "";
+    private EditText findE;
+    private java.util.List<Integer> hits = new java.util.ArrayList<Integer>();
 
     public FilePage(NativeActivity h, String full, String path) {
         super(h);
@@ -165,6 +169,69 @@ public class FilePage extends Page {
             // v6.12.12：跳行 / 区间复制（大文件里找一处改动，逐屏滚太慢）
             int total = text.split("\n", -1).length;
             final String FT = text;          // 内部类里要用：text 是局部可变量，必须提成 final
+            // v6.12.13：文件内查找
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard fg = new GroupCard(c);
+            fg.title("在文件里找", -1, false, false);
+            fg.head.setVisibility(View.GONE);
+            LinearLayout frow = new LinearLayout(c);
+            frow.setOrientation(LinearLayout.HORIZONTAL);
+            findE = Ui.edit(c, th, "关键词（大小写不敏感）");
+            findE.setText(findKw);
+            frow.addView(findE, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView fgo = Ui.button(c, th, "找");
+            fgo.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    findKw = findE.getText().toString();
+                    doFind(FT);
+                    host.rebuild();
+                }
+            });
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(Ui.dpi(c, 60), -2);
+            flp.leftMargin = Ui.dpi(c, 6);
+            frow.addView(fgo, flp);
+            fg.body.addView(frow, new LinearLayout.LayoutParams(-1, -2));
+
+            if (findKw.length() > 0) {
+                RowItem sum = new RowItem(c);
+                sum.set("", hits.isEmpty() ? ("没找到「" + findKw + "」") : ("找到 " + hits.size() + " 行含「" + findKw + "」"),
+                        hits.isEmpty() ? "换个关键词，或确认这文件是不是被折叠过" : "点下面的行号直接跳过去看");
+                sum.setIcon("search");
+                sum.arrow = false;
+                sum.subLines(2);
+                sum.divider = !hits.isEmpty();
+                fg.add(sum);
+                int shown2 = 0;
+                for (final Integer ln : hits) {
+                    if (shown2 >= 20) break;
+                    shown2++;
+                    String lineText = FT.split("\n", -1)[ln.intValue() - 1];
+                    RowItem hr = new RowItem(c);
+                    String snippet = lineText.length() > 90 ? lineText.substring(0, 90) + "…" : lineText;
+                    hr.set("", "第 " + ln + " 行", snippet.trim().length() == 0 ? "（空行）" : snippet);
+                    hr.setIcon("code");
+                    hr.right = "跳";
+                    hr.subLines(1);
+                    hr.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            fromLine = ln.intValue();
+                            toLine = ln.intValue();
+                            host.rebuild();
+                        }
+                    };
+                    fg.add(hr);
+                }
+                if (hits.size() > 20) {
+                    RowItem more = new RowItem(c);
+                    more.set("", "还有 " + (hits.size() - 20) + " 行命中没列出", "缩小关键词再看");
+                    more.setIcon("info");
+                    more.arrow = false;
+                    more.divider = false;
+                    fg.add(more);
+                }
+            }
+            col.addView(fg, new LinearLayout.LayoutParams(-1, -2));
+
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard jg = new GroupCard(c);
             jg.title("跳到某几行", -1, false, false);
@@ -226,7 +293,8 @@ public class FilePage extends Page {
 
             col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
             TextView body = new TextView(c);
-            body.setText(render(text, kind, foldLong, th.faint(), fromLine, toLine));
+            body.setText(render(text, kind, foldLong, th.faint(), fromLine, toLine, findKw,
+                    findKw.length() > 0 ? th.accent() : 0));
             body.setTextSize(th.fontSp() - 3);
             body.setTextColor(th.text());
             body.setTypeface(Typeface.MONOSPACE);
@@ -311,11 +379,12 @@ public class FilePage extends Page {
      * 用 SpannableStringBuilder 只给「整行」上色（不做词法着色），风险低且足够把注释与正文分开。
      */
     private static CharSequence render(String text, String kind, boolean fold, int faintColor,
-                                       int from, int to) {
+                                       int from, int to, String hitKw, int hitColor) {
         String[] ls = text.split("\n", -1);
         int f0 = from > 0 ? Math.max(0, from - 1) : 0;
         int t0 = (from > 0 && to >= from) ? Math.min(ls.length - 1, to - 1) : ls.length - 1;
         String[] pf = commentPrefixes(kind);
+        String hk = hitKw == null ? "" : hitKw.toLowerCase();
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
         for (int i = f0; i <= t0; i++) {
             String line = ls[i];
@@ -335,13 +404,30 @@ public class FilePage extends Page {
             if (!folded) {
                 for (String p3 : pf) if (t.startsWith(p3)) { isComment = true; break; }
             }
-            if (isComment) {
+            // 命中行优先用强调色；非命中行里，注释行才降级着色（两者互斥，只改颜色不改文本）
+            if (hk.length() > 0 && !folded && line.toLowerCase().indexOf(hk) >= 0) {
+                if (hitColor != 0) {
+                    sb.setSpan(new android.text.style.ForegroundColorSpan(hitColor), start, sb.length(),
+                            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            } else if (isComment) {
                 sb.setSpan(new android.text.style.ForegroundColorSpan(faintColor), start, sb.length(),
                         android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (i < t0) sb.append('\n');
         }
         return sb;
+    }
+
+    /** v6.12.13：在当前文本里找关键词（大小写不敏感），给出命中行号（1 基） */
+    private void doFind(String text) {
+        hits = new java.util.ArrayList<Integer>();
+        if (findKw == null || findKw.length() == 0) return;
+        String hk = findKw.toLowerCase();
+        String[] ls = text.split("\n", -1);
+        for (int i = 0; i < ls.length; i++) {
+            if (ls[i].toLowerCase().indexOf(hk) >= 0) hits.add(Integer.valueOf(i + 1));
+        }
     }
 
     /** 解析起止行（非法值一律归零，调用方给提示；不做抛异常的输入校验） */
