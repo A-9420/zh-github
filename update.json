@@ -1,17 +1,17 @@
 {
- "version": "6.12.27",
- "code": 138,
- "date": "2026-12-31",
+ "version": "6.12.28",
+ "code": 139,
+ "date": "2027-01-01",
  "minVersion": "6.10.0",
  "force": false,
- "note": "v6.12.27：深链改单实例（28 条深链后只留 1 个 NativeActivity）；没令牌不再发匿名请求、错因不再说成额度用完；崩溃日志统一到单一写入器（原来网页壳写 crash.log、原生壳写 native-crash.log，导致崩了读不到），新增原生「崩溃日志」详情页可直接看全文；调试区可造可控崩溃核对头六要素；可构造白屏验证兜底守卫真触发；补会话恢复与内存基线",
- "apk": "https://aka.doubaocdn.com/s/TMQxaCF1MU",
- "apk_name": "macang-v6.12.27-native.apk",
+ "note": "v6.12.28：修热门深链（macang://trending 原来判成网页域、掉回 H5 壳，现在直落原生热门页）；新增 macang://crash 直达原生崩溃日志详情页，不用再连点解锁进调试区；登录页令牌默认掩码、可一键切明文、可一键粘贴；验机脚本补齐防抢占前台与停止包解析（-f 0x20）；台账「已闭环」改机械校验（必须带日期与证据路径）",
+ "apk": "https://aka.doubaocdn.com/s/saPNaGD2TO",
+ "apk_name": "macang-v6.12.28-native.apk",
  "size": 623737,
- "sha256": "9ca34370541e74c8bc30b096d6dc9e0a5b668daf31e1998571685c4a30874c9d",
- "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.27",
- "notes": "v6.12.27：深链改单实例（28 条深链后只留 1 个 NativeActivity）；没令牌不再发匿名请求、错因不再说成额度用完；崩溃日志统一到单一写入器（原来网页壳写 crash.log、原生壳写 native-crash.log，导致崩了读不到），新增原生「崩溃日志」详情页可直接看全文；调试区可造可控崩溃核对头六要素；可构造白屏验证兜底守卫真触发；补会话恢复与内存基线",
+ "sha256": "c3331056079b174029321dbb813427db609c1f1e2b3464204f5303aa9db243e8",
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.28",
+ "notes": "v6.12.28：修热门深链（macang://trending 原来判成网页域、掉回 H5 壳，现在直落原生热门页）；新增 macang://crash 直达原生崩溃日志详情页，不用再连点解锁进调试区；登录页令牌默认掩码、可一键切明文、可一键粘贴；验机脚本补齐防抢占前台与停止包解析（-f 0x20）；台账「已闭环」改机械校验（必须带日期与证据路径）",
  "native": true,
- "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.27/macang-v6.12.27-native.apk",
- "cdn": "https://aka.doubaocdn.com/s/TMQxaCF1MU"
+ "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.28/macang-v6.12.28-native.apk",
+ "cdn": "https://aka.doubaocdn.com/s/saPNaGD2TO"
 }
