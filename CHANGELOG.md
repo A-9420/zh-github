@@ -1,3 +1,16 @@
+## v6.12.22（code 133）· 2026-12-31
+
+原生化第三批（A 类剩余 + B 类写操作）：
+
+1. **包管理原生** — 新增 `PackagesPage`（`/user/packages` 分页 30）；拿不到时说明缺 `read:packages`，不显示成「0 个包」。
+2. **安全告警原生只读** — 新增 `SecurityPage`：`/dependabot/alerts` + `/secret-scanning/alerts`，403/404 说明缺哪个 scope，处置留网页版。
+3. **Gist 就地编辑** — 改描述、整份替换某文件内容（`PATCH /gists/{id}`，`files.{name}.content`）。
+4. **Gist 删除** — 二次确认 → `DELETE /gists/{id}`，204 与 404 都算成功，成功后 `goBack()`。
+5. **Release 编辑** — 标题 + 说明一次提交；预发布 ↔ 正式切换（`PATCH /releases/{id}`，**不改 tag_name**，改 tag 会动到引用）。
+6. **全站代码搜索** — 搜索页新增第四档「代码」（`/search/code`），命中「仓库 / 路径」直接进原生 `FilePage`；明注只索引默认分支。
+
+门禁：`javac` 零错误（81 个源文件）；dex 595 540 → 617 304 字节；`badging` 133 / 6.12.22；签名未变。
+
 ## v6.12.21（code 132）· 2026-12-31
 
 原生化第二批（A 类域）：
