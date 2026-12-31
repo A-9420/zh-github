@@ -39,7 +39,8 @@ public class MinePage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) {                            // v6.6.0：我的页也能刷新
+        if ("refresh".equals(key)) {
+            autoLoadReset();                            // v6.6.0：我的页也能刷新
             me = null;
             unread = -1;
             loadMe();
@@ -259,11 +260,17 @@ public class MinePage extends Page {
         };
         set.add(s2);
 
+        // v6.12.31：这里原来是「打开网页版（全部功能）」。30 个域已全部原生化，
+        // 这一行改成原生能力自查 —— 想知道哪些还只在系统浏览器里做，看这里
         RowItem s3 = new RowItem(c);
-        s3.set("", "打开网页版（全部功能）", "代码、提交、问题、合并、富文本编辑都在这里");
-        s3.setIcon("globe");
+        s3.set("", "原生能力与兜底说明", "哪些在本机做、哪些只能交给系统浏览器");
+        s3.setIcon("info");
         s3.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/"); }
+            public void onRow(RowItem it) {
+                host.open(new LinkPage(host, "原生能力说明",
+                        "30 个原网页跳转点已全部改原生；仅「仓库转移 / 组织计费」类管理操作仍交系统浏览器",
+                        "https://github.com/settings/profile"), false);
+            }
         };
         set.add(s3);
         col.addView(set, new LinearLayout.LayoutParams(-1, -2));
@@ -315,8 +322,8 @@ public class MinePage extends Page {
         about.add(ab);
         col.addView(about, new LinearLayout.LayoutParams(-1, -2));
 
-        loadMe();
-        if (unread == -1 && !unreadBusy) loadUnread();
+        if (autoLoad("me")) loadMe();
+        if (unread == -1 && !unreadBusy && autoLoad("unread")) loadUnread();
         return sv;
     }
 
