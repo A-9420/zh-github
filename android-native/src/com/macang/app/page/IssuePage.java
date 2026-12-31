@@ -33,6 +33,7 @@ public class IssuePage extends Page {
     private Map<String, Object> issue;
     private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
+    private boolean cmtBusy = false;      // v6.12.5：发送评论在途
     private String err = "";
 
     public IssuePage(NativeActivity h, String full, int num) {
@@ -44,6 +45,8 @@ public class IssuePage extends Page {
     public String title() { return "#" + num; }
 
     public String subtitle() { return full; }
+
+    public String path() { return "#/ghx/repo/" + full + "/issue/" + num; }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -137,13 +140,26 @@ public class IssuePage extends Page {
             col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        // 网页版入口（Markdown 排版 / 图片 / 回复）
+        // v6.12.5：原生回复框（POST /issues/{n}/comments），发完立刻刷新本页评论
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        col.addView(GroupCard.section(c, "回复"), new LinearLayout.LayoutParams(-1, -2));
+        final EditText cmtE = Ui.editMulti(c, th, ("closed".equals(stateS) ? "已关闭也能继续评论" : "写一条评论") + "（纯文本 / Markdown 源码）", 3);
+        col.addView(cmtE, new LinearLayout.LayoutParams(-1, -2));
+        final TextView cmtBtn = Ui.button(c, th, cmtBusy ? "发送中…" : "发送评论");
+        cmtBtn.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) { sendComment(cmtE, cmtBtn); }
+        });
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        blp.topMargin = Ui.dpi(c, 8);
+        col.addView(cmtBtn, blp);
+
+        // 网页版入口（Markdown 排版 / 图片 / 引用回复）
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         GroupCard tail = new GroupCard(c);
         tail.title("", -1, false, false);
         tail.head.setVisibility(android.view.View.GONE);
         RowItem web = new RowItem(c);
-        web.set("", "在网页版打开", "Markdown 排版、图片与回复都在这边");
+        web.set("", "在网页版打开", "Markdown 排版、图片与引用回复都在这边");
         web.setIcon("globe");
         web.right = "网页版";
         web.onRow = new RowItem.OnRow() {
@@ -153,6 +169,34 @@ public class IssuePage extends Page {
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
 
         return sv;
+    }
+
+    /** v6.12.5：发评论（成功就地刷新评论列表，不跳页） */
+    private void sendComment(final EditText e, final TextView btn) {
+        if (cmtBusy) { host.toast("上一条还在发"); return; }
+        final String body = e.getText().toString().trim();
+        if (body.length() == 0) { host.toast("评论不能为空"); e.requestFocus(); return; }
+        cmtBusy = true;
+        btn.setText("发送中…");
+        btn.setEnabled(false);
+        GhApi.addComment(full, num, body, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                cmtBusy = false;
+                e.setText("");
+                btn.setText("发送评论");
+                btn.setEnabled(true);
+                host.toast("评论已发送");
+                comments.add(item);          // 先落到本地，再拉一次保证顺序与网页一致
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                cmtBusy = false;
+                btn.setText("发送评论");
+                btn.setEnabled(true);
+                host.toast("发送失败：" + GhApi.errText(code, msg));
+            }
+        });
     }
 
     /** 纯文本卡片：标题 + 多行正文（行距 1.25，长内容自动换行，不截断） */
