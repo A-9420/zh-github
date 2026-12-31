@@ -32,6 +32,8 @@ public class NotifyDetailPage extends Page {
     private boolean readDone = false;
     // v6.12.9：线程订阅状态（GET /notifications/threads/{id}/subscription）
     private boolean subKnown = false, subBusy = false, subscribed = false, ignored = false;
+    // v6.12.10：仓库级通知（静音整仓 / 退订整仓）—— 单条线程之外的另一层开关
+    private boolean rpKnown = false, rpBusy = false, rpSub = false, rpIgnored = false;
 
     public NotifyDetailPage(NativeActivity h, String id) {
         super(h);
@@ -183,6 +185,64 @@ public class NotifyDetailPage extends Page {
             ops.add(un);
         }
 
+        // v6.12.10：仓库级开关。单条静音只挡这一条，同一个仓库天天推时得逐个静音 —— 这层管整仓
+        RowItem rpInfo = new RowItem(c);
+        rpInfo.set("", "这个仓库的通知：" + (rpKnown ? (rpIgnored ? "已静音" : (rpSub ? "已订阅" : "未订阅"))
+                        : (rpBusy ? "正在读…" : "未知")),
+                rpKnown ? (rpIgnored ? "整仓不推，但订阅关系还在" : "有新动静按你的订阅设置提醒")
+                        : "点一下重读仓库级设置");
+        rpInfo.setIcon("org");
+        rpInfo.arrow = false;
+        rpInfo.right = rpKnown ? (rpIgnored ? "静音" : (rpSub ? "订阅中" : "未订阅")) : "";
+        rpInfo.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (rpBusy) return;
+                loadRepoSub(full);
+                host.toast("重新读仓库级设置");
+            }
+        };
+        ops.add(rpInfo);
+
+        if (rpKnown && rpIgnored) {
+            RowItem rpUn = new RowItem(c);
+            rpUn.set("", "取消整仓静音", "恢复这个仓库的通知提醒");
+            rpUn.setIcon("bell");
+            rpUn.right = rpBusy ? "处理中" : "恢复";
+            rpUn.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { doRepoMute(full, false); }
+            };
+            ops.add(rpUn);
+        } else if (rpKnown) {
+            RowItem rpMute = new RowItem(c);
+            rpMute.set("", "静音整个仓库", "这个仓库的所有通知都不再推（订阅关系保留，可随时恢复）");
+            rpMute.setIcon("bell");
+            rpMute.right = rpBusy ? "处理中" : "静音";
+            rpMute.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { doRepoMute(full, true); }
+            };
+            ops.add(rpMute);
+        }
+
+        if (rpKnown && (rpSub || rpIgnored)) {
+            RowItem rpUnsub = new RowItem(c);
+            rpUnsub.set("", "退订整个仓库", "彻底不看这个仓库的动静（之后想看得去仓库页重新订阅）");
+            rpUnsub.setIcon("close");
+            rpUnsub.danger = true;
+            rpUnsub.right = rpBusy ? "处理中" : "退订";
+            rpUnsub.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { doRepoUnsub(full); }
+            };
+            ops.add(rpUnsub);
+        }
+
+        // 老实说明：「标记已完成」REST 没有这个接口，只有 GraphQL / 网页版有
+        RowItem doneNote = new RowItem(c);
+        doneNote.set("", "标记已完成要去网页版", "REST 接口没有「done」，只有 GraphQL 的 markNotificationAsDone；这里给的是已读/静音/退订");
+        doneNote.setIcon("info");
+        doneNote.arrow = false;
+        doneNote.subLines(2);
+        ops.add(doneNote);
+
         RowItem copy = new RowItem(c);
         copy.set("", "复制通知链接", "分享给别人或留档");
         copy.setIcon("link");
@@ -332,6 +392,74 @@ public class NotifyDetailPage extends Page {
         });
     }
 
+    /** v6.12.10：读仓库级订阅（200 有对象；404 = 没订阅过这个仓库） */
+    private void loadRepoSub(final String full) {
+        if (rpBusy || full.length() == 0) return;
+        rpBusy = true;
+        host.rebuild();
+        GhApi.subscription(full, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rpBusy = false;
+                if (r.ok()) {
+                    Map<String, Object> o = Json.obj(Json.parse(r.body));
+                    rpSub = Json.bool(o, "subscribed", false);
+                    rpIgnored = Json.bool(o, "ignored", false);
+                    rpKnown = true;
+                } else if (r.code == 404) {
+                    rpSub = false;
+                    rpIgnored = false;
+                    rpKnown = true;
+                } else {
+                    rpKnown = false;         // 限流/未授权：保持未知，不谎报状态
+                    if (r.code != 0) host.toast("读仓库设置失败：" + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.10：静音 / 取消静音整个仓库（PUT /repos/{full}/subscription, ignored） */
+    private void doRepoMute(final String full, final boolean want) {
+        if (rpBusy) return;
+        rpBusy = true;
+        host.rebuild();
+        GhApi.muteRepo(full, want, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rpBusy = false;
+                if (r.ok()) {
+                    rpIgnored = want;
+                    rpSub = true;                 // 能写 ignored 就说明订阅层存在
+                    rpKnown = true;
+                    host.toast(want ? "已静音整个仓库" : "已恢复这个仓库的提醒");
+                } else {
+                    host.toast((want ? "静音失败：" : "恢复失败：") + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.10：退订整个仓库（204 成功 / 404 本来就没订阅，都算成功） */
+    private void doRepoUnsub(final String full) {
+        if (rpBusy) return;
+        rpBusy = true;
+        host.rebuild();
+        GhApi.unsubscribeRepo(full, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rpBusy = false;
+                if (r.ok() || r.code == 404) {
+                    rpSub = false;
+                    rpIgnored = false;
+                    rpKnown = true;
+                    host.toast("已退订整个仓库");
+                } else {
+                    host.toast("退订失败：" + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
+    }
+
     private void load() {
         if (busy) return;
         busy = true;
@@ -341,6 +469,8 @@ public class NotifyDetailPage extends Page {
             public void ok(Map<String, Object> item, boolean fromCache) {
                 busy = false;
                 data = item;
+                String f2 = Json.str(Json.obj(item.get("repository")), "full_name");
+                if (!rpKnown && !rpBusy && f2.length() > 0) loadRepoSub(f2);
                 host.rebuild();
             }
 
