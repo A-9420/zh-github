@@ -85,7 +85,7 @@ public class PackagesPage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
-        if (!loaded && !busy && err.length() == 0) load(false);
+        if (!loaded && !busy && err.length() == 0 && autoLoad("main")) load(false);
 
         int n = count();
         TextView tip = Ui.label(c, th, busy ? "正在取包列表…" : (err.length() > 0 ? err
