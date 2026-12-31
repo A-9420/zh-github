@@ -148,6 +148,14 @@ public class ReleasesPage extends Page {
                     public void onRow(RowItem it) { showNotes(tagF, body); }
                 };
                 hd.setIcon("tag");
+                final String tagForCopy = Json.str(rel, "tag_name");
+                hd.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        String u = "https://github.com/" + full + "/releases/tag/" + tagForCopy;
+                        copy(u);
+                        host.toast("这条 Release 的链接已复制");
+                    }
+                };
                 card.add(hd);
 
                 for (Object a : assets) {
