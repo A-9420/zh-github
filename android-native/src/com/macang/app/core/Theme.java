@@ -2,6 +2,7 @@ package com.macang.app.core;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 
 /**
@@ -26,19 +27,44 @@ public final class Theme {
     public static final String[] ACCENT_NAMES = {"绿", "蓝", "紫", "橙", "青", "玫"};
 
     private final SharedPreferences sp;
+    private final Context ctx;
 
     public Theme(Context c) {
+        ctx = c;
         sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
     }
 
-    public String mode() {           // light / dark
+    /** light / dark / auto（v6.12.13 补 auto：跟随系统夜间模式） */
+    public String mode() {
         String v = sp.getString("macang-theme", "light");
-        return "dark".equals(v) ? "dark" : "light";
+        if ("dark".equals(v) || "auto".equals(v)) return v;
+        return "light";
+    }
+
+    /** 系统当前是否夜间模式（auto 档据此定深浅） */
+    public boolean systemNight() {
+        try {
+            int ui = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            return ui == Configuration.UI_MODE_NIGHT_YES;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    public String modeLabel() {
+        String m = mode();
+        if ("auto".equals(m)) return "跟随系统（" + (systemNight() ? "当前夜" : "当前日") + "）";
+        return "dark".equals(m) ? "深色" : "浅色";
     }
 
     public void setMode(String m) { sp.edit().putString("macang-theme", m).apply(); }
 
-    public boolean dark() { return "dark".equals(mode()); }
+    public boolean dark() {
+        String m = mode();
+        if ("dark".equals(m)) return true;
+        if ("auto".equals(m)) return systemNight();
+        return false;
+    }
 
     public int accentIdx() {
         return Math.max(0, Math.min(ACCENT_NAMES.length - 1, sp.getInt("macang-accent-idx", 0)));
