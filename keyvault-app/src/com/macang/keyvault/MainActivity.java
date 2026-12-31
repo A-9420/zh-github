@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
     String installedPkg = null;
     /** v3.8.19：签名记录页的包名筛选词（空=全部） */
     String histFilter = null;        // v3.8.20：持久化到 prefs，重进页面不丢（null=未从 prefs 取过）
+    String histKeyFp = null;         // v3.8.25：记录页按签名密钥快捷筛（存 keySha 前缀，null=不筛）
     String logFilter = "";           // v3.8.20：日志页筛选
     boolean logSummary = false;      // v3.8.21：日志页「按密钥汇总」视图（旧开关，保留兼容）
     int logView = 0;                 // v3.8.24：日志页视图 0=明细 1=按密钥汇总 2=按包名汇总
@@ -2575,6 +2576,30 @@ public class MainActivity extends Activity {
             kf.setPadding(0, dp(6), 0, 0);
             keyCard.addView(kf);
         }
+        // v3.8.25：这把钥匙的历史战绩——签成几次、最近一次什么时候
+        try {
+            String aliasWant = kTitle;
+            int okN = 0, failN = 0;
+            long lastTs = 0;
+            for (String lg : prefs().getString("signlog", "").split("\n")) {
+                if (lg.trim().length() == 0) continue;
+                String[] g = lg.split("\\|", 6);
+                if (g.length < 4) continue;
+                if (!aliasWant.equals(g[1])) continue;   // 只算这把钥匙的
+                boolean okg = !(g.length > 4 && "0".equals(g[4]));
+                if (okg) okN++; else failN++;
+                long tg = 0;
+                try { tg = Long.parseLong(g[0]); } catch (Throwable ignoredTg) { }
+                if (tg > lastTs) lastTs = tg;
+            }
+            String statTxt;
+            if (okN == 0 && failN == 0) statTxt = "这把钥匙本机还没签过包";
+            else statTxt = "本机用它签过 " + okN + " 次" + (failN > 0 ? " · 失败 " + failN + " 次" : "")
+                    + (lastTs > 0 ? " · 最近 " + timeFull(lastTs) : "");
+            TextView kst = tv(statTxt, 10, failN > 0 ? C_AMBER : C_MUTED);
+            kst.setPadding(0, dp(4), 0, 0);
+            keyCard.addView(kst);
+        } catch (Throwable ignoredKst) { }
 
         LinearLayout kbtns = new LinearLayout(this);
         kbtns.setOrientation(LinearLayout.HORIZONTAL);
@@ -3987,8 +4012,55 @@ public class MainActivity extends Activity {
         final TextView cnt = tv("已选 0 / " + cap, 11, C_MUTED);
         cnt.setPadding(0, dp(8), 0, 0);
         box.addView(cnt);
+        // v3.8.25：条数一多手点太慢，给「全选 / 反选 / 清空勾选」
+        LinearLayout qbar = new LinearLayout(this);
+        qbar.setOrientation(LinearLayout.HORIZONTAL);
+        qbar.setPadding(0, dp(6), 0, 0);
+        box.addView(qbar);
         final TextView[] rowViews = new TextView[cap];
         final String[] label = new String[cap];
+        final Runnable syncCnt = new Runnable() {
+            @Override public void run() {
+                int n2 = 0;
+                for (boolean b : sel) if (b) n2++;
+                cnt.setText("已选 " + n2 + " / " + cap);
+                cnt.setTextColor(n2 > 0 ? C_GREEN_LT : C_MUTED);
+            }
+        };
+        final Runnable paint = new Runnable() {
+            @Override public void run() {
+                for (int i2 = 0; i2 < cap; i2++) {
+                    if (rowViews[i2] == null) continue;
+                    rowViews[i2].setText((sel[i2] ? "☑ " : "☐ ") + label[i2].substring(2));
+                    rowViews[i2].setTextColor(sel[i2] ? C_GREEN_LT : C_MUTED);
+                }
+                syncCnt.run();
+            }
+        };
+        TextView allBtn = linkBtn("全选", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                for (int i2 = 0; i2 < cap; i2++) sel[i2] = true;
+                paint.run();
+            }
+        });
+        allBtn.setTextSize(11);
+        qbar.addView(allBtn, new LinearLayout.LayoutParams(0, dp(34), 1f));
+        TextView invBtn = linkBtn("反选", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                for (int i2 = 0; i2 < cap; i2++) sel[i2] = !sel[i2];
+                paint.run();
+            }
+        });
+        invBtn.setTextSize(11);
+        qbar.addView(invBtn, new LinearLayout.LayoutParams(0, dp(34), 1f));
+        TextView noneBtn = linkBtn("清空勾选", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                for (int i2 = 0; i2 < cap; i2++) sel[i2] = false;
+                paint.run();
+            }
+        });
+        noneBtn.setTextSize(11);
+        qbar.addView(noneBtn, new LinearLayout.LayoutParams(0, dp(34), 1f));
         for (int i = 0; i < cap; i++) {
             String[] f = allRows.get(i).split("\\|", 6);
             String nm = f.length > 1 ? f[1] : "?";
@@ -4011,10 +4083,7 @@ public class MainActivity extends Activity {
                     sel[idx] = !sel[idx];
                     rowViews[idx].setText((sel[idx] ? "☑ " : "☐ ") + label[idx].substring(2));
                     rowViews[idx].setTextColor(sel[idx] ? C_GREEN_LT : C_MUTED);
-                    int n = 0;
-                    for (boolean b : sel) if (b) n++;
-                    cnt.setText("已选 " + n + " / " + cap);
-                    cnt.setTextColor(n > 0 ? C_GREEN_LT : C_MUTED);
+                    syncCnt.run();
                 }
             });
             rowViews[i] = r;
@@ -4184,6 +4253,11 @@ public class MainActivity extends Activity {
                 }
                 if (!allHit) continue;
             }
+            // v3.8.25：按签名密钥快捷筛
+            if (histKeyFp != null && histKeyFp.length() > 0) {
+                String k0 = c0.length > 0 ? c0[0] : "";
+                if (!k0.startsWith(histKeyFp)) continue;
+            }
             if (rangeMs > 0) {
                 long t0 = tsOf(l);
                 if (t0 > 0 && nowMs - t0 > rangeMs) continue;
@@ -4208,6 +4282,38 @@ public class MainActivity extends Activity {
         p.addView(rbar);
 
         LinearLayout filterBar = card();
+        // v3.8.25：多把钥匙混用时按钥匙筛——先从全量记录里收集出现的密钥（最多 3 个）
+        java.util.LinkedHashMap<String, Integer> keyCnt = new java.util.LinkedHashMap<String, Integer>();
+        for (String kl : allLines) {
+            String[] kf2 = kl.split("\\|", 6);
+            String kk = kf2.length > 0 ? kf2[0] : "";
+            if (kk.length() < 8) continue;
+            Integer cntK = keyCnt.get(kk);
+            keyCnt.put(kk, cntK == null ? 1 : cntK + 1);
+        }
+        if (keyCnt.size() > 1) {
+            LinearLayout kbar = new LinearLayout(this);
+            kbar.setOrientation(LinearLayout.HORIZONTAL);
+            kbar.setPadding(0, dp(8), 0, 0);
+            TextView allK = pill("🔑 全部钥匙", histKeyFp == null, new View.OnClickListener() {
+                @Override public void onClick(View v) { histKeyFp = null; render(PAGE_HISTORY); }
+            });
+            allK.setTextSize(11);
+            kbar.addView(allK, new LinearLayout.LayoutParams(0, dp(36), 1f));
+            int shown = 0;
+            for (final String kk : keyCnt.keySet()) {
+                if (shown >= 2) break;
+                String fp = kk.substring(0, 2) + ":" + kk.substring(2, 4) + ":" + kk.substring(4, 6) + ":" + kk.substring(6, 8);
+                TextView kp = pill("🔑 " + fp, kk.equals(histKeyFp), new View.OnClickListener() {
+                    @Override public void onClick(View v) { histKeyFp = kk; render(PAGE_HISTORY); }
+                });
+                kp.setTextSize(11);
+                kbar.addView(new View(this), new LinearLayout.LayoutParams(dp(6), dp(36)));
+                kbar.addView(kp, new LinearLayout.LayoutParams(0, dp(36), 1f));
+                shown++;
+            }
+            filterBar.addView(kbar);
+        }
         final EditText fFilter = input("按包名或产物名筛选（如 macang、signed；多个词用空格）", histFilter == null ? "" : histFilter);
         // v3.8.20：键盘上直接按搜索即筛选，不用再挪手指去点按钮
         fFilter.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
@@ -4359,8 +4465,13 @@ public class MainActivity extends Activity {
             head.addView(tm);
             c.addView(head);
 
-            TextView sub = tv(sizeText(size) + "   " + (apkSha.length() > 16 ? apkSha.substring(0, 16) + "…" : apkSha),
-                    11, C_MUTED);
+            // v3.8.25：行内带上签它的那把钥匙，多把钥匙混用时一眼能分
+            String kf0 = f[0] == null ? "" : f[0];
+            String keyTag = kf0.length() >= 8 ? (kf0.substring(0, 2) + ":" + kf0.substring(2, 4) + ":"
+                    + kf0.substring(4, 6) + ":" + kf0.substring(6, 8)) : kf0;
+            TextView sub = tv(sizeText(size) + "   " + (apkSha.length() > 16 ? apkSha.substring(0, 16) + "…" : apkSha)
+                    + (keyTag.length() > 0 ? "\n🔑 " + keyTag : ""), 11, C_MUTED);
+            sub.setLineSpacing(dp(2), 1f);
             sub.setPadding(0, dp(6), 0, 0);
             c.addView(sub);
 
@@ -4578,7 +4689,8 @@ public class MainActivity extends Activity {
                 if (orphans.isEmpty()) { toast("没有孤儿包，目录很干净"); return; }
                 shell("删除 " + orphans.size() + " 个孤儿包？",
                         "这些包在签名记录里找不到对应条目：\n" + listNames(orphans)
-                                + "\n删除不可恢复（不进回收站）。签名记录一条都不会动。",
+                                + "\n删除不可恢复（不进回收站）。签名记录一条都不会动。"
+                                + "\n删之前会先导一份「孤儿清理清单_时间.csv」到私钥目录，事后能查。",
                         null, "删除", 0, new Act() {
                             @Override public void run() { deleteOrphans(orphans); }
                         }, "取消").show();
@@ -4605,6 +4717,31 @@ public class MainActivity extends Activity {
     void deleteOrphans(java.util.List<String[]> rows) {
         Uri d2 = outDirUri();
         if (d2 == null) { toast("读不到私钥目录"); return; }
+        // v3.8.25：删之前先把这批文件名落成一个 CSV，事后能查「当初谁被删了」
+        String listFile = null;
+        try {
+            StringBuilder sb = new StringBuilder("删除时间,文件名,体积(字节),修改时间\n");
+            String stamp0 = timeFull(System.currentTimeMillis());
+            for (String[] r : rows) {
+                long sz0 = 0, mt0 = 0;
+                try { sz0 = Long.parseLong(r[1]); } catch (Throwable ignored1) { }
+                try { mt0 = Long.parseLong(r[2]); } catch (Throwable ignored2) { }
+                sb.append(stamp0).append(",\"")
+                  .append(r[0].replace("\"", "'")).append("\",")
+                  .append(sz0).append(",")
+                  .append(mt0 > 0 ? timeFull(mt0) : "").append("\n");
+            }
+            String fn0 = "孤儿清理清单_" + stamp().replace("-", "").replace(" ", "_").replace(":", "") + ".csv";
+            Uri f0 = childFile(d2, fn0);
+            if (f0 != null) {
+                java.io.OutputStream os0 = getContentResolver().openOutputStream(f0);
+                if (os0 != null) {
+                    os0.write(sb.toString().getBytes("UTF-8"));
+                    os0.close();
+                }
+                listFile = fn0;
+            }
+        } catch (Throwable ignoredList) { }
         int ok = 0, fail = 0;
         StringBuilder bad = new StringBuilder();
         for (String[] r : rows) {
@@ -4618,8 +4755,9 @@ public class MainActivity extends Activity {
                 if (bad.length() < 120) bad.append(r[0]).append("：").append(t.getMessage()).append("\n");
             }
         }
-        if (fail == 0) toast("已删除 " + ok + " 个孤儿包");
-        else errDialog("清理结果", "成功 " + ok + " 个，失败 " + fail + " 个。\n" + bad);
+        String tail = listFile == null ? "" : "\n清单已存：下载/码仓/私钥/" + listFile;
+        if (fail == 0) toast("已删除 " + ok + " 个孤儿包" + (listFile == null ? "" : "，清单已存"));
+        else errDialog("清理结果", "成功 " + ok + " 个，失败 " + fail + " 个。" + tail + "\n" + bad);
         render(PAGE_HISTORY);
     }
 
