@@ -476,6 +476,15 @@ public class RepoPage extends Page {
         tabs.add(discR);
 
         // v6.12.22：安全告警（Dependabot / Secret scanning，只读）
+        // v6.12.23：Projects v2（只有 GraphQL；原生只读列出，不做拖拽）
+        final RowItem projR = new RowItem(c);
+        projR.set("", "项目", "Projects v2 列表（看板拖拽仍留网页版）");
+        projR.setIcon("box");
+        projR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new ProjectsPage(host, full), false); }
+        };
+        tabs.add(projR);
+
         final RowItem secR = new RowItem(c);
         secR.set("", "安全", "依赖漏洞与密钥泄漏告警（原生只读，处置去网页版）");
         secR.setIcon("lock");
