@@ -19,6 +19,8 @@ import java.util.Map;
 public class MinePage extends Page {
 
     private Map<String, Object> me;
+    private int unread = -1;          // v6.12.0：未读通知数（-1 未取 / -2 取失败）
+    private boolean unreadBusy = false;
 
     public MinePage(NativeActivity h) {
         super(h);
@@ -30,7 +32,12 @@ public class MinePage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { me = null; loadMe(); }   // v6.6.0：我的页也能刷新
+        if ("refresh".equals(key)) {                            // v6.6.0：我的页也能刷新
+            me = null;
+            unread = -1;
+            loadMe();
+            loadUnread();
+        }
     }
 
     public View build() {
@@ -90,6 +97,34 @@ public class MinePage extends Page {
             public void onRow(RowItem it) { checkUpdate(it); }
         };
         set.add(upd);
+
+        // v6.12.0：更新清单全文（version / code / sha256 / 说明 / 与本机是不是同一份）
+        RowItem updInfo = new RowItem(c);
+        updInfo.set("", "更新清单（version.json）", "看线上写了什么，和本机包逐项比对");
+        updInfo.setIcon("info");
+        updInfo.right = "查看";
+        updInfo.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new UpdateInfoPage(host), false); }
+        };
+        set.add(updInfo);
+
+        // v6.12.0：原生通知
+        RowItem notify = new RowItem(c);
+        notify.set("", "通知", unread > 0 ? ("有 " + unread + " 条未读，点进去逐条标已读")
+                : (unread == 0 ? "没有未读通知" : (unread == -2 ? "取未读数失败（点进去重试）" : "正在取未读数…")));
+        notify.setIcon("bell");
+        notify.right = unread > 0 ? String.valueOf(unread) : "进入";
+        notify.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new NotifyPage(host), false); }
+        };
+        set.add(notify);
+
+        // v6.12.0：接口额度（每次请求自动记录 x-ratelimit-*）
+        RowItem rate = new RowItem(c);
+        rate.set("", "接口额度", GhApi.rateText());
+        rate.setIcon("server");
+        rate.arrow = false;
+        set.add(rate);
 
         RowItem s1 = new RowItem(c);
         s1.set("", "外观与主题", "深色 / 强调色 / 字号 / 密度");
@@ -153,7 +188,26 @@ public class MinePage extends Page {
         col.addView(about, new LinearLayout.LayoutParams(-1, -2));
 
         loadMe();
+        if (unread == -1 && !unreadBusy) loadUnread();
         return sv;
+    }
+
+    /** v6.12.0：未读通知数（进页面取一次；右上 ⟳ 会清缓存重取） */
+    private void loadUnread() {
+        unreadBusy = true;
+        GhApi.notifications(new GhApi.ListCb() {
+            public void ok(java.util.List<Map<String, Object>> list, boolean fromCache) {
+                unreadBusy = false;
+                unread = list.size();
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                unreadBusy = false;
+                unread = -2;
+                host.rebuild();
+            }
+        });
     }
 
     private String ver() {
