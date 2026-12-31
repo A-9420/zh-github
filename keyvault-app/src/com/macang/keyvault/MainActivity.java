@@ -150,6 +150,14 @@ public class MainActivity extends Activity {
     int histRange = 0;               // v3.8.21：记录页时间维度 0=全部 1=24h 2=7天
     String signOutExistHint = null;  // v3.8.21：同名产物已存在提示
     final java.util.Set<String> batchPickMemo = new java.util.HashSet<String>();  // v3.8.21：本进程内记住批量勾选
+    // v3.8.22：记录页刚删掉的一条（可在本页撤销）
+    String undoRow = null;
+    // v3.8.22：私钥目录体检结果缓存（null=未扫）
+    java.util.List<String[]> outAudit = null;
+    // v3.8.22：签名页「最近签过的源包」（最多 3 个，来自 prefs recentSrc）
+    java.util.List<String> recentSrc = new java.util.ArrayList<String>();
+    // v3.8.22：保险箱列表搜索词
+    String vaultQ = "";
     /** 保存目录授权已失效（系统回收），下次落盘前需重新授权 */
     boolean saveTreeBroken = false;
     String pendingPkg = null;
@@ -2017,14 +2025,69 @@ public class MainActivity extends Activity {
         p.addView(d);
 
         List<Vault.Entry> list = sortVaultEntries(vault.entries());
-        if (list.isEmpty()) {
+        final List<Vault.Entry> allVaultEntries = new java.util.ArrayList<Vault.Entry>(list);
+        // v3.8.22：保险箱条目多了以后按别名/类型搜一下，键盘回车即筛
+        if (list.size() > 4) {
+            LinearLayout sc = card();
+            final EditText q = input("搜索别名或类型（如 测试、密钥）；留空=全部", vaultQ);
+            q.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+            q.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent ev) {
+                    vaultQ = v.getText().toString().trim();
+                    render(PAGE_VAULT);
+                    return true;
+                }
+            });
+            sc.addView(q);
+            LinearLayout sb = new LinearLayout(this);
+            sb.setOrientation(LinearLayout.HORIZONTAL);
+            sb.setPadding(0, dp(8), 0, 0);
+            TextView go = pill("搜索", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { vaultQ = q.getText().toString().trim(); render(PAGE_VAULT); }
+            });
+            sb.addView(go, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            sb.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+            TextView cl = pill("清除", false, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    vaultQ = "";
+                    q.setText("");
+                    render(PAGE_VAULT);
+                }
+            });
+            sb.addView(cl, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            sc.addView(sb);
+            p.addView(sc, cardLp());
+            String qq = vaultQ == null ? "" : vaultQ.trim().toLowerCase(Locale.US);
+            if (qq.length() > 0) {
+                List<Vault.Entry> hits = new java.util.ArrayList<Vault.Entry>();
+                for (Vault.Entry en : allVaultEntries) {
+                    String hay = (en.name == null ? "" : en.name.toLowerCase(Locale.US)) + " "
+                            + (en.kind == null ? "" : en.kind.toLowerCase(Locale.US)) + " "
+                            + kindLabel(en.kind).toLowerCase(Locale.US);
+                    if (hay.contains(qq)) hits.add(en);
+                }
+                list = hits;
+            }
+        }
+        if (list.isEmpty() && allVaultEntries.size() > 0) {
+            LinearLayout e = card();
+            TextView t = tv("没有匹配「" + vaultQ + "」的条目。换个词，或点上面「清除」。", 12, C_MUTED);
+            t.setGravity(Gravity.CENTER);
+            e.addView(t);
+            p.addView(e, cardLp());
+            p.addView(groupTitle("共 " + allVaultEntries.size() + " 条 · 命中 0"));
+        } else if (!list.isEmpty()) {
+            p.addView(groupTitle(vaultQ != null && vaultQ.trim().length() > 0
+                    ? "共 " + allVaultEntries.size() + " 条 · 命中 " + list.size()
+                    : "共 " + list.size() + " 条"));
+        }
+        if (list.isEmpty() && allVaultEntries.size() == 0) {
             LinearLayout e = card();
             TextView t = tv("还没有条目", 13, C_MUTED);
             t.setGravity(Gravity.CENTER);
             e.addView(t);
             p.addView(e, cardLp());
-        } else {
-            p.addView(groupTitle("共 " + list.size() + " 条"));
+        } else if (!list.isEmpty()) {
             for (final Vault.Entry en : list) {
                 LinearLayout.LayoutParams lp = cardLp();
                 lp.topMargin = dp(6);
@@ -2501,6 +2564,26 @@ public class MainActivity extends Activity {
         keyCard.addView(kbtns);
         p.addView(keyCard, cardLp());
 
+        // v3.8.22：最近签过的源包，点一个直接选中（省得每次翻目录）
+        loadRecentSrc();
+        if (!recentSrc.isEmpty()) {
+            LinearLayout rcard = card();
+            rcard.addView(tv("🕘 最近签过的源包（点一个直接选中）", 11, C_MUTED));
+            for (final String rn : new java.util.ArrayList<String>(recentSrc)) {
+                TextView rb = pill("📦 " + rn, false, new View.OnClickListener() {
+                    @Override public void onClick(View v) { pickRecentSrc(rn); }
+                });
+                rb.setTextSize(12);
+                rb.setSingleLine(true);
+                rb.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                rb.setPadding(dp(10), 0, dp(10), 0);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, dp(40));
+                rlp.topMargin = dp(6);
+                rcard.addView(rb, rlp);
+            }
+            p.addView(rcard, cardLp());
+        }
+
         // ---- 选 APK ----
         LinearLayout step1 = card();
         step1.addView(sectionTitle("待签名的 APK"));
@@ -2747,20 +2830,155 @@ public class MainActivity extends Activity {
     }
 
     /** v3.8.21：同名产物在私钥目录里是否已存在——存在就返回「体积 · 时间」 */
-    String existingOutInfo(String fn) {
-        if (fn == null || savedTree() == null) return null;
+    /** v3.8.22：统一取「下载/码仓/私钥」目录 Uri；未授权或读不到返回 null */
+    Uri outDirUri() {
+        if (savedTree() == null) return null;
         try {
             Uri tree = Uri.parse(savedTree());
             String did = prefs().getString("saveDirId", null);
-            Uri d2;
-            if (did != null) {
-                d2 = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, did);
-            } else {
-                String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
-                Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
-                Uri d1 = SUB1.equals(docName(root)) ? root : childDir(root, SUB1);
-                d2 = childDir(d1, SUB2);
+            if (did != null) return android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, did);
+            String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
+            Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+            Uri d1 = SUB1.equals(docName(root)) ? root : childDir(root, SUB1);
+            return childDir(d1, SUB2);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    /** v3.8.22：源包目录「下载/码仓」（最近签过的源包从这里找回） */
+    Uri srcDirUri() {
+        if (savedTree() == null) return null;
+        try {
+            Uri tree = Uri.parse(savedTree());
+            String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
+            Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+            return SUB1.equals(docName(root)) ? root : childDir(root, SUB1);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    /** v3.8.22：列出私钥目录里的文件 [名, 体积, 修改时间] */
+    java.util.List<String[]> listOutFiles() {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        Uri d2 = outDirUri();
+        if (d2 == null) return out;
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(
+                    android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+                            d2, android.provider.DocumentsContract.getDocumentId(d2)),
+                    new String[]{android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            android.provider.DocumentsContract.Document.COLUMN_SIZE,
+                            android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED},
+                    null, null, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String nm = c.getString(0);
+                    if (nm == null) continue;
+                    out.add(new String[]{nm, String.valueOf(c.isNull(1) ? 0L : c.getLong(1)),
+                            String.valueOf(c.isNull(2) ? 0L : c.getLong(2))});
+                }
             }
+        } catch (Throwable ignored) {
+        } finally { if (c != null) c.close(); }
+        return out;
+    }
+
+    /** v3.8.22：把私钥目录里某个产物拉到 cache/out 再交给壳内 OutProvider 安装 */
+    void installOutFile(final String fn) {
+        if (savedTree() == null) { toast("还没授权保存目录，先去「签名 APK → 存到 下载/码仓/私钥」授权一次"); return; }
+        final Uri d2 = outDirUri();
+        if (d2 == null) { toast("读不到 下载/码仓/私钥"); return; }
+        final Uri f = childFile(d2, fn);
+        if (f == null) {
+            errDialog("目录里找不到这个包",
+                    "下载/码仓/私钥/" + fn + " 不在了。\n可能被删除、改名，或被系统清理掉了。\n"
+                            + "可以重新签一次，或到目录里确认实际文件名。");
+            return;
+        }
+        toast("正在读取 " + fn + " …");
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                byte[] data = readAll(f);
+                java.io.File dir = new java.io.File(getCacheDir(), "out");
+                if (!dir.exists()) dir.mkdirs();
+                for (java.io.File old : dir.listFiles()) {
+                    if (old.getName().toLowerCase(Locale.US).endsWith(".apk")) old.delete();
+                }
+                final java.io.File t = new java.io.File(dir, fn);
+                writeAll(t, data);
+                runOnUiThread(new Runnable() { @Override public void run() { installStaged(t, data); } });
+            } catch (final Throwable e) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    errDialog("读取产物失败", String.valueOf(e.getMessage()));
+                } });
+            }
+        } }).start();
+    }
+
+    /** v3.8.22：把 cache/out 里现成的 apk 交给安装器（与签名后直装同一套逻辑） */
+    void installStaged(final java.io.File f, byte[] data) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                toast("请把「允许来自此来源的应用」打开，返回后再点一次安装");
+                try {
+                    Intent s = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()));
+                    s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(s);
+                } catch (Throwable e) {
+                    errDialog("打不开授权页", "请手动到 设置 → 应用 → 码仓钥匙箱 → 安装未知应用。\n原始信息：" + e);
+                }
+                return;
+            }
+        } catch (Throwable ignored) { }
+        try {
+            Uri u = Uri.parse("content://com.macang.keyvault.out/out/" + Uri.encode(f.getName()));
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ApkMeta tm = metaOf(data);
+            if (tm != null && tm.err == null) {
+                pendingPkg = tm.pkg;
+                pendingFp = tm.cert;
+                pendingInstalling = true;
+                pendingSince = System.currentTimeMillis();
+                pendingAutoInstall = false;
+                pendingNotified = false;
+            }
+            persistPending();
+            startActivity(i);
+            toast("已交给系统安装器：" + f.getName());
+        } catch (final Throwable t) {
+            errDialog("拉起安装器失败",
+                    "本机可能没开启「安装未知应用」权限，或系统安装器不接受该文件。\n"
+                            + "可用「📂 打开产物目录」后用文件管理器点开安装。\n原始信息：" + t);
+        }
+    }
+
+    /** v3.8.22：记下最近签过的源包名（最多 3 个，持久化） */
+    void pushRecentSrc(String name) {
+        if (name == null || name.length() == 0) return;
+        if (recentSrc == null) recentSrc = new java.util.ArrayList<String>();
+        recentSrc.remove(name);
+        recentSrc.add(0, name);
+        while (recentSrc.size() > 3) recentSrc.remove(recentSrc.size() - 1);
+        StringBuilder sb = new StringBuilder();
+        for (String s : recentSrc) { if (sb.length() > 0) sb.append("\n"); sb.append(s); }
+        prefs().edit().putString("recentSrc", sb.toString()).apply();
+    }
+
+    void loadRecentSrc() {
+        if (recentSrc == null) recentSrc = new java.util.ArrayList<String>();
+        if (!recentSrc.isEmpty()) return;
+        String raw = prefs().getString("recentSrc", "");
+        for (String l : raw.split("\n")) if (l.trim().length() > 0) recentSrc.add(l.trim());
+    }
+
+    String existingOutInfo(String fn) {
+
+        if (fn == null || savedTree() == null) return null;
+        try {
+            Uri d2 = outDirUri();
+            if (d2 == null) return null;
             Uri f = childFile(d2, fn);
             if (f == null) return null;
             android.database.Cursor c = null;
@@ -2778,6 +2996,24 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    /** v3.8.22：从「下载/码仓」里找回上次签过的源包 */
+    void pickRecentSrc(String nm) {
+        Uri d1 = srcDirUri();
+        if (d1 == null) { toast("还没授权保存目录"); return; }
+        Uri f = childFile(d1, nm);
+        if (f == null) {
+            toast("「下载/码仓」里找不到 " + nm + "，已从最近列表移除");
+            loadRecentSrc();
+            recentSrc.remove(nm);
+            StringBuilder sb = new StringBuilder();
+            for (String s : recentSrc) { if (sb.length() > 0) sb.append("\n"); sb.append(s); }
+            prefs().edit().putString("recentSrc", sb.toString()).apply();
+            render(PAGE_SIGN);
+            return;
+        }
+        onSignSrcPicked(f);
+    }
+
     void onSignSrcPicked(Uri uri) {
         try {
             byte[] all = readAll(uri);
@@ -2788,6 +3024,8 @@ public class MainActivity extends Activity {
             }
             signSrcBytes = all;
             signSrcName = safeName(name);
+            // v3.8.22：记进「最近签过的源包」
+            pushRecentSrc(signSrcName);
             signOutExistHint = existingOutInfo(outNameFor(signSrcName));
             signOutBytes = null;
             signOutFp = null;
@@ -3618,6 +3856,40 @@ public class MainActivity extends Activity {
     LinearLayout buildHistoryPage() {
         LinearLayout p = pageBox();
         p.addView(tv("记录只存本机：文件名、大小、SHA-256 与时间；点一条看详情，可删记录（不删文件）。", 11, C_MUTED));
+        // v3.8.22：刚删掉的一条，本页顶部给一次撤销机会
+        if (undoRow != null) {
+            String un = "";
+            String[] uf = undoRow.split("\\|", 6);
+            if (uf.length > 1) un = uf[1];
+            LinearLayout uc = card();
+            uc.setBackground(bg(0xFF1B1512, dp(16), 0xFF6B4A1F, dp(1)));
+            TextView ut = tv("已删除记录：" + un, 12, C_AMBER);
+            uc.addView(ut);
+            TextView uh = tv("记录删了，文件没动。若删错了点下面撤销。", 11, C_MUTED);
+            uh.setPadding(0, dp(4), 0, 0);
+            uc.addView(uh);
+            LinearLayout ub = new LinearLayout(this);
+            ub.setOrientation(LinearLayout.HORIZONTAL);
+            ub.setPadding(0, dp(8), 0, 0);
+            TextView uBack = pill("↩ 撤销删除", false, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    String cur = vault.meta("releases", "");
+                    String row = undoRow;
+                    undoRow = null;
+                    vault.putMeta("releases", row + (cur.length() > 0 ? "\n" + cur : ""));
+                    toast("记录已恢复");
+                    render(PAGE_HISTORY);
+                }
+            });
+            ub.addView(uBack, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            ub.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+            TextView uDrop = pill("不用了", true, new View.OnClickListener() {
+                @Override public void onClick(View v) { undoRow = null; render(PAGE_HISTORY); }
+            });
+            ub.addView(uDrop, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            uc.addView(ub);
+            p.addView(uc, cardLp());
+        }
         String all = vault.meta("releases", "");
         final java.util.List<String> allLines = new java.util.ArrayList<String>();
         for (String l : all.split("\n")) if (l.trim().length() > 0) allLines.add(l);
@@ -3743,6 +4015,43 @@ public class MainActivity extends Activity {
         bar.addView(exp);
         p.addView(bar);
 
+        // v3.8.22：清空全部记录——先自动导出备份 CSV，再清
+        LinearLayout wipeBar = new LinearLayout(this);
+        wipeBar.setOrientation(LinearLayout.HORIZONTAL);
+        wipeBar.setGravity(Gravity.CENTER_VERTICAL);
+        wipeBar.setPadding(0, 0, 0, dp(4));
+        TextView wipeAll = linkDanger("清空全部记录", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                shell("清空全部签名记录？", "共 " + allLines.size() + " 条。\n"
+                                + (savedTree() != null ? "清空前会先自动导出「签名记录备份_<时间>.csv」到 下载/码仓/私钥。\n" : "")
+                                + "只清本机记录，已落盘的 APK 文件不动。",
+                        null, "备份并清空", 0, new Act() {
+                            @Override public void run() {
+                                if (savedTree() != null) {
+                                    StringBuilder sb = new StringBuilder("文件名,大小(B),SHA-256,时间,保存位置\n");
+                                    for (String l : allLines) {
+                                        String[] c = l.split("\\|", 6);
+                                        if (c.length < 5) continue;
+                                        sb.append("\"").append(c[1].replace("\"", "'")).append("\",")
+                                          .append(c[2]).append(",").append(c[3]).append(",")
+                                          .append(timeText(tsOf(l))).append(",下载/码仓/私钥/")
+                                          .append(outNameFor(c[1])).append("\n");
+                                    }
+                                    try { saveTextToFixed("签名记录备份_" + stamp() + ".csv", "text/csv", sb.toString()); }
+                                    catch (Throwable t) { errDialog("备份失败，已停止清空", String.valueOf(t.getMessage())); return; }
+                                }
+                                vault.putMeta("releases", "");
+                                undoRow = null;
+                                toast("已清空签名记录");
+                                render(PAGE_HISTORY);
+                            }
+                        }, "取消").show();
+            }
+        });
+        wipeAll.setTextSize(11);
+        wipeBar.addView(wipeAll);
+        p.addView(wipeBar);
+
         int n = 0;
         for (final String line : lines) {
             final String[] f = line.split("\\|", 6);
@@ -3777,23 +4086,38 @@ public class MainActivity extends Activity {
             act.setPadding(0, dp(8), 0, 0);
             // v3.8.18：每行都开同一个目录太冗余，这里改成「复制这个包的完整路径」
             final String rowPath = "/sdcard/Download/码仓/私钥/" + outNameFor(nm);
+            // v3.8.22：直接从记录里装这个包（先确认文件还在）
+            TextView inst = pill("📲 装这个包", false, new View.OnClickListener() {
+                @Override public void onClick(View v) { installOutFile(outNameFor(nm)); }
+            });
+            inst.setTextSize(12);
+            act.addView(inst, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            act.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
             // v3.8.19：从文字链接升成按钮，点起来更明确
             TextView open = pill("📋 复制完整路径", false, new View.OnClickListener() {
                 @Override public void onClick(View v) { copyText(rowPath); }
             });
             open.setTextSize(12);
             act.addView(open, new LinearLayout.LayoutParams(0, dp(40), 1f));
-            act.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
-            TextView del = linkDanger("删除记录", new View.OnClickListener() {
+            c.addView(act);
+
+            LinearLayout act2 = new LinearLayout(this);
+            act2.setOrientation(LinearLayout.HORIZONTAL);
+            act2.setGravity(Gravity.CENTER_VERTICAL);
+            act2.setPadding(0, dp(4), 0, 0);
+            TextView del = linkDanger("删除记录（可撤销）", new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    shell("删除这条记录？", nm + "\n只删本机记录，不删已落盘的文件。", null, "删除", 0, new Act() {
-                        @Override public void run() { deleteReleaseRow(line); render(PAGE_HISTORY); }
+                    shell("删除这条记录？", nm + "\n只删本机记录，不删已落盘的文件。\n删错了本页顶部可「↩ 撤销删除」。", null, "删除", 0, new Act() {
+                        @Override public void run() {
+                            undoRow = line;
+                            deleteReleaseRow(line);
+                            render(PAGE_HISTORY);
+                        }
                     }, "取消").show();
                 }
             });
-            del.setPadding(dp(16), dp(8), 0, dp(2));
-            act.addView(del);
-            c.addView(act);
+            act2.addView(del, new LinearLayout.LayoutParams(0, WRAP, 1f));
+            c.addView(act2);
 
             c.setClickable(true);
             c.setOnClickListener(new View.OnClickListener() {
@@ -3813,6 +4137,8 @@ public class MainActivity extends Activity {
 
         // v3.8.19：密钥使用日志——哪把密钥什么时候签了哪个包（纯本机，可导出）
         p.addView(buildSignLogCard(), cardLp());
+        // v3.8.22：私钥目录体检（孤儿产物可清理）
+        p.addView(buildOutAuditCard(), cardLp());
         return p;
     }
 
@@ -3841,6 +4167,118 @@ public class MainActivity extends Activity {
             }
             prefs().edit().putString("signlog", cut.toString()).apply();
         } catch (Throwable ignored) { }
+    }
+
+    /** v3.8.22：私钥目录体检——哪些产物已经没有签名记录（孤儿），可一键清理 */
+    LinearLayout buildOutAuditCard() {
+        LinearLayout c = card();
+        TextView h = tv("🧹 私钥目录体检", 13, C_TEXT);
+        h.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(h);
+        if (savedTree() == null) {
+            TextView e = tv("还没授权保存目录，体检要先知道包存在哪。", 11, C_MUTED);
+            e.setPadding(0, dp(6), 0, 0);
+            c.addView(e);
+            return c;
+        }
+        final java.util.List<String[]> files = listOutFiles();
+        final java.util.Set<String> known = new java.util.HashSet<String>();
+        for (String l : vault.meta("releases", "").split("\n")) {
+            String[] f = l.split("\\|", 6);
+            if (f.length > 1 && f[1].trim().length() > 0) known.add(outNameFor(f[1]));
+        }
+        int apkCount = 0;
+        final java.util.List<String[]> orphans = new java.util.ArrayList<String[]>();
+        for (String[] f : files) {
+            String nm = f[0];
+            if (nm == null || !nm.toLowerCase(Locale.US).endsWith(".apk")) continue;
+            apkCount++;
+            if (!known.contains(nm)) orphans.add(f);
+        }
+        TextView sum = tv("目录里 " + apkCount + " 个 APK · 与记录对得上 " + (apkCount - orphans.size())
+                + " 个 · 孤儿 " + orphans.size() + " 个", 11, orphans.isEmpty() ? C_MUTED : C_AMBER);
+        sum.setPadding(0, dp(6), 0, 0);
+        c.addView(sum);
+        TextView note = tv("孤儿 = 目录里有这个包，但签名记录里找不到它（可能是手推进去的、记录被删过、或更早版本留下的）。", 10, C_MUTED);
+        note.setPadding(0, dp(4), 0, 0);
+        note.setLineSpacing(dp(2), 1f);
+        c.addView(note);
+
+        int shown = 0;
+        for (String[] f : orphans) {
+            if (shown >= 6) break;
+            long sz0 = 0, mt0 = 0;
+            try { sz0 = Long.parseLong(f[1]); } catch (Throwable ignored) { }
+            try { mt0 = Long.parseLong(f[2]); } catch (Throwable ignored2) { }
+            TextView r = tv("· " + f[0] + "\n    " + sizeText(sz0) + (mt0 > 0 ? " · " + timeFull(mt0) : ""), 11, C_MUTED);
+            r.setPadding(0, dp(6), 0, 0);
+            r.setLineSpacing(dp(2), 1f);
+            c.addView(r);
+            shown++;
+        }
+        if (orphans.size() > shown) {
+            TextView more = tv("… 还有 " + (orphans.size() - shown) + " 个，清理时会一并删。", 10, C_MUTED);
+            more.setPadding(0, dp(4), 0, 0);
+            c.addView(more);
+        }
+
+        LinearLayout act = new LinearLayout(this);
+        act.setOrientation(LinearLayout.HORIZONTAL);
+        act.setPadding(0, dp(10), 0, 0);
+        TextView rescan = pill("🔄 重新扫描", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { render(PAGE_HISTORY); }
+        });
+        rescan.setTextSize(12);
+        act.addView(rescan, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        act.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView clean = pill("🗑 删掉孤儿包", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (orphans.isEmpty()) { toast("没有孤儿包，目录很干净"); return; }
+                shell("删除 " + orphans.size() + " 个孤儿包？",
+                        "这些包在签名记录里找不到对应条目：\n" + listNames(orphans)
+                                + "\n删除不可恢复（不进回收站）。签名记录一条都不会动。",
+                        null, "删除", 0, new Act() {
+                            @Override public void run() { deleteOrphans(orphans); }
+                        }, "取消").show();
+            }
+        });
+        clean.setTextSize(12);
+        act.addView(clean, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        c.addView(act);
+        return c;
+    }
+
+    String listNames(java.util.List<String[]> rows) {
+        StringBuilder sb = new StringBuilder();
+        int n = 0;
+        for (String[] r : rows) {
+            if (n >= 8) { sb.append("… 共 ").append(rows.size()).append(" 个"); break; }
+            if (sb.length() > 0) sb.append("\n");
+            sb.append("· ").append(r[0]);
+            n++;
+        }
+        return sb.toString();
+    }
+
+    void deleteOrphans(java.util.List<String[]> rows) {
+        Uri d2 = outDirUri();
+        if (d2 == null) { toast("读不到私钥目录"); return; }
+        int ok = 0, fail = 0;
+        StringBuilder bad = new StringBuilder();
+        for (String[] r : rows) {
+            try {
+                Uri f = childFile(d2, r[0]);
+                if (f == null) { fail++; continue; }
+                android.provider.DocumentsContract.deleteDocument(getContentResolver(), f);
+                ok++;
+            } catch (Throwable t) {
+                fail++;
+                if (bad.length() < 120) bad.append(r[0]).append("：").append(t.getMessage()).append("\n");
+            }
+        }
+        if (fail == 0) toast("已删除 " + ok + " 个孤儿包");
+        else errDialog("清理结果", "成功 " + ok + " 个，失败 " + fail + " 个。\n" + bad);
+        render(PAGE_HISTORY);
     }
 
     LinearLayout buildSignLogCard() {
