@@ -34,6 +34,7 @@ public class PullPage extends Page {
     private List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
     private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
+    private boolean pullBusy = false;    // v6.12.6：关闭/重开在途
     private String err = "";
 
     public PullPage(NativeActivity h, String full, int num) {
@@ -45,6 +46,8 @@ public class PullPage extends Page {
     public String title() { return "#" + num; }
 
     public String subtitle() { return full; }
+
+    public String path() { return "#/ghx/repo/" + full + "/pull/" + num; }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -119,6 +122,25 @@ public class PullPage extends Page {
         t3.divider = false;
         head.add(t3);
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.6：关闭 / 重开（PATCH /pulls/{n}）；已合并的不给重开按钮，避免点了必失败
+        if (!merged) {
+            final boolean isOpen = "open".equals(stateS);
+            RowItem stRow = new RowItem(c);
+            stRow.set("", isOpen ? "关闭这个合并请求" : "重新打开",
+                    isOpen ? "关闭后仍可评论，随时可重开" : "重新变成进行中");
+            stRow.setIcon(isOpen ? "close" : "refresh");
+            stRow.right = pullBusy ? "处理中" : (isOpen ? "关闭" : "重开");
+            stRow.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { toggleState(isOpen ? "closed" : "open"); }
+            };
+            col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+            GroupCard stG = new GroupCard(c);
+            stG.title("", -1, false, false);
+            stG.head.setVisibility(View.GONE);
+            stG.add(stRow);
+            col.addView(stG, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         if (files.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
@@ -199,6 +221,27 @@ public class PullPage extends Page {
         tail.add(web);
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
         return sv;
+    }
+
+    /** v6.12.6：关闭 / 重开合并请求 */
+    private void toggleState(final String want) {
+        if (pullBusy) { host.toast("上一请求还在跑"); return; }
+        pullBusy = true;
+        host.rebuild();
+        GhApi.setPullState(full, num, want, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                pullBusy = false;
+                pull = item;
+                host.toast("open".equals(want) ? "已重新打开" : "已关闭");
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                pullBusy = false;
+                host.toast("操作失败：" + GhApi.errText(code, msg));
+                host.rebuild();
+            }
+        });
     }
 
     private void load() {
