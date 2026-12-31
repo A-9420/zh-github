@@ -304,6 +304,34 @@ public class NativeActivity extends Activity {
             case NativeRouter.NEWREPO:
                 open(new NewRepoPage(this), false);
                 break;
+            // v6.12.1：已原生化域的深链，直接进原生页，不再绕网页版
+            case NativeRouter.STARS:
+                open(new com.macang.app.page.StarredPage(this), false);
+                break;
+            case NativeRouter.SEARCH:
+                open(new com.macang.app.page.SearchPage(this, ""), false);
+                break;
+            case NativeRouter.NOTIFY:
+                open(new com.macang.app.page.NotifyPage(this), false);
+                break;
+            case NativeRouter.UPDATES:
+                open(new com.macang.app.page.UpdateInfoPage(this), false);
+                break;
+            case NativeRouter.USER:
+                open(new com.macang.app.page.UserPage(this, r.owner), false);
+                break;
+            case NativeRouter.ISSUES:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.IssuesPage(this, r.full), false);
+                break;
+            case NativeRouter.COMMITS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.CommitsPage(this, r.full), false);
+                break;
+            case NativeRouter.PULLS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.PullsPage(this, r.full), false);
+                break;
             default:
                 openWeb(r.hash);
         }
