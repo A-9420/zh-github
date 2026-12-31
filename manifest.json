@@ -1,40 +1,45 @@
 {
  "project": "码仓",
- "version": "6.12.15",
- "versionCode": 126,
- "path": "根目录/码仓/v6.12.15/",
+ "version": "6.12.16",
+ "versionCode": 127,
+ "path": "根目录/码仓/v6.12.16/",
  "lanzouFolderId": "14432868",
- "uploadedAt": "2026-12-31T14:33:00+08:00",
+ "uploadedAt": "2026-12-31T14:50:00+08:00",
  "github": {
   "repo": "A-9420/zh-github",
-  "dir": "项目工程/码仓/版本迭代记录/v6.12.15/",
+  "dir": "项目工程/码仓/版本迭代记录/v6.12.16/",
   "commit": "",
   "versionJsonCommit": "",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.15"
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.16"
  },
  "apk": {
-  "name": "macang-v6.12.15-native.apk",
-  "version": "6.12.15",
-  "code": 126,
+  "version": "6.12.16",
+  "code": 127,
   "date": "2026-12-31",
   "minVersion": "6.10.0",
   "force": false,
-  "note": "v6.12.15：议题标签与指派真下发、仓库最近动态卡、通知只我参与、整文件复制、令牌权限自检、日志码型过滤",
-  "apk": "https://aka.doubaocdn.com/s/DGwVp3YKKJ",
-  "apk_name": "macang-v6.12.15-native.apk",
-  "size": 578681,
-  "sha256": "a5f623f0d4783e508f00ff1cc0bc2c37b6f2566954cc8964844dadbff0d70c16",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.15",
-  "url": "https://aka.doubaocdn.com/s/DGwVp3YKKJ",
+  "note": "v6.12.16：锁定对话 / 重跑失败任务 / 按 ref 看历史文件 / 单条线程订阅 / 离线草稿箱 / 日志导出分享",
+  "apk": "https://aka.doubaocdn.com/s/oFoNXDQ9IO",
+  "apk_name": "macang-v6.12.16-native.apk",
+  "size": 586873,
+  "sha256": "ff367b9a270f0663b183a8a9593868371ce2575bad33f644c49e7a59cdc9c9d7",
+  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.16",
+  "url": "https://aka.doubaocdn.com/s/oFoNXDQ9IO",
   "notes": [
-   "议题/PR 标签与指派真下发：PUT /labels 全量替换、POST / DELETE /assignees",
-   "仓库页「这个仓库最近在干什么」：最近 3 条提交 + 最近 3 条未关闭议题",
-   "通知页「只我参与」走 participating=true；「指派给我的」如实指向 issue ?filter=assigned",
-   "文件预览拆出「复制整份文件」与「复制第 N…M 行」两个入口",
-   "设置页令牌权限自检：账号、scope 清单、偏大范围标红、缺失常用权限提示",
-   "接口日志二级过滤：全部 / 只看 4xx / 只看 5xx / 只看网络异常"
+   "议题/PR 锁定与解锁对话（PUT/DELETE /issues/{n}/lock，PR 同端点）",
+   "运行记录重跑最近一次失败的运行（只重跑失败 job）",
+   "提交详情文件行按该 commit 的 ref 打开那一刻的文件",
+   "通知详情单条线程订阅/退订，与整仓静音分层",
+   "离线草稿箱：评论与新建议题本机落盘，切页断网不丢",
+   "接口日志导出 txt 并走系统分享面板"
   ],
-  "native": true
+  "native": true,
+  "name": "macang-v6.12.16-native.apk"
+ },
+ "assets": {
+  "apk": "macang-v6.12.16-native.apk",
+  "size": 586873,
+  "sha256": "ff367b9a270f0663b183a8a9593868371ce2575bad33f644c49e7a59cdc9c9d7"
  },
  "keyvault": {
   "version": "v3.8.34",
@@ -44,11 +49,6 @@
   "sha256": "dc220201e08fc85deafb842f35d6f18bc50cdb6fcb6dc60d0e9b3d2acec68def",
   "url": "https://aka.doubaocdn.com/s/cZL5rzuyPH",
   "uploadedAt": "2026-12-31T12:15:00+08:00"
- },
- "assets": {
-  "apk": "macang-v6.12.12-native.apk",
-  "size": 554105,
-  "sha256": "958e94e8e9afdd1449ac8a69177aea1551120eedc150490f3d43ea36a40c1727"
  },
  "keyvaultNote": "v3.8.13–v3.8.23：选包即体检 / 批量 App 内勾选 / 签名记录页与 CSV / 签完给「打开 App」/ 安装包绝对路径 / 装法说明 / 批量预检三分类 / 记录页筛选（持久化+回车即筛+时间维度）/ 密钥使用日志（状态+失败原因+全量页+按密钥汇总）/ 钥匙签过什么反查 / 同名产物预警 / 批量勾选记忆 / 导出名带时间戳 / 记录行直接装包 / 删除可撤销 / 目录体检（含同名内容不符）/ 最近源包快捷 / 保险箱搜索+类型筛 / 清空前自动备份且可整批恢复；v3.8.28：批量装包队列 / 同名不符移入备份 / 目录实况 / 日志按视图导出 / 关于页本机自检；v3.8.29：批量装包进度条与中止 / .bak 备份管理 / 装包按钮三态配色 / 日志只看失败 / 一键跑修复；v3.8.30：批量装包汇总与回执 CSV / 备份全量恢复删除 / 记录按安装状态筛 / 只看失败汇总口径 / 自检加签名方案；v3.8.31：安装回执汇总页 / 视图导出带安装状态 / 备份排序分页 / 失败原因分类 / 目录可写实测；v3.8.32：回执排序与清理 / 记录排序开关 / 备份勾选批处理 / 失败第五类+导出末列 / 探针残留清理；v3.8.33：回执导出与容量提示 / 记录排序第四档持久化 / 备份排序与勾选记忆 / 按原因去处理 / 诊断 txt；v3.8.34：回执按天裁旧 / 排序按钥匙与方向 / 备份关键字过滤 / 失败Top3卡 / 诊断附现状"
 }
