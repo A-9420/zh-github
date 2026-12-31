@@ -454,6 +454,14 @@ public class NativeActivity extends Activity {
                 open(new com.macang.app.page.LabelsPage(this, r.full), false);
                 break;
             case NativeRouter.FILES:
+                // v6.12.19：目录页不支持任意 ref（分支浏览），带 ref 一律交回网页版。
+                // 这是 v6.12.18 剥 query 引入的连带回归：剥完之后 tail 又变回 "code"，
+                // 原生目录页会静默吃掉 ref，打开的还是默认分支。
+                if (com.macang.app.router.NativeRouter.param(r.query, "ref").length() > 0) {
+                    openWeb("#/ghx/" + r.full + "/code?ref="
+                            + android.net.Uri.encode(com.macang.app.router.NativeRouter.param(r.query, "ref")));
+                    break;
+                }
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.FilesPage(this, r.full, r.path), false);
                 break;
