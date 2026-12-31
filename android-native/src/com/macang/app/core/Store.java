@@ -77,6 +77,62 @@ public final class Store {
                 : bytes + " B");
     }
 
+    /** v6.12.3：按模块分组的缓存（组名 → {条数, 字节}），缓存管理页用 */
+    public java.util.Map<String, long[]> cacheGroups() {
+        java.util.LinkedHashMap<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        for (java.util.Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+            String k = e.getKey();
+            if (!k.startsWith("mc-cache:")) continue;
+            String g = groupOf(k.substring("mc-cache:".length()));
+            long[] v = out.get(g);
+            if (v == null) { v = new long[]{0, 0}; out.put(g, v); }
+            v[0]++;
+            Object val = e.getValue();
+            if (val instanceof String) v[1] += ((String) val).length();
+        }
+        return out;
+    }
+
+    /** 带缓存的 key 前缀 → 人话模块名（前缀来自 GhApi 各接口的 cacheKey） */
+    public static String groupOf(String key) {
+        if (key.startsWith("myrepos")) return "我的仓库";
+        if (key.startsWith("urepos")) return "用户仓库";
+        if (key.startsWith("orgrepos")) return "组织仓库";
+        if (key.startsWith("collab")) return "协作仓库";
+        if (key.startsWith("repo:")) return "仓库详情";
+        if (key.startsWith("rel:")) return "发布列表";
+        if (key.startsWith("trend")) return "热门";
+        if (key.startsWith("stars")) return "星标";
+        if (key.startsWith("user:")) return "用户资料";
+        if (key.startsWith("cmts")) return "提交列表";
+        if (key.startsWith("pulls")) return "合并请求";
+        if (key.startsWith("pfiles")) return "合并改动";
+        if (key.startsWith("issue:")) return "问题详情";
+        if (key.startsWith("icmt")) return "问题评论";
+        if (key.startsWith("commit:")) return "提交详情";
+        if (key.startsWith("uev")) return "用户动态";
+        if (key.startsWith("orgs")) return "组织";
+        if (key.startsWith("me")) return "我的资料";
+        if (key.startsWith("collab")) return "协作仓库";
+        if (key.startsWith("gists")) return "代码片段";
+        if (key.startsWith("csearch")) return "代码搜索";
+        if (key.startsWith("cols")) return "协作者";
+        return "其它";
+    }
+
+    /** 只清某一模块的缓存（键与 at 一起清，避免时间戳孤儿） */
+    public void clearCacheGroup(String group) {
+        SharedPreferences.Editor e = sp.edit();
+        for (String k : sp.getAll().keySet()) {
+            if (!k.startsWith("mc-cache:")) continue;
+            String key = k.substring("mc-cache:".length());
+            if (!groupOf(key).equals(group)) continue;
+            e.remove(k);
+            e.remove("mc-cache-at:" + key);
+        }
+        e.apply();
+    }
+
     public void clearCache() {
         SharedPreferences.Editor e = sp.edit();
         for (String k : sp.getAll().keySet()) {
