@@ -16,11 +16,13 @@ import com.macang.app.core.CrashGuard;
 import com.macang.app.core.Secret;
 import com.macang.app.core.Store;
 import com.macang.app.core.Theme;
+import com.macang.app.ui.NetBanner;
 import com.macang.app.page.CloudPage;
 import com.macang.app.page.HomePage;
 import com.macang.app.page.LoginPage;
 import com.macang.app.page.MinePage;
 import com.macang.app.page.NewRepoPage;
+import com.macang.app.page.UserPage;
 import com.macang.app.page.Page;
 import com.macang.app.page.ReleasesHubPage;
 import com.macang.app.page.ReleasesPage;
@@ -44,6 +46,7 @@ import java.util.List;
 public class NativeActivity extends Activity {
 
     private TopBar top;
+    private NetBanner netBar;
     private FrameLayout content;
     private BottomNav nav;
     private Theme theme;
@@ -75,6 +78,17 @@ public class NativeActivity extends Activity {
             public void onAction(String key) { dispatchAction(key); }
         };
 
+        // v6.12.2：顶栏下挂离线横幅（断网才显示，点一下统一重试）
+        netBar = new NetBanner(this);
+        netBar.setVisibility(View.GONE);
+        netBar.onRetry = new NetBanner.OnRetry() {
+            public void onRetry() {
+                syncNetBanner();
+                if (com.macang.app.core.Net.isOnline(NativeActivity.this)) rebuild();
+                else toast("还是没连上，先开一下网络");
+            }
+        };
+
         content = new FrameLayout(this);
         nav = new BottomNav(this);
         nav.onTab = new BottomNav.OnTab() {
@@ -82,6 +96,7 @@ public class NativeActivity extends Activity {
         };
 
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(netBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
@@ -93,6 +108,14 @@ public class NativeActivity extends Activity {
             switchTab(0);
         }
         handleIntent(getIntent());
+    }
+
+    /** 只在断网时占位；联网立刻收起，绝不留一条空白把内容往下推 */
+    public void syncNetBanner() {
+        if (netBar == null) return;
+        boolean on = com.macang.app.core.Net.isOnline(this);
+        netBar.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (!on) netBar.setText(com.macang.app.core.Net.offlineText());
     }
 
     public Theme theme() { return theme; }
@@ -147,6 +170,7 @@ public class NativeActivity extends Activity {
         for (String a : p.actions()) top.act(a);
         nav.setVisibility(p instanceof LoginPage ? View.GONE : View.VISIBLE);
         nav.setCurrent(curTab);
+        syncNetBanner();
         try { p.onShown(); } catch (Throwable ignored) { }
     }
 
@@ -179,6 +203,7 @@ public class NativeActivity extends Activity {
         for (String a : p.actions()) top.act(a);
         top.invalidate();
         nav.invalidate();
+        syncNetBanner();
     }
 
     public boolean goBack() {
@@ -252,6 +277,7 @@ public class NativeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        syncNetBanner();                 // v6.12.2：回到前台先看网络，断了就先挂横幅
         try {
             Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
             if (p != null) p.onShown();
@@ -331,6 +357,23 @@ public class NativeActivity extends Activity {
             case NativeRouter.PULLS:
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.PullsPage(this, r.full), false);
+                break;
+            // v6.12.2：详情页深链
+            case NativeRouter.ISSUE_DETAIL:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.IssuePage(this, r.full, r.no), false);
+                break;
+            case NativeRouter.PULL_DETAIL:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.PullPage(this, r.full, r.no), false);
+                break;
+            case NativeRouter.COMMIT_DETAIL:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.CommitPage(this, r.full, r.sha), false);
+                break;
+            case NativeRouter.EVENTS:
+                if (r.owner.length() > 0) open(new UserPage(this, r.owner), false);
+                open(new com.macang.app.page.EventsPage(this, r.owner), false);
                 break;
             default:
                 openWeb(r.hash);
