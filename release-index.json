@@ -1,7 +1,14 @@
 {
   "updated": "2026-12-31",
-  "note": "Projects v2 只读列表；SSH 公钥只读；我的资料一屏；代码搜索加 language:/path: 修饰；新页深链兜底",
+  "note": "真机 v6.12.23 验收抓到 5 个缺陷全修：repo 深链归原生、自绘行无障碍、H5 兜底单实例、额度重置单位、包列表按类型拉",
   "items": [
+    {
+      "tag": "v6.12.24",
+      "name": "macang-v6.12.24-native.apk",
+      "size": 615545,
+      "sha256": "b7fad4a861f1b5b68a27397bddfda0c1f93dabeac0d29963553020856cc92b6a",
+      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.24/macang-v6.12.24-native.apk"
+    },
     {
       "tag": "v6.12.23",
       "name": "macang-v6.12.23-native.apk",
