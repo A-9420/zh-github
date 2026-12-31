@@ -449,21 +449,19 @@ public class NativeActivity extends Activity {
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.BranchesPage(this, r.full), false);
                 break;
+            case NativeRouter.MILESTONE:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.MilestonePage(this, r.full), false);
+                break;
             case NativeRouter.LABELS:
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.LabelsPage(this, r.full), false);
                 break;
             case NativeRouter.FILES:
-                // v6.12.19：目录页不支持任意 ref（分支浏览），带 ref 一律交回网页版。
-                // 这是 v6.12.18 剥 query 引入的连带回归：剥完之后 tail 又变回 "code"，
-                // 原生目录页会静默吃掉 ref，打开的还是默认分支。
-                if (com.macang.app.router.NativeRouter.param(r.query, "ref").length() > 0) {
-                    openWeb("#/ghx/" + r.full + "/code?ref="
-                            + android.net.Uri.encode(com.macang.app.router.NativeRouter.param(r.query, "ref")));
-                    break;
-                }
+                // v6.12.20：目录页原生支持任意 ref —— v6.12.19 的「带 ref 交回网页版」是补丁，已撤
                 open(new RepoPage(this, r.full), false);
-                open(new com.macang.app.page.FilesPage(this, r.full, r.path), false);
+                open(new com.macang.app.page.FilesPage(this, r.full, r.path,
+                        com.macang.app.router.NativeRouter.param(r.query, "ref")), false);
                 break;
             case NativeRouter.FILE_VIEW:
                 open(new RepoPage(this, r.full), false);
