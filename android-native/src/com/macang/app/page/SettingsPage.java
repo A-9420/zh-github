@@ -184,6 +184,14 @@ public class SettingsPage extends Page {
         r1.subLines(2);
         run.add(r1);
 
+        RowItem r0 = new RowItem(c);            // v6.12.7：一屏总览（额度/缓存分组/线程池/版本）
+        r0.set("", "缓存与额度总览", "额度剩余与重置、缓存分组、线程池、版本一屏看完");
+        r0.setIcon("bolt");
+        r0.right = "查看";
+        r0.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new StatusPage(host), false); }
+        };
+        run.add(r0);
         RowItem r2 = new RowItem(c);            // v6.12.3：点进去按模块清，不再只有一个全清
         r2.set("", "缓存快照", store.cacheStat() + "　·　点进去按模块清");
         r2.setIcon("broom");
