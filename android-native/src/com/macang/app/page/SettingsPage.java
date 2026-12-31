@@ -519,6 +519,81 @@ public class SettingsPage extends Page {
         logLp.topMargin = Ui.dpi(c, 12);
         col.addView(logCard, logLp);
 
+        // ===== v6.12.26 调试区（「我的 → 关于」连点 5 次才出现，默认不显示） =====
+        final com.macang.app.core.Store dst = com.macang.app.core.Store.get(host);
+        if (dst.b("macang-dev-unlocked", false)) {
+            col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+            GroupCard dev = new GroupCard(c);
+            dev.title("调试（连点「关于」5 次解锁）", -1, false, false);
+
+            boolean mock = com.macang.app.net.GhApi.mockRate();
+            RowItem dm1 = new RowItem(c);
+            dm1.set("", "模拟额度耗尽", "打开后按「剩余 0」处理：列表页直接给恢复时刻、不再空发请求。只影响本机判断，不动真实额度");
+            dm1.setIcon("bolt");
+            dm1.setRole("toggle");
+            dm1.setToggle(mock);
+            dm1.right = mock ? "已开" : "已关";
+            dm1.subLines(2);
+            dm1.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    com.macang.app.core.Store s2 = com.macang.app.core.Store.get(host);
+                    boolean next = !com.macang.app.net.GhApi.mockRate();
+                    s2.setB("macang-mock-rate", next);
+                    host.toast(next ? "已开：列表页将按额度耗尽处理" : "已关：恢复正常请求");
+                    host.rebuild();
+                }
+            };
+            dev.add(dm1);
+
+            java.io.File cf = new java.io.File(host.getFilesDir(), com.macang.app.MainActivity.CRASH_FILE);
+            long csz = cf.exists() ? cf.length() : 0;
+            RowItem dm2 = new RowItem(c);
+            dm2.set("", "崩溃日志", csz == 0 ? "还没有崩溃记录"
+                    : "crash.log " + csz + " 字节，点行复制全文（版本 / 路由 / 页面 / 最近请求 / 堆栈）");
+            dm2.setIcon("info");
+            dm2.right = csz == 0 ? "" : "复制";
+            dm2.subLines(2);
+            dm2.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    java.io.File f2 = new java.io.File(host.getFilesDir(), com.macang.app.MainActivity.CRASH_FILE);
+                    if (!f2.exists()) { host.toast("还没有崩溃记录"); return; }
+                    try {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        java.io.FileInputStream fi = new java.io.FileInputStream(f2);
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = fi.read(buf)) > 0) bo.write(buf, 0, n);
+                        fi.close();
+                        String txt = new String(bo.toByteArray(), "UTF-8");
+                        android.content.ClipboardManager cm =
+                                (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-crash", txt));
+                        host.toast("崩溃日志已复制（" + txt.length() + " 字）");
+                    } catch (Throwable e) {
+                        host.toast("读取失败：" + e.getMessage());
+                    }
+                }
+            };
+            dev.add(dm2);
+
+            RowItem dm3 = new RowItem(c);
+            dm3.set("", "关闭调试开关", "隐藏这一组，需要时再连点「关于」5 次");
+            dm3.setIcon("broom");
+            dm3.right = "关闭";
+            dm3.subLines(2);
+            dm3.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    com.macang.app.core.Store s3 = com.macang.app.core.Store.get(host);
+                    s3.setB("macang-dev-unlocked", false);
+                    s3.setB("macang-mock-rate", false);
+                    host.toast("调试开关已关");
+                    host.rebuild();
+                }
+            };
+            dev.add(dm3);
+
+            col.addView(dev, new LinearLayout.LayoutParams(-1, -2));
+        }
         return sv;
     }
 
