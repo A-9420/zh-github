@@ -1,0 +1,189 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 单条提交详情（原生，v6.12.2）。
+ *
+ * 定位到的缺陷：v6.12.1 的 CommitsPage 点一条就 openWeb；而「这次提交改了什么」的正解不是看 diff 文本，
+ * 而是先看统计：几个文件、+a/-d、谁提交的、什么时候。GitHub 的 /commits/{sha} 一次就带回 files[]，
+ * 原生直接列出来，省掉整个 WebView 启动；真要逐行 diff 再交回网页版。
+ */
+public class CommitPage extends Page {
+
+    private final String full;
+    private final String sha;
+    private Map<String, Object> commit;
+    private boolean busy = false;
+    private String err = "";
+
+    public CommitPage(NativeActivity h, String full, String sha) {
+        super(h);
+        this.full = full;
+        this.sha = sha;
+    }
+
+    public String title() { return sha.length() >= 7 ? "提交 " + sha.substring(0, 7) : "提交"; }
+
+    public String subtitle() { return full; }
+
+    public String[] actions() { return new String[]{"refresh", "theme"}; }
+
+    public void onAction(String key) {
+        if ("refresh".equals(key)) { commit = null; err = ""; host.rebuild(); }
+    }
+
+    public View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        if (commit == null) {
+            if (!busy) load();
+            TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取提交…");
+            tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+            col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+            if (err.length() > 0) {
+                TextView b = Ui.button(c, th, "再试一次");
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { commit = null; host.rebuild(); }
+                });
+                col.addView(b, new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
+            }
+            return sv;
+        }
+
+        Map<String, Object> cm = Json.obj(commit.get("commit"));
+        Map<String, Object> au = Json.obj(cm.get("author"));
+        Map<String, Object> gh = Json.obj(commit.get("author"));
+        String msg = Json.str(cm, "message");
+        int nl = msg.indexOf('\n');
+        String first = nl >= 0 ? msg.substring(0, nl) : msg;
+        String rest = nl >= 0 ? msg.substring(nl + 1).trim() : "";
+        String who = Json.str(gh, "login");
+        if (who.length() == 0) who = Json.str(au, "name");
+        String date = Json.str(au, "date");
+        List<Object> fl = Json.arr(commit.get("files"));
+        Map<String, Object> stats = Json.obj(commit.get("stats"));
+        int add = Json.i(stats, "additions", 0);
+        int del = Json.i(stats, "deletions", 0);
+
+        GroupCard head = new GroupCard(c);
+        head.title("", -1, false, false);
+        head.head.setVisibility(View.GONE);
+
+        RowItem t1 = new RowItem(c);
+        t1.set("", first.length() > 0 ? first : "（无提交信息）",
+                (sha.length() >= 7 ? sha.substring(0, 7) : sha) + "　·　" + who
+                        + (date.length() >= 10 ? "　·　" + date.substring(0, 10) : ""));
+        t1.setIcon("commit");
+        t1.arrow = false;
+        t1.subLines(2);
+        head.add(t1);
+
+        RowItem t2 = new RowItem(c);
+        t2.set("", "改动合计", "+" + add + "  -" + del + "　·　" + fl.size() + " 个文件");
+        t2.setIcon("code");
+        t2.arrow = false;
+        t2.subLines(1);
+        t2.divider = false;
+        head.add(t2);
+        col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        if (rest.length() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            LinearLayout box = new LinearLayout(c);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+            box.setPadding(Ui.dpi(c, 14), Ui.dpi(c, 12), Ui.dpi(c, 14), Ui.dpi(c, 14));
+            TextView h = new TextView(c);
+            h.setText("提交说明");
+            h.setTextSize(th.fontSp() - 3);
+            h.setTextColor(th.faint());
+            box.addView(h, new LinearLayout.LayoutParams(-1, -2));
+            TextView t = new TextView(c);
+            t.setText(rest);
+            t.setTextSize(th.fontSp());
+            t.setTextColor(th.text());
+            t.setLineSpacing(Ui.sp(c, 3), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dpi(c, 6);
+            box.addView(t, lp);
+            col.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        if (fl.size() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard fg = new GroupCard(c);
+            fg.title("改了哪些文件", fl.size(), false, true);
+            fg.head.setVisibility(View.GONE);
+            for (Object o : fl) {
+                Map<String, Object> f = Json.obj(o);
+                String name = Json.str(f, "filename");
+                String st2 = Json.str(f, "status");
+                String stText = "added".equals(st2) ? "新增" : ("removed".equals(st2) ? "删除"
+                        : ("renamed".equals(st2) ? "改名" : "修改"));
+                RowItem r = new RowItem(c);
+                r.set("", name, stText + "　+" + Json.i(f, "additions", 0) + "  -" + Json.i(f, "deletions", 0));
+                r.setIcon("code");
+                r.arrow = false;
+                r.subLines(1);
+                fg.add(r);
+            }
+            col.addView(fg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard tail = new GroupCard(c);
+        tail.title("", -1, false, false);
+        tail.head.setVisibility(View.GONE);
+        RowItem web = new RowItem(c);
+        web.set("", "在网页版看逐行 diff", "行内着色、历史版本对比都在这边");
+        web.setIcon("globe");
+        web.right = "网页版";
+        web.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/commit/" + sha); }
+        };
+        tail.add(web);
+        col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
+        return sv;
+    }
+
+    private void load() {
+        if (busy) return;
+        busy = true;
+        err = "";
+        GhApi.commit(full, sha, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                busy = false;
+                commit = item;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                busy = false;
+                err = "取提交失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+}
