@@ -75,19 +75,18 @@ public class ActionsPage extends Page {
                 String conclusion = Json.str(m, "conclusion");
                 String status = Json.str(m, "status");
                 String created = Json.str(m, "created_at");
-                long dur = durationMs(m);
+                long dur = GhApi.runDurationMs(m);
 
-                String verdict = "completed".equals(status) ? verdictOf(conclusion)
-                        : ("in_progress".equals(status) ? "运行中" : "排队中");
+                String verdict = GhApi.runVerdict(m);
                 RowItem r = new RowItem(c);
                 r.set("", name.length() > 0 ? name : "未命名工作流",
                         verdict + "　·　" + (branch.length() > 0 ? branch : "?") + "　·　" + event
-                                + (dur > 0 ? "　·　" + durText(dur) : "")
+                                + (dur > 0 ? "　·　" + GhApi.durText(dur) : "")
                                 + (created.length() >= 10 ? "　·　" + created.substring(0, 10) : ""));
                 r.setIcon("bolt");
                 r.right = verdict;
-                r.iconColor = "success".equals(conclusion) ? th.ok_()
-                        : ("failure".equals(conclusion) ? th.danger() : 0);
+                String tone = GhApi.runTone(m);
+                r.iconColor = "success".equals(tone) ? th.ok_() : ("fail".equals(tone) ? th.danger() : 0);
                 r.subLines(2);
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/actions"); }
@@ -99,34 +98,6 @@ public class ActionsPage extends Page {
 
         if (items.isEmpty() && !busy) load();
         return sv;
-    }
-
-    private String verdictOf(String conclusion) {
-        if ("success".equals(conclusion)) return "成功";
-        if ("failure".equals(conclusion)) return "失败";
-        if ("cancelled".equals(conclusion)) return "已取消";
-        if ("skipped".equals(conclusion)) return "跳过";
-        return conclusion.length() > 0 ? conclusion : "已完成";
-    }
-
-    private long durationMs(Map<String, Object> m) {
-        String a = Json.str(m, "run_started_at");
-        String b = Json.str(m, "updated_at");
-        if (a.length() < 19 || b.length() < 19) return 0;
-        try {
-            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
-            f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-            long t0 = f.parse(a.substring(0, 19)).getTime();
-            long t1 = f.parse(b.substring(0, 19)).getTime();
-            return Math.max(0, t1 - t0);
-        } catch (Throwable e) {
-            return 0;
-        }
-    }
-
-    private String durText(long ms) {
-        if (ms < 60000) return (ms / 1000) + " 秒";
-        return (ms / 60000) + " 分 " + ((ms % 60000) / 1000) + " 秒";
     }
 
     private void load() {
