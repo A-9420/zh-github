@@ -36,6 +36,8 @@ public class SearchPage extends Page {
     private String lang = "Java";                          // v6.12.7：按语言档的限定值
     private EditText langE;
     private List<Map<String, Object>> byLang = new ArrayList<Map<String, Object>>();
+    // v6.12.22：第四档 —— 全站代码搜索（/search/code，只索引默认分支）
+    private List<Map<String, Object>> codes = new ArrayList<Map<String, Object>>();
     // v6.12.10：历史改为「档 + 词」一起存（原来不分档，从「用户」档点回历史会按仓库档去搜）
     private List<String[]> hist = new ArrayList<String[]>();   // {mode, lang, kw}
     private boolean cacheTried = false;                       // 本页生命期内只尝试回填一次
@@ -117,6 +119,19 @@ public class SearchPage extends Page {
         LinearLayout.LayoutParams lp4 = new LinearLayout.LayoutParams(0, -2, 1f);
         lp4.leftMargin = Ui.dpi(c, 8);
         row.addView(tl, lp4);
+
+        // v6.12.22：第四档 —— 全站代码（此前只有仓库内搜索，全站要开网页版）
+        TextView tc = Ui.button(c, th, mode == 3 ? "代码 ✓" : "代码");
+        tc.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                mode = 3;
+                kw = kwE.getText().toString().trim();
+                search();
+            }
+        });
+        LinearLayout.LayoutParams lp5 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp5.leftMargin = Ui.dpi(c, 8);
+        row.addView(tc, lp5);
         col.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
         // v6.12.18：最近搜索（本机 10 条，点一下回填并重搜）
@@ -223,20 +238,36 @@ public class SearchPage extends Page {
                 : (kw.length() == 0 ? "输入关键词后点「搜索」"
                 : (resStale ? "（本机缓存 · " + resTs + "）" : "")
                         + (mode == 0 ? "仓库结果 " + repos.size() + " 条 · 用时 " + cost + " ms"
+                             : mode == 3 ? "代码命中 " + codes.size() + " 条 · 用时 " + cost + " ms（只索引默认分支）"
                              : mode == 2 ? (lang + " 结果 " + byLang.size() + " 条 · 用时 " + cost + " ms")
                              : "用户结果 " + users.size() + " 条 · 用时 " + cost + " ms"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 8), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
-        List<Map<String, Object>> list = mode == 0 ? repos : (mode == 2 ? byLang : users);
+        List<Map<String, Object>> list = mode == 0 ? repos
+                : (mode == 2 ? byLang : (mode == 3 ? codes : users));
         if (list.size() > 0) {
             GroupCard g = new GroupCard(c);
-            g.title(mode == 0 ? "仓库" : (mode == 2 ? lang + " 仓库" : "用户"), list.size(), false, true);
+            g.title(mode == 0 ? "仓库" : (mode == 2 ? lang + " 仓库" : (mode == 3 ? "代码" : "用户")), list.size(), false, true);
             g.head.setVisibility(View.GONE);
             for (final Map<String, Object> m : list) {
                 RowItem r = new RowItem(c);
-                if (mode == 0 || mode == 2) {
+                if (mode == 3) {
+                    String repo = Json.str(Json.obj(m.get("repository")), "full_name");
+                    String path = Json.str(m, "path");
+                    r.set("", repo.length() > 0 ? repo : "（未知仓库）", path);
+                    r.setIcon("code");
+                    r.right = "看";
+                    r.subLines(2);
+                    final String fRepo = repo, fPath = path;
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            if (fRepo.length() == 0) return;
+                            host.open(new FilePage(host, fRepo, fPath), false);
+                        }
+                    };
+                } else if (mode == 0 || mode == 2) {
                     GhApi.Repo rp = GhApi.repoOf(m);
                     r.set("", rp.full.length() > 0 ? rp.full : Json.str(m, "name"),
                             (rp.desc == null || rp.desc.length() == 0 ? "（无简介）" : rp.desc)
@@ -274,7 +305,8 @@ public class SearchPage extends Page {
     }
 
     private static String modeCn(int m, String lg) {
-        return m == 0 ? "仓库" : (m == 2 ? "语言" + (lg == null || lg.length() == 0 ? "" : ":" + lg) : "用户");
+        return m == 0 ? "仓库" : (m == 2 ? "语言" + (lg == null || lg.length() == 0 ? "" : ":" + lg)
+                : (m == 3 ? "代码" : "用户"));
     }
 
     /**
@@ -397,6 +429,22 @@ public class SearchPage extends Page {
                 public void fail(int code, String msg) {
                     busy = false;
                     err = "搜索失败：" + GhApi.errText(code, msg);
+                    host.rebuild();
+                }
+            });
+        } else if (mode == 3) {
+            GhApi.searchCodeAll(kw, new GhApi.ListCb() {
+                public void ok(List<Map<String, Object>> items, boolean fromCache) {
+                    codes = items;
+                    busy = false;
+                    cost = System.currentTimeMillis() - start;
+                    host.rebuild();
+                }
+
+                public void fail(int code, String msg) {
+                    busy = false;
+                    err = code == 422 ? "代码搜索需要至少一个关键词（不带 is:/repo: 等修饰也算）"
+                            : "代码搜索失败：" + GhApi.errText(code, msg);
                     host.rebuild();
                 }
             });
