@@ -77,6 +77,22 @@ public final class NativeRouter {
     public static final int DEBUG_UNLOCK = 52;
     public static final int DEBUG_CRASH = 53;
     public static final int DEBUG_PASTE = 54;
+    // v6.12.31：30 个原网页跳转点里新增的原生页，各自给一条深链（验机与分享都要能直达）
+    public static final int COMMIT_DIFF = 60;
+    public static final int PULL_DIFF = 61;
+    public static final int RUN_DETAIL = 62;
+    public static final int ORG_PANEL = 63;
+    public static final int SEARCH_ALL = 64;
+    public static final int NOTIFY_ALL = 65;
+    public static final int KEYS_EDIT = 66;
+    public static final int README = 67;
+    public static final int USER_ACTIVITY = 68;
+    public static final int INSIGHTS_GRAPH = 69;
+    public static final int GIST_FULL = 70;
+    public static final int MILESTONE_EDIT = 71;
+    public static final int REPO_DANGER = 72;
+    public static final int PEOPLE_ALL = 73;
+
     // v6.12.29：单段路由别名表（新增写法只改这里）
     private static final java.util.HashMap<String, Integer> HEADS = new java.util.HashMap<String, Integer>();
     static {
@@ -195,6 +211,53 @@ public final class NativeRouter {
                 }
             }
         }
+        // ---- v6.12.31：30 个网页跳转点原生化后新增的深链形态 ----
+        // 口径：先剥掉命名空间 ghx/，再按「第一段 = 域」匹配，避免上面归一化白名单里没列到的新域
+        // （上一版就是漏了 org/{org} 这一形态，深链会判成 WEB 掉进 LinkPage）
+        {
+            String pre = p.startsWith("ghx/") ? p.substring(4) : p;
+            String[] ps = pre.split("/");
+            String h0 = ps.length > 0 ? ps[0] : "";
+            if ("repo".equals(h0) && ps.length >= 4) {
+                String full0 = ps[1] + "/" + ps[2];
+                String t0 = ps[3];
+                if ("commit".equals(t0) && ps.length >= 6 && "diff".equals(ps[5])) {
+                    r.kind = COMMIT_DIFF; r.full = full0; r.sha = ps[4]; return r;
+                }
+                if ("pull".equals(t0) && ps.length >= 6 && "diff".equals(ps[5])) {
+                    r.kind = PULL_DIFF; r.full = full0; r.no = atoi(ps[4]); return r;
+                }
+                if ("actions".equals(t0) && ps.length >= 5 && atoi(ps[4]) > 0) {
+                    r.kind = RUN_DETAIL; r.full = full0; r.sha = ps[4]; r.no = atoi(ps[4]); return r;
+                }
+                if ("readme".equals(t0)) { r.kind = README; r.full = full0; return r; }
+                if ("insights".equals(t0) && ps.length >= 5 && "graph".equals(ps[4])) {
+                    r.kind = INSIGHTS_GRAPH; r.full = full0; return r;
+                }
+                if ("milestones".equals(t0) && ps.length >= 5 && "edit".equals(ps[4])) {
+                    r.kind = MILESTONE_EDIT; r.full = full0; return r;
+                }
+                if ("danger".equals(t0)) { r.kind = REPO_DANGER; r.full = full0; return r; }
+                if ("collaborators".equals(t0) && ps.length >= 5 && "all".equals(ps[4])) {
+                    r.kind = PEOPLE_ALL; r.full = full0; r.tail = "repo"; return r;
+                }
+            }
+            if ("org".equals(h0) && ps.length == 2) { r.kind = ORG_PANEL; r.owner = ps[1]; return r; }
+            if ("org".equals(h0) && ps.length >= 4 && "members".equals(ps[2]) && "all".equals(ps[3])) {
+                r.kind = PEOPLE_ALL; r.owner = ps[1]; r.tail = "org"; return r;
+            }
+            if ("search".equals(h0) && ps.length >= 2) {
+                StringBuilder kb = new StringBuilder();
+                for (int i = 1; i < ps.length; i++) { if (kb.length() > 0) kb.append('/'); kb.append(ps[i]); }
+                r.kind = SEARCH_ALL; r.path = kb.toString(); return r;
+            }
+            if ("notifications".equals(h0) && ps.length >= 2 && "all".equals(ps[1])) { r.kind = NOTIFY_ALL; return r; }
+            if ("gist".equals(h0) && ps.length >= 3 && "full".equals(ps[2])) { r.kind = GIST_FULL; r.path = ps[1]; return r; }
+            if ("settings".equals(h0) && ps.length >= 3 && "keys".equals(ps[1]) && "edit".equals(ps[2])) {
+                r.kind = KEYS_EDIT; return r;
+            }
+        }
+
         String[] seg = p.split("/");
         String head = seg.length > 0 ? seg[0] : "";
 
@@ -256,7 +319,10 @@ public final class NativeRouter {
         if ("user".equals(head) && seg.length >= 2) {
             r.owner = seg[1];
             // v6.12.2：/user/{login}/events 直接进动态页
-            if (seg.length >= 3 && ("events".equals(seg[2]) || "activity".equals(seg[2]))) { r.kind = EVENTS; return r; }
+            if (seg.length >= 3 && ("events".equals(seg[2]) || "activity".equals(seg[2]))) {
+                r.kind = "activity".equals(seg[2]) ? USER_ACTIVITY : EVENTS;
+                return r;
+            }
             // v6.12.6：/user/{login}/following | followers
             if (seg.length >= 3 && "following".equals(seg[2])) { r.kind = FOLLOWING; return r; }
             if (seg.length >= 3 && "followers".equals(seg[2])) { r.kind = FOLLOWERS; return r; }
