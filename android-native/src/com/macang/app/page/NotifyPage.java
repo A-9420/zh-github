@@ -1,0 +1,172 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 通知（原生，v6.12.0）：GET /notifications 只取未读线程。
+ * 点一行 = PATCH /notifications/threads/{id} 标已读并就地淡出；顶部可一次性「全部标已读」。
+ * 需要时间线式聚合（全部/参与/提及）仍走网页版，这里只做「有没有事要处理」。
+ */
+public class NotifyPage extends Page {
+
+    private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+    private boolean busy = false;
+    private String err = "";
+    private int done = 0;
+
+    public NotifyPage(NativeActivity h) {
+        super(h);
+    }
+
+    public String title() { return "通知"; }
+
+    public String subtitle() { return items.size() > 0 ? items.size() + " 条未读" : ""; }
+
+    public String[] actions() { return new String[]{"refresh", "theme"}; }
+
+    public void onAction(String key) {
+        if ("refresh".equals(key)) { items.clear(); load(); }
+    }
+
+    public View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        TextView tip = Ui.label(c, th, busy ? "正在取通知…" : (err.length() > 0 ? err
+                : (items.size() == 0 ? "没有未读通知" : "点一行即标已读" + (done > 0 ? "（本次已处理 " + done + " 条）" : ""))));
+        tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+        col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+
+        if (items.size() > 0) {
+            TextView all = Ui.button(c, th, "全部标为已读（" + items.size() + "）");
+            all.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { markAll(); }
+            });
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+            alp.topMargin = Ui.dpi(c, 10);
+            col.addView(all, alp);
+
+            col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+            GroupCard g = new GroupCard(c);
+            g.title("未读", items.size(), false, true);
+            g.head.setVisibility(View.GONE);
+            for (final Map<String, Object> m : items) {
+                Map<String, Object> sub = Json.obj(m.get("subject"));
+                Map<String, Object> rep = Json.obj(m.get("repository"));
+                String full = Json.str(rep, "full_name");
+                String subTitle = Json.str(sub, "title");
+                String type = Json.str(sub, "type");
+                String reason = reasonOf(Json.str(m, "reason"));
+                RowItem r = new RowItem(c);
+                r.set("", full.length() > 0 ? full : "（通知）",
+                        (type.length() > 0 ? "[" + type + "] " : "") + subTitle + "\n" + reason);
+                r.subLines(2);
+                r.setIcon("bell");
+                r.right = "未读";
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        markOne(Json.str(m, "id"));
+                    }
+                };
+                g.add(r);
+            }
+            col.addView(g, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        final RowItem web = new RowItem(c);
+        web.set("", "打开网页版通知", "全部 / 参与 / 提及 三档聚合在网页版");
+        web.setIcon("bell");
+        web.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.openWeb("#/ghx/notifications"); }
+        };
+        GroupCard g2 = new GroupCard(c);
+        g2.title("", -1, false, false);
+        g2.head.setVisibility(View.GONE);
+        g2.add(web);
+        col.addView(g2, new LinearLayout.LayoutParams(-1, -2));
+
+        if (items.isEmpty() && !busy && err.length() == 0) load();
+        return sv;
+    }
+
+    private String reasonOf(String k) {
+        if ("mention".equals(k)) return "有人 @ 你";
+        if ("review_requested".equals(k)) return "请你 review";
+        if ("assign".equals(k)) return "指派给你";
+        if ("comment".equals(k)) return "有新评论";
+        if ("subscribed".equals(k)) return "你关注的仓库有动静";
+        if ("state_change".equals(k)) return "状态变化";
+        if ("ci_activity".equals(k)) return "CI 有结果";
+        return k.length() > 0 ? k : "通知";
+    }
+
+    private void load() {
+        if (busy) return;
+        busy = true;
+        err = "";
+        GhApi.notifications(new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                busy = false;
+                items = list;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                busy = false;
+                err = "取通知失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    private void markOne(String id) {
+        if (id.length() == 0) return;
+        GhApi.markThreadRead(id, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                if (r.ok()) {
+                    done++;
+                    load();                     // 重新拉未读，列表自然少一条
+                    host.toast("已标已读");
+                } else {
+                    host.toast("标已读失败：" + GhApi.errText(r.code, r.msg()));
+                }
+            }
+        });
+    }
+
+    private void markAll() {
+        GhApi.markAllRead(new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                if (r.ok()) {
+                    done += items.size();
+                    items = new ArrayList<Map<String, Object>>();
+                    host.toast("全部已标已读");
+                    host.rebuild();
+                } else {
+                    host.toast("操作失败：" + GhApi.errText(r.code, r.msg()));
+                }
+            }
+        });
+    }
+}
