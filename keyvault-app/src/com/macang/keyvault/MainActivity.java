@@ -143,6 +143,10 @@ public class MainActivity extends Activity {
     String installQueueCurrent = null; // v3.8.29：正在装的那个
     boolean logFailOnly = false;    // v3.8.29：日志页「只看失败」
     boolean logFailOnlyLoaded = false;
+    // v3.8.30：本批每一次装包的结果（{产物名, 结果}），跑完后出汇总 + 可导出 CSV
+    java.util.List<String[]> installQueueResults = new java.util.ArrayList<String[]>();
+    String histInst = null;          // v3.8.30：记录页按安装状态筛 ""|ok|fail|none
+    boolean histInstLoaded = false;
     // v3.8.11：当前打开的模态弹窗（状态一变就收掉，避免旧弹窗挡在屏幕上）
     android.app.Dialog modal = null;
     // v3.8.11：签名那一刻「本机已装」的证书指纹，用于回来时判断预检是否失效
@@ -527,6 +531,8 @@ public class MainActivity extends Activity {
                 toast("✅ 已装好「" + label + "」" + ver + "，签名与这份一致");
                 persistPending();
                 render(current);
+                // v3.8.30：给这一个盖上「装上」
+                if (installQueueTotal > 0) queueMark("装上");
                 // v3.8.28：批量装包——装好一个接着装下一个
                 if (installQueue != null && !installQueue.isEmpty()) {
                     installQueueNote = "批量装包：已完成 " + (installQueue.size());
@@ -687,7 +693,11 @@ public class MainActivity extends Activity {
         modal = shell("⚠ 这份没装上，原因在下面", why.toString(), body, "知道了", 0, new Act() {
             @Override public void run() {
                 dismissModal();
-                if (queueMore) { installQueueNote = "批量装包：已跳过 1 个"; advanceInstallQueue(); }
+                if (queueMore) {
+                    installQueueNote = "批量装包：已跳过 1 个";
+                    queueMark("没装上");
+                    advanceInstallQueue();
+                }
             }
         }, null);
         modal.show();
@@ -699,6 +709,7 @@ public class MainActivity extends Activity {
         installQueueTotal = total > 0 ? total : installQueue.size();
         installQueueDone = 0;
         installQueueCurrent = null;
+        installQueueResults = new java.util.ArrayList<String[]>();
         installQueueNote = "批量装包：0 / " + installQueueTotal;
         advanceInstallQueue();
     }
@@ -706,13 +717,17 @@ public class MainActivity extends Activity {
     /** v3.8.28：取队头装一个；装完回来由 onResume 推下一个。v3.8.29：带 已完成/总数 进度 */
     void advanceInstallQueue() {
         if (installQueue == null || installQueue.isEmpty()) {
-            int done = installQueueDone, total = installQueueTotal;
+            int total = installQueueTotal;
             installQueueTotal = 0; installQueueDone = 0; installQueueCurrent = null;
             if (installQueueNote != null) {
                 toast("✅ " + installQueueNote + " 走完了" + (total > 0 ? "（共 " + total + " 个）" : ""));
                 installQueueNote = null;
             }
             render(current);
+            // v3.8.30：一批装完就给汇总，别让用户自己数哪几个没装上
+            if (total > 0) ui.postDelayed(new Runnable() {
+                @Override public void run() { showQueueSummary(); }
+            }, 500);
             return;
         }
         final String next = installQueue.remove(0);
@@ -726,6 +741,66 @@ public class MainActivity extends Activity {
                 installOutFile(next);
             }
         }, 600);
+    }
+
+    /** v3.8.30：给队列里「当前这个」盖结果章（装上 / 没装上 / 跳过） */
+    void queueMark(String status) {
+        if (installQueueCurrent == null) return;
+        installQueueResults.add(new String[]{installQueueCurrent, status == null ? "未知" : status});
+    }
+
+    /** v3.8.30：一批装完的汇总——装上几个、没装上几个、跳了几个，并能直接导出回执 CSV */
+    void showQueueSummary() {
+        final java.util.List<String[]> res = installQueueResults;
+        if (res == null || res.isEmpty()) return;
+        int ok = 0, bad = 0, skip = 0;
+        for (String[] r : res) {
+            if ("装上".equals(r[1])) ok++;
+            else if ("没装上".equals(r[1]) || "未完成".equals(r[1])) bad++;
+            else skip++;
+        }
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (String[] r : res) {
+            if (shown >= 10) { sb.append("… 共 ").append(res.size()).append(" 个\n"); break; }
+            sb.append("装上".equals(r[1]) ? "✅ " : ("没装上".equals(r[1]) ? "⚠ " : "⏭ "))
+              .append(r[0]).append("  ").append(r[1]).append("\n");
+            shown++;
+        }
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        TextView t = tv("成功 " + ok + " · 没装上 " + bad + " · 跳过 " + skip, 12,
+                bad > 0 ? C_AMBER : C_GREEN_LT);
+        body.addView(t);
+        TextView d = tv(sb.toString(), 11, C_MUTED);
+        d.setPadding(0, dp(6), 0, 0);
+        d.setLineSpacing(dp(2), 1f);
+        body.addView(d);
+        if (bad > 0) {
+            TextView tip = tv("没装上的，点记录里那条看「上次没装上」的原因，或去关于页跑一次「一键修复」。", 10, C_MUTED);
+            tip.setPadding(0, dp(6), 0, 0);
+            tip.setLineSpacing(dp(2), 1f);
+            body.addView(tip);
+        }
+        body.addView(pill("📤 导出安装回执 CSV", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (savedTree() == null) { toast("先授权保存目录，再导出"); return; }
+                StringBuilder csv = new StringBuilder("时间,产物,结果\n");
+                String stamp0 = timeFull(System.currentTimeMillis());
+                for (String[] r : res) {
+                    csv.append(stamp0).append(",\"").append(r[0].replace("\"", "'"))
+                       .append("\",").append(r[1]).append("\n");
+                }
+                try {
+                    String path = saveTextToFixed("批量装包回执_" + stamp() + ".csv", "text/csv", csv.toString());
+                    toast("已导出：" + path);
+                } catch (Throwable e) { errDialog("导出失败", String.valueOf(e.getMessage())); }
+            }
+        }), blockLp());
+        installQueueResults = new java.util.ArrayList<String[]>();
+        shell("📲 这一批装完了", null, body, "知道了", 0, new Act() {
+            @Override public void run() { dismissModal(); }
+        }, null).show();
     }
 
     /** v3.8.29：批量装包进度条（常驻页顶，可中止剩余） */
@@ -744,11 +819,19 @@ public class MainActivity extends Activity {
         TextView stop = pill("⏹ 停止剩余", false, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 int left = installQueue == null ? 0 : installQueue.size();
-                if (installQueue != null) installQueue.clear();
+                queueMark("未完成");
+                if (installQueue != null) {
+                    for (String sk : installQueue) installQueueResults.add(new String[]{sk, "跳过"});
+                    installQueue.clear();
+                }
+                int totalWas = installQueueTotal;
                 installQueueTotal = 0; installQueueDone = 0; installQueueCurrent = null;
                 installQueueNote = null;
                 toast(left > 0 ? "已停止，剩下 " + left + " 个没装" : "已停止队列");
                 render(current);
+                if (totalWas > 0) ui.postDelayed(new Runnable() {
+                    @Override public void run() { showQueueSummary(); }
+                }, 400);
             }
         });
         stop.setTextSize(11);
@@ -921,6 +1004,11 @@ public class MainActivity extends Activity {
         if (histFilter == null) histFilter = prefs().getString("histFilter", "");
         // v3.8.26：按钥匙筛也持久化（空串=不筛）
         if (histKeyFp == null) { histKeyFp = prefs().getString("histKeyFp", ""); }
+        // v3.8.30：安装状态筛也持久化
+        if (!histInstLoaded) {
+            if (histInst == null) histInst = prefs().getString("histInst", "");
+            histInstLoaded = true;
+        }
         if (page == PAGE_ENTRY) {
             titleView.setText(entryTarget == null ? "条目详情" : entryTarget);
         } else if (page == PAGE_DETAIL) {
@@ -4678,6 +4766,13 @@ public class MainActivity extends Activity {
                 long t0 = tsOf(l);
                 if (t0 > 0 && nowMs - t0 > rangeMs) continue;
             }
+            // v3.8.30：按安装状态筛（已装上 / 没装上 / 没装过）
+            if (histInst != null && histInst.length() > 0) {
+                int st0 = installStatusOf(outNameFor(nm0));
+                if ("ok".equals(histInst) && st0 != 1) continue;
+                if ("fail".equals(histInst) && st0 != 2) continue;
+                if ("none".equals(histInst) && st0 != 0) continue;
+            }
             lines.add(l);
         }
 
@@ -4774,6 +4869,27 @@ public class MainActivity extends Activity {
         });
         fbtns.addView(fClr, new LinearLayout.LayoutParams(0, dp(40), 1f));
         filterBar.addView(fbtns);
+        // v3.8.30：安装状态快捷筛——哪几个一直装不上去，一眼筛出来
+        LinearLayout ibar = new LinearLayout(this);
+        ibar.setOrientation(LinearLayout.HORIZONTAL);
+        ibar.setPadding(0, dp(6), 0, 0);
+        final String[] iKeys = {"", "ok", "fail", "none"};
+        final String[] iNames = {"全部状态", "已装上", "没装上", "没装过"};
+        for (int ii = 0; ii < 4; ii++) {
+            final String ik = iKeys[ii];
+            boolean on = (histInst == null ? "" : histInst).equals(ik);
+            TextView ip = pill(iNames[ii], on, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    histInst = ik;
+                    prefs().edit().putString("histInst", ik).apply();
+                    render(PAGE_HISTORY);
+                }
+            });
+            ip.setTextSize(11);
+            ibar.addView(ip, new LinearLayout.LayoutParams(0, dp(38), 1f));
+            if (ii < 3) ibar.addView(new View(this), new LinearLayout.LayoutParams(dp(5), dp(38)));
+        }
+        filterBar.addView(ibar);
         p.addView(filterBar, cardLp());
 
         // v3.8.14：条数统计 + 一键导出清单
@@ -5005,6 +5121,21 @@ public class MainActivity extends Activity {
             }
             prefs().edit().putString("installlog", cut.toString()).apply();
         } catch (Throwable ignored) { }
+    }
+
+    /** v3.8.30：某份产物的安装状态 1=装上了 2=没装上 0=没装过（取最近一条回执） */
+    int installStatusOf(String outName) {
+        if (outName == null) return 0;
+        try {
+            for (String l : prefs().getString("installlog", "").split("\n")) {
+                if (l.trim().length() == 0) continue;
+                String[] f = l.split("\\|", 5);
+                if (f.length < 4) continue;
+                if (!outName.equals(f[2])) continue;
+                return "1".equals(f[3]) ? 1 : 2;
+            }
+        } catch (Throwable ignored) { }
+        return 0;
     }
 
     /** v3.8.27：某份产物的最近一次安装结果文案（没有则 null） */
@@ -5318,6 +5449,36 @@ public class MainActivity extends Activity {
                 + "（不参与体检对账，也不会被「删掉孤儿包」误删）", 11, C_MUTED);
         sum.setPadding(0, dp(6), 0, 0);
         c.addView(sum);
+        // v3.8.30：一键全量处理
+        final java.util.List<String[]> allBaks = new java.util.ArrayList<String[]>(baks);
+        LinearLayout bulk = new LinearLayout(this);
+        bulk.setOrientation(LinearLayout.HORIZONTAL);
+        bulk.setPadding(0, dp(8), 0, dp(2));
+        TextView allBack = pill("↩ 全部恢复原名（" + baks.size() + "）", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                shell("全部恢复原名？", "会把 " + allBaks.size() + " 个 .bak 全部去掉后缀改回 .apk：\n"
+                                + listNames(allBaks) + "\n恢复后它们重新参与体检对账。",
+                        null, "全部恢复", 0, new Act() {
+                            @Override public void run() { bakBulk(allBaks, true); }
+                        }, "取消").show();
+            }
+        });
+        allBack.setTextSize(12);
+        bulk.addView(allBack, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        bulk.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView allDel = pillDanger("🗑 全部删除", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                shell("全部删除 " + allBaks.size() + " 个备份？", "这些文件会被真删，不进回收站：\n"
+                                + listNames(allBaks),
+                        null, "全部删除", 0, new Act() {
+                            @Override public void run() { bakBulk(allBaks, false); }
+                        }, "取消").show();
+            }
+        });
+        allDel.setTextSize(12);
+        bulk.addView(allDel, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        c.addView(bulk);
+
         int shown = 0;
         for (final String[] f : baks) {
             if (shown >= 6) break;
@@ -5359,6 +5520,36 @@ public class MainActivity extends Activity {
             c.addView(more);
         }
         return c;
+    }
+
+    /** v3.8.30：批量处理备份（true=全部恢复原名，false=全部删除） */
+    void bakBulk(java.util.List<String[]> rows, boolean restore) {
+        Uri d2 = outDirUri();
+        if (d2 == null) { toast("读不到私钥目录"); return; }
+        int ok = 0, fail = 0;
+        StringBuilder bad = new StringBuilder();
+        for (String[] r : rows) {
+            String nm = r[0];
+            try {
+                Uri f = childFile(d2, nm);
+                if (f == null) { fail++; continue; }
+                if (restore) {
+                    if (!nm.toLowerCase(Locale.US).endsWith(".bak")) { fail++; continue; }
+                    String orig = nm.substring(0, nm.length() - 4);
+                    Uri renamed = android.provider.DocumentsContract.renameDocument(getContentResolver(), f, orig);
+                    if (renamed == null) { fail++; continue; }
+                } else {
+                    android.provider.DocumentsContract.deleteDocument(getContentResolver(), f);
+                }
+                ok++;
+            } catch (Throwable t) {
+                fail++;
+                if (bad.length() < 120) bad.append(nm).append("：").append(t.getMessage()).append("\n");
+            }
+        }
+        if (fail == 0) toast((restore ? "已全部恢复 " + ok + " 个" : "已全部删除 " + ok + " 个备份"));
+        else errDialog(restore ? "恢复结果" : "删除结果", "成功 " + ok + " 个，失败 " + fail + " 个。\n" + bad);
+        render(current);
     }
 
     /** v3.8.29：把 .bak 改回原名 */
@@ -5690,13 +5881,17 @@ public class MainActivity extends Activity {
                 TextView t5 = tv(e.getKey(), 13, C_TEXT);
                 t5.setTypeface(Typeface.DEFAULT_BOLD);
                 c5.addView(t5);
-                TextView s5 = tv("签名 " + e.getValue()[0] + " 次 · 失败 " + e.getValue()[1] + " 次", 11,
+                // v3.8.30：只看失败时汇总只报失败次数，避免「签名 0 次」这种无意义行
+                TextView s5 = tv(logFailOnly
+                        ? "失败 " + e.getValue()[1] + " 次（只统计失败）"
+                        : "签名 " + e.getValue()[0] + " 次 · 失败 " + e.getValue()[1] + " 次", 11,
                         e.getValue()[1] > 0 ? C_AMBER : C_GREEN_LT);
                 s5.setPadding(0, dp(4), 0, 0);
                 c5.addView(s5);
                 Long lt = lastTs.get(e.getKey());
                 if (lt != null) {
-                    TextView l5 = tv("最近一次  " + timeFull(lt) + "\n" + lastWhat.get(e.getKey()), 11, C_MUTED);
+                    TextView l5 = tv((logFailOnly ? "最近一次失败  " : "最近一次  ") + timeFull(lt)
+                            + "\n" + lastWhat.get(e.getKey()), 11, C_MUTED);
                     l5.setPadding(0, dp(4), 0, 0);
                     l5.setLineSpacing(dp(2), 1f);
                     c5.addView(l5);
@@ -5714,8 +5909,10 @@ public class MainActivity extends Activity {
         act.setOrientation(LinearLayout.HORIZONTAL);
         act.setPadding(0, dp(10), 0, 0);
         // v3.8.28：导出跟着当前视图走——明细 / 按密钥 / 按包名各一种表头
-        TextView exp = pill(logView == 0 ? "导出明细 CSV"
-                : (logView == 1 ? "导出按密钥汇总 CSV" : "导出按包名汇总 CSV"), false, new View.OnClickListener() {
+        String expBase = logView == 0 ? "导出明细 CSV"
+                : (logView == 1 ? "导出按密钥汇总 CSV" : "导出按包名汇总 CSV");
+        if (logFailOnly) expBase = expBase.replace(" CSV", "（只看失败）CSV");
+        TextView exp = pill(expBase, false, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 StringBuilder sb = new StringBuilder();
                 String fnTail;
@@ -5750,15 +5947,25 @@ public class MainActivity extends Activity {
                         Long pr = lastE.get(gk);
                         if (pr == null || tsE > pr) lastE.put(gk, tsE);
                     }
-                    sb.append(logView == 2 ? "包名,签名次数,失败次数,最近一次\n" : "密钥,签名次数,失败次数,最近一次\n");
+                    if (logFailOnly) {
+                        sb.append(logView == 2 ? "包名,失败次数,最近一次失败\n" : "密钥,失败次数,最近一次失败\n");
+                    } else {
+                        sb.append(logView == 2 ? "包名,签名次数,失败次数,最近一次\n" : "密钥,签名次数,失败次数,最近一次\n");
+                    }
                     for (java.util.Map.Entry<String, int[]> e2 : aggE.entrySet()) {
                         Long lt2 = lastE.get(e2.getKey());
-                        sb.append("\"").append(e2.getKey().replace("\"", "'")).append("\",")
-                          .append(e2.getValue()[0]).append(",")
-                          .append(e2.getValue()[1]).append(",\"")
-                          .append(lt2 == null ? "" : timeFull(lt2)).append("\"\n");
+                        if (logFailOnly) {
+                            sb.append("\"").append(e2.getKey().replace("\"", "'")).append("\",")
+                              .append(e2.getValue()[1]).append(",\"")
+                              .append(lt2 == null ? "" : timeFull(lt2)).append("\"\n");
+                        } else {
+                            sb.append("\"").append(e2.getKey().replace("\"", "'")).append("\",")
+                              .append(e2.getValue()[0]).append(",")
+                              .append(e2.getValue()[1]).append(",\"")
+                              .append(lt2 == null ? "" : timeFull(lt2)).append("\"\n");
+                        }
                     }
-                    fnTail = logView == 2 ? "按包名汇总" : "按密钥汇总";
+                    fnTail = (logView == 2 ? "按包名汇总" : "按密钥汇总") + (logFailOnly ? "_只看失败" : "");
                 }
                 try {
                     String path2 = saveTextToFixed("密钥使用日志_" + fnTail + "_" + stamp() + ".csv",
@@ -6410,6 +6617,21 @@ public class MainActivity extends Activity {
         } catch (Throwable ignoredKs) { ksLine = "读取异常"; }
         st.addView(kv("保险箱", ksLine));
         diag.append("保险箱：").append(ksLine).append("\n");
+        // v3.8.30：本包签名指纹 vs 内置发布指纹（壳按指纹派生解密密钥，对不上壳会拒绝启动）
+        String selfLine;
+        try {
+            ApkMeta selfM = installedOf(getPackageName());
+            String selfFp = selfM == null || selfM.cert == null ? "" : selfM.cert;
+            boolean isOfficial = selfFp.equalsIgnoreCase("BC:5D:BB:76");
+            selfLine = (isOfficial ? "✅ 与发布证书一致 " : "⚠ 与发布证书不同 ") + (selfFp.length() == 0 ? "读不到" : selfFp)
+                    + "（发布 " + "BC:5D:BB:76" + "）";
+        } catch (Throwable ignoredSelf) { selfLine = "读取异常"; }
+        st.addView(kv("本包签名", selfLine));
+        diag.append("本包签名：").append(selfLine).append("\n");
+        // v3.8.30：本包 APK 的签名方案（v2/v3 签名块在不在）
+        String schLine = signSchemeLine();
+        st.addView(kv("签名方案", schLine));
+        diag.append("签名方案：").append(schLine).append("\n");
         st.addView(pill("📋 复制诊断文本", false, new View.OnClickListener() {
             @Override public void onClick(View v) { copyText(diag.toString()); }
         }), blockLp());
@@ -6436,6 +6658,71 @@ public class MainActivity extends Activity {
         return p;
     }
 
+    /** v3.8.30：读本机 base.apk 的签名块，判断 v2/v3 方案在不在（壳与系统安装都依赖它） */
+    String signSchemeLine() {
+        java.io.FileInputStream is = null;
+        try {
+            String apk = getApplicationInfo().sourceDir;
+            java.io.File f = new java.io.File(apk);
+            long len = f.length();
+            int tail = (int) Math.min(len, 2 * 1024 * 1024);
+            is = new java.io.FileInputStream(f);
+            is.skip(len - tail);
+            byte[] buf = new byte[tail];
+            int off = 0;
+            while (off < tail) {
+                int r = is.read(buf, off, tail - off);
+                if (r <= 0) break;
+                off += r;
+            }
+            byte[] magic = "APK Sig Block 42".getBytes("UTF-8");
+            int mp = -1;
+            for (int i = off - magic.length; i >= 0; i--) {
+                boolean hitAll = true;
+                for (int j = 0; j < magic.length; j++) if (buf[i + j] != magic[j]) { hitAll = false; break; }
+                if (hitAll) { mp = i; break; }
+            }
+            if (mp < 0) return "⚠ 只有 v1（JAR 签名），没有 v2/v3 签名块";
+            // 块尾：magic 前 8 字节是块总长（小端），块头再 8 字节同值
+            // 块布局：[size(8)][pairs][size(8)][magic(16)]，块总长 = 8 + size
+            long size2 = leU64(buf, mp - 8);
+            int blockStart = (int) (mp + 8 - size2);
+            boolean hasV2 = false, hasV3 = false;
+            if (blockStart >= 0 && blockStart < mp) {
+                int cur = blockStart + 8;
+                int end = mp - 8;
+                while (cur + 12 <= end) {
+                    long pairLen = leU64(buf, cur);
+                    if (pairLen < 4 || cur + 8 + pairLen > end) break;
+                    long id = leU32(buf, cur + 8);
+                    if (id == 0x7109871aL) hasV2 = true;
+                    else if (id == 0xf05368c0L) hasV3 = true;
+                    cur += 8 + (int) pairLen;
+                }
+            }
+            if (hasV2 && hasV3) return "✅ v2 + v3 都在（Android 7.0+ 可装）";
+            if (hasV3) return "✅ v3 在（v2 缺失，7.0+ 仍可装）";
+            if (hasV2) return "✅ v2 在（v3 缺失，降级兼容尚可）";
+            return "⚠ 签名块里没找到 v2/v3 记录";
+        } catch (Throwable t) {
+            return "读不到本包（" + t.getClass().getSimpleName() + "）";
+        } finally {
+            try { if (is != null) is.close(); } catch (Throwable ignoredClose) { }
+        }
+    }
+
+    static long leU64(byte[] b, int pos) {
+        long v = 0;
+        for (int i = 7; i >= 0; i--) v = (v << 8) | (b[pos + i] & 0xFFL);
+        return v;
+    }
+
+    static long leU32(byte[] b, int pos) {
+        long v = 0;
+        for (int i = 3; i >= 0; i--) v = (v << 8) | (b[pos + i] & 0xFFL);
+        return v;
+    }
+
     /** v3.8.29：一键跑修复——找第一个卡点，直接把用户带到能修它的地方 */
     void autoFix() {
         // ① 没有签名密钥 → 去生成
@@ -6447,6 +6734,12 @@ public class MainActivity extends Activity {
         // ② 保存目录没授权（或失效）→ 拉起目录授权
         if (savedTree() == null || saveTreeBroken) {
             toast("② 保存目录没授权：选「下载/码仓/私钥」→ 使用此文件夹");
+            pickSaveTree();
+            return;
+        }
+        // v3.8.30：授权记录还在、但目录真打不开（被移动/删除/权限被撤）→ 直接重授
+        if (outDirUri() == null) {
+            toast("② 授权还在但目录打不开，重新授权一次");
             pickSaveTree();
             return;
         }
