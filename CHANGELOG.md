@@ -1,3 +1,20 @@
+## v6.12.28（code 139）· 2027-01-01
+
+上一版自建设备跑出的 D10/T26 修完，顺手把「验机能复跑、结论能追溯」这两件事补齐：
+
+1. **热门深链修好（D10/T26）** — `router/NativeRouter.parse` 原来只认 `trend`/`hot` 两种写法，`macang://trending` 归一化后 `head=trending` 未命中，落 `default: openWeb()` 被转交给 H5 壳。现在三种写法并列命中 `TREND`，`NativeActivity.dispatch` 的 `switchTab(2)` 才真正生效。自建设备复验：5 条路由（repo/mine/settings/trending/crash）全部落 `NativeActivity`，热门页显示「共 50 个 · 按星标降序」真实列表。
+2. **崩溃日志可直达（新增 `macang://crash`）** — 新增 `NativeRouter.CRASH=50` 与 `crash/crashlog/crash-log` 三个别名，`dispatch` 接 `CrashLogPage`。清装无崩溃时页面显示「还没有崩溃记录（清数据或换包后为空属正常）」，副标题标明写入 `files/crash.log`。
+3. **登录页令牌体验（掩码 / 明文 / 粘贴）** — 输入类型仍用普通文本（安全键盘会挡粘贴），显示层改用 `PasswordTransformationMethod`；一键「显示明文」核对、再点「改为掩码」收回；新增「粘贴」从剪贴板取令牌并清掉换行与空白。设备实测：输入 `ghp_masktest…` 后掩码为圆点，点「显示明文」变明文、按钮转「改为掩码」，点回即掩码；剪贴板为空时点「粘贴」给「剪贴板是空的」。
+4. **验机工具链加固** — `emu-matrix.ps1` 加 4 项：① `Ensure()` 自愈（设备把包置成 DISABLED 时先 `pm enable`，首跑就撞到过，不修会误判成「路由挂了」）② `StartApp()` 起包失败自动带显式组件重试 ③ 12 次深链循环内每轮 `Calm()` 清自家抢占包 ④ 单实例判据改成「恰好 1 个 NativeActivity + 0 个 MainActivity + 进程活着」，防止包被禁用、什么都查不到时误判 OK。`matrix.ps1` 并入 `Calm()` 与 `-f 0x20`（停止态包默认被排除，隐式 VIEW 会 unable to resolve）。
+5. **台账纪律机械化** — 新增 `tools/check-closure.py`：`docs/技术债.md` 里凡写「已闭环/已规避/已修复」的行，必须带日期（`YYYY-MM-DD` 或 `vX.Y.Z`）与证据指针（`docs/…`、`tools/…`、截图名、链接），否则退出码 2。本次据此补齐 T13/T11/T19/T25 四处缺证。
+6. **返回键逐级退页终于取证（T15 欠账项）** — 冷启 `macang://ghx/repo/A-9420/zh-github/releases`：返回 1 次到仓库详情页（`zh-github`，左上返回箭头在）、返回 2 次回 tab 根「登录」页，进程全程存活（pid 恒 3036），三次返回后焦点仍在本包。
+
+门禁：`javac` 零错误（86 个源文件）；dex 关键类 `dexdump` 命中（`NativeRouter`/`NativeActivity`/`CrashLogPage`/`LoginPage`）；`check-version.sh` 6.12.28/139 通过；`check-closure.py` 27 行台账 0 违规；G1 见下方门禁段。自建设备终态 `RESULT launch=OK route=OK single=OK crash=0 back=OK crashpage=OK login=OK`，退出码 0。
+
+**签名证书轮换**：上一版密钥库落 `/tmp` 随机器清理丢失（私钥不可复得），本版重新生成：`SHA-256 524a5b0f4f6262bdc4c3293bb1b90e947b95260856289e7983b2cd7bda84daf4`（旧 `155c1d2f…3c397` 作废）。因为证书变了，**升级必须卸载旧版再装**，恰好与「装包前先清数据」的硬规则一致；从本版起签名口径以新指纹为准。
+
+产物：`macang-v6.12.28-native.apk`（623 737 B，`sha256 c3331056079b174029321dbb813427db609c1f1e2b3464204f5303aa9db243e8`）。
+
 ## v6.12.27（code 138）· 2026-12-31
 
 上一版真机跑出的两个缺陷修完，崩溃日志从「验不到」变成「看得见」：
