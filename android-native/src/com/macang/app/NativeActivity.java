@@ -48,6 +48,7 @@ public class NativeActivity extends Activity {
     private TopBar top;
     private NetBanner netBar;
     private FrameLayout content;
+    private com.macang.app.ui.PullRefreshLayout puller;
     private BottomNav nav;
     private Theme theme;
     private Store store;
@@ -89,6 +90,11 @@ public class NativeActivity extends Activity {
             }
         };
 
+        // v6.12.4：内容区套下拉刷新（只在下滑超过阈值时接管，绝不误伤点击）
+        puller = new com.macang.app.ui.PullRefreshLayout(this);
+        puller.onPull = new com.macang.app.ui.PullRefreshLayout.OnPull() {
+            public void onPull() { doPullRefresh(); }
+        };
         content = new FrameLayout(this);
         nav = new BottomNav(this);
         nav.onTab = new BottomNav.OnTab() {
@@ -97,7 +103,8 @@ public class NativeActivity extends Activity {
 
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(netBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        puller.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(puller, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
         paintSystemBars();
@@ -274,6 +281,26 @@ public class NativeActivity extends Activity {
         }
     }
 
+    /**
+     * v6.12.4：下拉刷新的唯一落点。
+     * 页面自己声明了 refresh 动作（会清缓存并重取）就走它；没声明的页面至少重建一次，
+     * 保证「拉了就有反应」，不会出现拉一下什么都不发生的死手势。
+     */
+    private void doPullRefresh() {
+        Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
+        if (p == null) return;
+        boolean has = false;
+        try {
+            for (String a : p.actions()) if ("refresh".equals(a)) { has = true; break; }
+        } catch (Throwable ignored) { }
+        if (has) {
+            dispatchAction("refresh");
+        } else {
+            try { store.clearCache(); } catch (Throwable ignored) { }
+            rebuild();
+        }
+    }
+
     /* ================= 动作 ================= */
 
     private void dispatchAction(String key) {
@@ -410,6 +437,21 @@ public class NativeActivity extends Activity {
                 break;
             case NativeRouter.GISTS:
                 open(new com.macang.app.page.GistsPage(this), false);
+                break;
+            case NativeRouter.MY_ISSUES:
+                open(new com.macang.app.page.MyIssuesPage(this), false);
+                break;
+            case NativeRouter.ACTIONS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.ActionsPage(this, r.full), false);
+                break;
+            case NativeRouter.BRANCHES:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.BranchesPage(this, r.full), false);
+                break;
+            case NativeRouter.LABELS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.LabelsPage(this, r.full), false);
                 break;
             case NativeRouter.CACHE:
                 open(new com.macang.app.page.CachePage(this), false);
