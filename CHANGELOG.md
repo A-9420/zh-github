@@ -1,3 +1,18 @@
+## v6.12.1 — 原生 · code 112（2026-12-31）
+
+六项一次改完：
+
+1. **我的星标**：新增 `StarredPage`，`GhApi.starredRepos`（`GET /user/starred`）。点行进原生仓库页，页内取消星标，返回后 `onShown()` 重取，列表同步。
+2. **用户主页原生**：新增 `UserPage`（`GhApi.user` 资料卡：bio / 公开仓库数 / 关注数 / 归属）+ 公开仓库列表（`GhApi.userRepos`）。搜索页用户档由「跳网页版」改为进原生主页。
+3. **提交列表**：新增 `CommitsPage`（`GET /repos/{full}/commits`，30 条），短 sha + 首行信息 + 作者 + 日期；点一条看 diff（diff 渲染留 H5）。仓库页「提交」行不再 `openWeb`。
+4. **合并请求**：新增 `PullsPage`（`GET /repos/{full}/pulls`），进行中 / 已关闭 / 全部三档，草稿标记与已合并状态可见；点一条看 diff。
+5. **深链补齐**：`NativeRouter` 新增 `STARS / SEARCH / NOTIFY / UPDATES / USER / ISSUES / COMMITS / PULLS` 八种 kind，`NativeActivity.dispatch` 全部接上；`macang://stars|search|notifications|updates|user/{login}` 与 `repo/{o}/{n}/{issues|commits|pulls}` 均进原生，不再掉回网页版。
+6. **设置页「运行状态」**：线程池实际规模与活跃数（`Http.poolInfo()`）、缓存快照条数与体积（`Store.cacheStat()`）、接口额度与重置时间（`GhApi.rateText()`）、令牌状态、本机版本与 code。
+
+产物：`dist/6.12.1/macang-v6.12.1-native.apk` 455 801 B / sha256 `09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b`；CDN `https://aka.doubaocdn.com/s/KuemmapdKP`；Release `v6.12.1`（504904792）。静态门禁 11/11。
+
+真机验收未做（手机 USB 断连），待办并入同一批。
+
 ## 码仓 v6.12.0（原生 · 2026-12-31 · code 111）
 - 星标原生化：`GET /user/starred/{full}`（204 已星标 / 404 未星标）判状态，`PUT` / `DELETE` 切换，行右侧「已星标 / 未星标」；读不到就保持未知，不谎报。
 - 搜索原生化：新增 `SearchPage`（仓库 / 用户两档），首页与热门的放大镜都接上；仓库点行进原生仓库页，用户点开网页版主页。原 `GhApi.searchRepos` 曾是死代码。
