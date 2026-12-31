@@ -47,6 +47,11 @@ public class IssuePage extends Page {
     private String draft = "";            // v6.12.7：回复草稿（rebuild 不丢字）
     private String quote = "";            // v6.12.7：待插入的引用块（点评论行产生）
     private String err = "";
+    // v6.12.14：就地改标题/正文（PATCH，只送 title/body，不动 state）
+    private boolean editOpen = false, editBusy = false;
+    private String editNote = "";
+    private String editTitle = "", editBody = "";
+    private EditText edT, edB;
 
     public IssuePage(NativeActivity h, String full, int num) {
         super(h);
@@ -262,6 +267,52 @@ public class IssuePage extends Page {
             col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
         }
 
+        // v6.12.14：就地改标题/正文（PATCH /issues/{n}，只送 title 与 body）
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard edg = new GroupCard(c);
+        edg.title("改标题与正文", -1, false, false);
+        edg.head.setVisibility(android.view.View.GONE);
+        RowItem edRow = new RowItem(c);
+        edRow.set("", editOpen ? "收起编辑框" : "编辑这条" + (pr ? "合并请求" : "问题"),
+                editOpen ? "改完点「保存修改」；不保存收起不影响原文" : "标题与正文就地改，不用跳网页版");
+        edRow.setIcon("gear");
+        edRow.right = editOpen ? "收起" : "编辑";
+        edRow.subLines(2);
+        edRow.divider = editOpen;
+        edRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (!editOpen) { editTitle = title; editBody = body; }
+                editOpen = !editOpen;
+                host.rebuild();
+            }
+        };
+        edg.add(edRow);
+        if (editOpen) {
+            edT = Ui.edit(c, th, "标题");
+            edT.setText(editTitle.length() > 0 ? editTitle : title);
+            edg.body.addView(edT, new LinearLayout.LayoutParams(-1, -2));
+            edB = Ui.editMulti(c, th, "正文（纯文本 / Markdown 源码）", 6);
+            edB.setText(editBody.length() > 0 ? editBody : body);
+            LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(-1, -2);
+            blp2.topMargin = Ui.dpi(c, 8);
+            edg.body.addView(edB, blp2);
+            final TextView save = Ui.button(c, th, editBusy ? "保存中…" : "保存修改");
+            save.setOnClickListener(new android.view.View.OnClickListener() {
+                public void onClick(android.view.View v) { saveEdit(save); }
+            });
+            LinearLayout.LayoutParams blp3 = new LinearLayout.LayoutParams(-1, -2);
+            blp3.topMargin = Ui.dpi(c, 8);
+            edg.body.addView(save, blp3);
+            if (editNote.length() > 0) {
+                TextView nt = Ui.label(c, th, editNote);
+                nt.setTextColor(editNote.startsWith("失败") ? th.danger() : th.ok_());
+                edg.body.addView(nt, new LinearLayout.LayoutParams(-1, -2));
+            }
+            TextView tip2 = Ui.label(c, th, "PATCH 只送标题与正文，不会顺手改掉开关状态；标题留空就不送标题。");
+            edg.body.addView(tip2, new LinearLayout.LayoutParams(-1, -2));
+        }
+        col.addView(edg, new LinearLayout.LayoutParams(-1, -2));
+
         // v6.12.6：关闭 / 重开（PATCH /issues/{n}），状态未知时不谎报、按钮按当前 state 取反
         final boolean isOpen = !"closed".equals(stateS);
         RowItem stRow = new RowItem(c);
@@ -339,6 +390,41 @@ public class IssuePage extends Page {
                 host.rebuild();
             }
         });
+    }
+
+    /** v6.12.14：保存标题/正文。PR 走 /pulls/{n}，议题走 /issues/{n} —— 同一个按钮按类型分派 */
+    private void saveEdit(final TextView btn) {
+        if (editBusy) { host.toast("上一次还在保存"); return; }
+        final String t2 = edT.getText().toString().trim();
+        final String b2 = edB.getText().toString();
+        if (t2.length() == 0 && b2.trim().length() == 0) {
+            editNote = "失败：标题和正文都空，没有可保存的内容";
+            host.rebuild();
+            return;
+        }
+        editBusy = true;
+        btn.setText("保存中…");
+        btn.setEnabled(false);
+        GhApi.ObjCb cb = new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                editBusy = false;
+                editNote = "已保存（" + (t2.length() == 0 ? "正文" : "标题" + (b2.trim().length() == 0 ? "" : " + 正文")) + "）";
+                editOpen = false;
+                host.toast("已保存修改");
+                issue = item;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                editBusy = false;
+                editNote = "失败：" + GhApi.errText(code, msg);
+                host.toast("保存失败：" + GhApi.errText(code, msg));
+                host.rebuild();
+            }
+        };
+        boolean isPr = issue != null && issue.get("pull_request") != null;
+        if (isPr) GhApi.editPull(full, num, t2, b2, cb);
+        else GhApi.editIssue(full, num, t2, b2, cb);
     }
 
     /** v6.12.5：发评论（成功就地刷新评论列表，不跳页） */
