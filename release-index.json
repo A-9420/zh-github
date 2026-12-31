@@ -1,7 +1,14 @@
 {
   "updated": "2026-12-31",
-  "note": "包管理原生；安全告警原生只读（Dependabot + Secret scanning）；Gist 改描述/改内容/删除；Release 编辑与预发布切换；搜索页新增全站代码档",
+  "note": "Projects v2 只读列表；SSH 公钥只读；我的资料一屏；代码搜索加 language:/path: 修饰；新页深链兜底",
   "items": [
+    {
+      "tag": "v6.12.23",
+      "name": "macang-v6.12.23-native.apk",
+      "size": 619641,
+      "sha256": "2d3cbe6993ffaba6a94827d5124654f17f1f9be0290e9e293c3013d56da607a3",
+      "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.23/macang-v6.12.23-native.apk"
+    },
     {
       "tag": "v6.12.22",
       "name": "macang-v6.12.22-native.apk",
