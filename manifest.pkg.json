@@ -1,35 +1,13 @@
 {
  "project": "码仓",
  "package": "com.macang.app",
- "version": "6.12.27",
- "code": 138,
+ "version": "6.12.28",
+ "code": 139,
  "size": 623737,
- "sha256": "9ca34370541e74c8bc30b096d6dc9e0a5b668daf31e1998571685c4a30874c9d",
- "date": "2026-12-31",
+ "sha256": "c3331056079b174029321dbb813427db609c1f1e2b3464204f5303aa9db243e8",
+ "date": "2027-01-01",
  "native": true,
- "apk": {
-  "version": "6.12.27",
-  "code": 138,
-  "date": "2026-12-31",
-  "minVersion": "6.10.0",
-  "force": false,
-  "note": "v6.12.27：深链改单实例（28 条深链后只留 1 个 NativeActivity）；没令牌不再发匿名请求、错因不再说成额度用完；调试区可造可控崩溃核对崩溃头六要素；可构造白屏验证兜底守卫真触发；补会话恢复与内存基线",
-  "apk": "https://aka.doubaocdn.com/s/TMQxaCF1MU",
-  "apk_name": "macang-v6.12.27-native.apk",
-  "size": 623737,
-  "sha256": "9ca34370541e74c8bc30b096d6dc9e0a5b668daf31e1998571685c4a30874c9d",
-  "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.27",
-  "url": "https://aka.doubaocdn.com/s/TMQxaCF1MU",
-  "notes": [
-   "深链单实例：NativeActivity 加 singleTask，28 条深链后实例数恒为 1（改前 31 个）",
-   "无令牌不再发匿名请求：直接给「没有令牌，先去登录」，匿名 403 与「额度用完」分开措辞",
-   "崩溃头六要素可核对：调试区「故意崩一次」→ 读崩溃日志，版本/code/机型/Android/线程/路由/页面/最近请求齐全",
-   "白屏守卫真触发：调试区「打断网页壳服务」→ 兜底页出现，点「重试网页壳」恢复",
-   "会话恢复与单实例兼容复核：杀进程重开回上次子页，带深链冷启动落深链页，返回键逐级退页",
-   "内存基线入档：改前 31 实例 / Dalvik 37 MB，改后 1 实例，数字进 docs/基准值表.md"
-  ],
-  "native": true
- },
- "apk_name": "macang-v6.12.25-native.apk",
- "versionCode": 135
+ "apk": "https://aka.doubaocdn.com/s/saPNaGD2TO",
+ "apk_name": "macang-v6.12.28-native.apk",
+ "versionCode": 139
 }
