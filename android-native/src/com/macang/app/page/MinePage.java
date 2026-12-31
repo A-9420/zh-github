@@ -110,6 +110,16 @@ public class MinePage extends Page {
         };
         set.add(updInfo);
 
+        // v6.12.4：跨仓库的问题与 PR 聚合（分派给我 / 我提的 / 提到我）
+        RowItem myIss = new RowItem(c);
+        myIss.set("", "我的问题", "分派给我 · 我提的 · 提到我（含 PR）");
+        myIss.setIcon("issue");
+        myIss.right = "查看";
+        myIss.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new MyIssuesPage(host), false); }
+        };
+        set.add(myIss);
+
         // v6.12.3：代码片段（Gist）
         RowItem gists = new RowItem(c);
         gists.set("", "代码片段", "你存过的 Gist，点开看文件");
