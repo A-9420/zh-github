@@ -1,33 +1,33 @@
 {
   "project": "码仓",
   "package": "com.macang.app",
-  "version": "6.12.3",
-  "code": 114,
-  "size": 476281,
-  "sha256": "bbb72d3935dbba1a6d7097360dcd9ebec6e042b1aafce798b165c292502c271d",
+  "version": "6.12.4",
+  "code": 115,
+  "size": 488569,
+  "sha256": "43448cbdec5af69b5d974da55cd36b8a63652c8595d88f7ff9daa36c11cd2cf0",
   "date": "2026-12-31",
   "native": true,
   "apk": {
-    "version": "6.12.3",
-    "code": 114,
+    "version": "6.12.4",
+    "code": 115,
     "date": "2026-12-31",
     "minVersion": "6.10.0",
     "force": false,
-    "note": "v6.12.3：仓库设置/协作者/仓库内搜索/Gist 全部原生，缓存可按模块清，启动回到上次页面",
-    "apk": "https://aka.doubaocdn.com/s/SG5SspP1lg",
-    "apk_name": "macang-v6.12.3-native.apk",
-    "size": 476281,
-    "sha256": "bbb72d3935dbba1a6d7097360dcd9ebec6e042b1aafce798b165c292502c271d",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.3",
+    "note": "v6.12.4：我的问题聚合、Actions/分支/标签里程碑原生，搜索历史与下拉刷新",
+    "apk": "https://aka.doubaocdn.com/s/7WZuURaNro",
+    "apk_name": "macang-v6.12.4-native.apk",
+    "size": 488569,
+    "sha256": "43448cbdec5af69b5d974da55cd36b8a63652c8595d88f7ff9daa36c11cd2cf0",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.4",
     "notes": [
-      "仓库设置原生：描述/默认分支/可见性一次 PATCH，归档单独一块",
-      "协作者原生：权限位翻中文，点人进原生主页",
-      "仓库内代码搜索原生：命中文件列表",
-      "代码片段（Gist）原生列表",
-      "缓存按模块清：单清一块或全清",
-      "启动恢复：回到上次页面（网页版域不恢复）"
+      "我的问题聚合：分派我/我提的/提到我，问题与 PR 同屏",
+      "Actions 运行记录原生：结论/分支/事件/耗时",
+      "仓库分支原生：默认分支与保护标记",
+      "标签与里程碑原生：进度百分比与颜色圆点",
+      "搜索历史：最近 10 条，可清空",
+      "下拉刷新：顶部下滑统一重取，不误伤点击"
     ],
     "native": true
   },
-  "apk_name": "macang-v6.12.3-native.apk"
+  "apk_name": "macang-v6.12.4-native.apk"
 }
