@@ -46,7 +46,8 @@ public class UpdateInfoPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { m = null; raw = ""; load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); m = null; raw = ""; load(); }
     }
 
     public View build() {
@@ -168,14 +169,14 @@ public class UpdateInfoPage extends Page {
                 open.setIcon("globe");
                 open.right = "打开";
                 open.onRow = new RowItem.OnRow() {
-                    public void onRow(RowItem it) { host.openWeb(relUrl); }
+                    public void onRow(RowItem it) { host.openExternal(relUrl); }   // v6.12.31：外链交系统浏览器
                 };
                 acts.add(open);
             }
             col.addView(acts, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (m == null && !busy && err.length() == 0) load();
+        if (m == null && !busy && err.length() == 0 && autoLoad("b1")) load();
         return sv;
     }
 
