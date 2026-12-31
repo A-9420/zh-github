@@ -123,7 +123,9 @@ public class NotifyPage extends Page {
         // 原来整块列表挂在 `items.size() > 0 && !all` 里，切到「全部」档虽然把数据取回来了却一条都不渲染。
         if (items.size() > 0) {
             if (!all) {
-                TextView allClear = Ui.button(c, th, "全部标为已读（" + items.size() + "）");
+                TextView allClear = Ui.button(c, th, confirmAll
+                        ? "再点一次确认全部标已读（" + items.size() + "）· 不可撤销"
+                        : "全部标为已读（" + items.size() + "）");
                 allClear.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) { markAll(); }
                 });
@@ -387,7 +389,17 @@ public class NotifyPage extends Page {
         });
     }
 
+    /** v6.12.17：二次确认。全部标已读在 GitHub 侧没有撤销接口，误点只能逐条重开 */
+    private boolean confirmAll = false;
+
     private void markAll() {
+        if (!confirmAll) {
+            confirmAll = true;
+            host.toast("再点一次确认：全部标已读后无法撤销");
+            host.rebuild();
+            return;
+        }
+        confirmAll = false;
         GhApi.markAllRead(new com.macang.app.core.Http.Cb() {
             public void done(com.macang.app.core.Http.Resp r) {
                 if (r.ok()) {
