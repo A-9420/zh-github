@@ -28,6 +28,8 @@ public class UserPage extends Page {
     private Map<String, Object> u;
     private List<Map<String, Object>> repos = new ArrayList<Map<String, Object>>();
     private boolean busy = false, reposBusy = false;
+    // v6.12.5：关注状态
+    private boolean following = false, followKnown = false, followBusy = false;
     private String err = "";
 
     public UserPage(NativeActivity h, String login) {
@@ -38,6 +40,8 @@ public class UserPage extends Page {
     public String title() { return login.length() > 0 ? login : "用户"; }
 
     public String subtitle() { return Json.str(u, "name"); }
+
+    public String path() { return "#/ghx/user/" + login; }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -117,7 +121,22 @@ public class UserPage extends Page {
             public void onRow(RowItem it) { host.open(new EventsPage(host, login), false); }
         };
         acts.add(ev);
+
+        // v6.12.5：关注 / 取关原生化（GET /user/following/{login} 判状态，204=已关注 404=未关注）
+        RowItem fo = new RowItem(c);
+        fo.set("", followKnown ? (following ? "取消关注他" : "关注他")
+                        : "关注 / 取消关注",
+                followKnown ? (following ? "已在你的关注列表里" : "你还没关注他")
+                        : "正在读关注状态…");
+        fo.setIcon("user");
+        fo.right = followKnown ? (following ? "已关注" : "未关注") : "";
+        fo.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { toggleFollow(); }
+        };
+        acts.add(fo);
         col.addView(acts, new LinearLayout.LayoutParams(-1, -2));
+
+        if (!followKnown && !followBusy) loadFollow();
 
         TextView rt = Ui.label(c, th, reposBusy && repos.isEmpty() ? "正在取他的仓库…"
                 : (repos.isEmpty() ? "（没有公开仓库）" : "公开仓库 " + repos.size() + " 个"));
@@ -182,6 +201,42 @@ public class UserPage extends Page {
 
             public void fail(int code, String msg) {
                 reposBusy = false;
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.5：读关注状态（204 已关注 / 404 未关注） */
+    private void loadFollow() {
+        followBusy = true;
+        GhApi.followOf(login, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                followBusy = false;
+                if (r.code == 204) { following = true; followKnown = true; host.rebuild(); }
+                else if (r.code == 404) { following = false; followKnown = true; host.rebuild(); }
+                else {
+                    followKnown = false;      // 未授权/限流：不谎报状态
+                    if (r.code != 0) host.toast("读关注状态失败：" + GhApi.errText(r.code, r.msg()));
+                }
+            }
+        });
+    }
+
+    /** v6.12.5：切换关注 */
+    private void toggleFollow() {
+        if (followBusy) { host.toast("上一请求还在跑"); return; }
+        if (!followKnown) { loadFollow(); host.toast("先读一下当前关注状态"); return; }
+        final boolean want = !following;
+        followBusy = true;
+        GhApi.follow(login, want, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                followBusy = false;
+                if (r.ok()) {
+                    following = want;
+                    host.toast(want ? "已关注 " + login : "已取消关注 " + login);
+                } else {
+                    host.toast((want ? "关注失败：" : "取消失败：") + GhApi.errText(r.code, r.msg()));
+                }
                 host.rebuild();
             }
         });
