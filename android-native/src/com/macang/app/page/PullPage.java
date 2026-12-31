@@ -66,7 +66,8 @@ public class PullPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { pull = null; files.clear(); comments.clear(); err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); pull = null; files.clear(); comments.clear(); err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -79,7 +80,7 @@ public class PullPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (pull == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取合并请求…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -383,11 +384,11 @@ public class PullPage extends Page {
         tail.title("", -1, false, false);
         tail.head.setVisibility(View.GONE);
         RowItem web = new RowItem(c);
-        web.set("", "在网页版看 diff", "逐行对比、行内评论、合并按钮都在这边");
-        web.setIcon("globe");
-        web.right = "网页版";
+        web.set("", "看逐行差异 / 行内意见 / 合并", "本机解析 patch，逐行着色；合并走 PUT /pulls/{n}/merge");
+        web.setIcon("code");
+        web.right = "差异";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/pull/" + num); }
+            public void onRow(RowItem it) { host.open(new PullDiffPage(host, full, num), false); }
         };
         tail.add(web);
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
