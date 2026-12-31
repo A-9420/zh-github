@@ -46,7 +46,8 @@ public class LabelsPage extends Page {
     public String path() { return "#/ghx/repo/" + full + "/labels"; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { labels.clear(); miles.clear(); host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); labels.clear(); miles.clear(); host.rebuild(); }
     }
 
     public View build() {
@@ -126,8 +127,8 @@ public class LabelsPage extends Page {
             col.addView(lg, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (labels.isEmpty() && !busyL) loadLabels();
-        if (miles.isEmpty() && !busyM) loadMiles();
+        if (labels.isEmpty() && !busyL && autoLoad("labels")) loadLabels();
+        if (miles.isEmpty() && !busyM && autoLoad("miles")) loadMiles();
         return sv;
     }
 
