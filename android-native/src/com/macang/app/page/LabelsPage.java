@@ -87,8 +87,9 @@ public class LabelsPage extends Page {
                 r.right = pct + "%";
                 r.iconColor = "closed".equals(st2) ? th.ok_() : 0;
                 r.subLines(2);
+                // v6.12.20：里程碑改原生详情（进度 / 到期 / 还差几条），写操作仍留网页版
                 r.onRow = new RowItem.OnRow() {
-                    public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/milestones"); }
+                    public void onRow(RowItem it) { host.open(new MilestonePage(host, full), false); }
                 };
                 mg.add(r);
             }
