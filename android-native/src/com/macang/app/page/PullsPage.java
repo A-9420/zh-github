@@ -73,7 +73,7 @@ public class PullsPage extends Page {
         col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
 
         TextView tip = Ui.label(c, th, busy ? "正在取合并请求…" : (err.length() > 0 ? err
-                : (items.size() == 0 ? "没有符合条件的分支合并" : items.size() + " 条 · 点一条去网页版看 diff")));
+                : (items.size() == 0 ? "没有符合条件的分支合并" : items.size() + " 条 · 点一条看改了哪些文件")));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -101,7 +101,7 @@ public class PullsPage extends Page {
                 r.right = merged ? "已合并" : stateText;
                 r.onRow = new RowItem.OnRow() {
                     public void onRow(RowItem it) {
-                        host.openWeb("#/ghx/repo/" + full + "/pull/" + num);
+                        host.open(new PullPage(host, full, num), false);    // v6.12.2：文件与评论原生
                     }
                 };
                 g.add(r);
