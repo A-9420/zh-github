@@ -1,3 +1,20 @@
+## v6.12.4 — 原生 · code 115（2026-12-31）
+
+六项一次改完：
+
+1. **我的问题聚合**：新增 `page/MyIssuesPage.java` + `GhApi.myIssues`（`/issues?filter=assigned|created|mentioned`）。三种筛选 × 三种状态；返回里带 `pull_request` 的条目自动按 PR 处理，点进去是原生 `PullPage`，其余进 `IssuePage`。我的页入口。
+2. **Actions 运行记录原生**：新增 `page/ActionsPage.java` + `GhApi.actionRuns`（`/actions/runs`，`workflow_runs` 解包）。结论成功/失败/取消/跳过、分支、事件、耗时（`run_started_at` → `updated_at`），成功绿、失败红。`RepoPage` 的 Actions 行不再 `openWeb`。
+3. **分支列表原生**：新增 `page/BranchesPage.java` + `GhApi.branches`。默认分支先取仓库详情（缓存秒回）标「默认」，受保护标「保护」，点一条进网页版对应 ref 的代码页。
+4. **标签与里程碑原生**：新增 `page/LabelsPage.java` + `GhApi.labels / milestones`。里程碑进度 `closed/total` 百分比 + 截止日；标签带自身颜色圆点（`emojiColor` 用标签 hex）。
+5. **搜索历史**：`SearchPage` 记最近 10 个关键词（去重、最近在前，存 `mc-search-hist`），列表可点即再搜，另有「清空搜索历史」；脏数据当空处理，不让搜索页打不开。
+6. **下拉刷新**：新增 `ui/PullRefreshLayout.java` 包住内容区。只在列表已到顶、下滑超 64dp 时才 `onInterceptTouchEvent` 接管（之前一律子 View 正常点击），抬手只触发一次；`doPullRefresh()` 对没声明 `refresh` 的页面兜底 `clearCache + rebuild`，不留「拉了没反应」的死手势。
+
+深链：`#/ghx/myissues` 与 `repo/{o}/{n}/{actions|branches|labels}`（新增 `MY_ISSUES / ACTIONS / BRANCHES / LABELS` 四个 kind）。
+
+产物：`dist/6.12.4/macang-v6.12.4-native.apk` 488 569 B / sha256 `43448cbdec5af69b5d974da55cd36b8a63652c8595d88f7ff9daa36c11cd2cf0`；CDN `https://aka.doubaocdn.com/s/7WZuURaNro`；Release `v6.12.4`（504916463）。静态门禁 14/14，版本一致性通过。
+
+真机验收未做（手机 USB 断连）。
+
 ## v6.12.3 — 原生 · code 114（2026-12-31）
 
 六项一次改完：
