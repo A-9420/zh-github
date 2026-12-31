@@ -71,6 +71,63 @@ public class MinePage extends Page {
         acct.add(repoCnt);
         col.addView(acct, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.23：资料一屏（bio / 公司 / 博客 / 所在地 / 注册时间），改资料仍留网页版
+        if (me != null) {
+            col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+            col.addView(GroupCard.section(c, "资料（只读 · 改资料留网页版）"), new LinearLayout.LayoutParams(-1, -2));
+            GroupCard pf = new GroupCard(c);
+            pf.title("", -1, false, false);
+            pf.head.setVisibility(View.GONE);
+            String bio = Json.str(me, "bio");
+            if (bio.length() > 0) {
+                RowItem b1 = new RowItem(c);
+                b1.set("", "简介", bio);
+                b1.setIcon("user");
+                b1.arrow = false;
+                b1.subLines(3);
+                pf.add(b1);
+            }
+            final String blog = Json.str(me, "blog");
+            String comp = Json.str(me, "company");
+            String loc2 = Json.str(me, "location");
+            String mail = Json.str(me, "email");
+            if (comp.length() > 0 || loc2.length() > 0) {
+                RowItem b2 = new RowItem(c);
+                b2.set("", "公司 / 所在地", (comp.length() > 0 ? comp : "—")
+                        + "　·　" + (loc2.length() > 0 ? loc2 : "—"));
+                b2.setIcon("org");
+                b2.arrow = false;
+                pf.add(b2);
+            }
+            if (blog.length() > 0 || mail.length() > 0) {
+                RowItem b3 = new RowItem(c);
+                b3.set("", "博客 / 邮箱", (blog.length() > 0 ? blog : "—")
+                        + "　·　" + (mail.length() > 0 ? mail : "—"));
+                b3.setIcon("globe");
+                b3.right = "复制";
+                b3.subLines(2);
+                b3.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        if (blog.length() == 0) { host.toast("没有填博客"); return; }
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                host.getSystemService(Context.CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-blog", blog));
+                        host.toast("博客地址已复制");
+                    }
+                };
+                pf.add(b3);
+            }
+            String created = Json.str(me, "created_at");
+            RowItem b4 = new RowItem(c);
+            b4.set("", "加入时间", created.length() >= 10 ? created.substring(0, 10) + "　·　关注 "
+                    + Json.i(me, "following", 0) + " / 被关注 " + Json.i(me, "followers", 0) : "—");
+            b4.setIcon("info");
+            b4.arrow = false;
+            b4.divider = false;
+            pf.add(b4);
+            col.addView(pf, new LinearLayout.LayoutParams(-1, -2));
+        }
+
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "设置"), new LinearLayout.LayoutParams(-1, -2));
 
@@ -139,6 +196,16 @@ public class MinePage extends Page {
             public void onRow(RowItem it) { host.open(new PackagesPage(host), false); }
         };
         set.add(pkgs);
+
+        // v6.12.23：SSH 公钥（只读）
+        RowItem keys = new RowItem(c);
+        keys.set("", "SSH 公钥", "账号挂了哪些公钥（只读，点行复制）");
+        keys.setIcon("key");
+        keys.right = "查看";
+        keys.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new SshKeysPage(host), false); }
+        };
+        set.add(keys);
 
         // v6.12.1：星标列表（v6.12.0 只能点星标，看不到星到哪了）
         RowItem stars = new RowItem(c);
