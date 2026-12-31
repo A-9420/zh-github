@@ -1,7 +1,15 @@
 {
  "updated": "2026-12-31",
- "note": "包列表停在「正在取包列表…」查清根因（空结果被当成未加载，无限重拉）并修掉；H5 壳白屏给原生出口；H5 版本号改由原生注入；底部导航与顶栏补无障碍描述；额度耗尽不再空发请求",
+ "note": "v6.12.26：网页壳与原生登录态打通；包管理分组真机验通（造了真实 npm 包）；额度耗尽加调试开关可复现验；行级无障碍角色；验收矩阵脚本入仓；崩溃日志补版本/路由/页面/最近请求",
  "items": [
+  {
+   "tag": "v6.12.26",
+   "name": "macang-v6.12.26-native.apk",
+   "size": 623737,
+   "sha256": "e8c8c91c191f21ffb2d3e9094c97ff6c492f0f32de10f75c7bd0487032697627",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.26/macang-v6.12.26-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/3KO0qBUTXf"
+  },
   {
    "tag": "v6.12.25",
    "name": "macang-v6.12.25-native.apk",
