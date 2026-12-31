@@ -41,6 +41,10 @@ public class PullPage extends Page {
     private boolean pullBusy = false;    // v6.12.6：关闭/重开在途
     private boolean cmtBusy = false;     // v6.12.7：评论在途
     private String cmtDraft = "", quote = "";   // v6.12.7：评论草稿与引用块（draft 已被「草稿 PR」占用）
+    // v6.12.9：评审列表 + 文件改动行号区间展开
+    private List<Map<String, Object>> reviews = new ArrayList<Map<String, Object>>();
+    private boolean revDone = false, revBusy = false;
+    private final java.util.HashSet<String> openFiles = new java.util.HashSet<String>();
     private String err = "";
 
     public PullPage(NativeActivity h, String full, int num) {
@@ -153,20 +157,82 @@ public class PullPage extends Page {
             GroupCard fg = new GroupCard(c);
             fg.title("改了哪些文件", files.size(), false, true);
             fg.head.setVisibility(View.GONE);
-            for (Map<String, Object> f : files) {
+            for (final Map<String, Object> f : files) {
                 String name = Json.str(f, "filename");
                 int a = Json.i(f, "additions", 0), d = Json.i(f, "deletions", 0);
                 String status = Json.str(f, "status");
                 String stText = "added".equals(status) ? "新增" : ("removed".equals(status) ? "删除"
                         : ("renamed".equals(status) ? "改名" : "修改"));
+                String patch = Json.str(f, "patch");
+                int hunks = countHunks(patch);
+                boolean open = openFiles.contains(name);
                 RowItem r = new RowItem(c);
-                r.set("", name, stText + "　+" + a + "  -" + d);
+                r.set("", name, stText + "　+" + a + "  -" + d
+                        + (patch.length() == 0 ? "　·　二进制或过大，改动内容看网页版"
+                        : "　·　" + hunks + " 处改动"));
                 r.setIcon("code");
-                r.arrow = false;
+                r.right = patch.length() == 0 ? "网页版" : (open ? "收起" : "行号");
                 r.subLines(1);
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        String p2 = Json.str(f, "patch");
+                        String nm = Json.str(f, "filename");
+                        if (p2.length() == 0) { host.toast("这个文件没有 patch（二进制或太大），去网页版看"); return; }
+                        if (openFiles.contains(nm)) openFiles.remove(nm); else openFiles.add(nm);
+                        host.rebuild();
+                    }
+                };
                 fg.add(r);
+                // v6.12.9：展开后按 @@ 头给出「原第几行 / 新第几行、增删几行」——不做 diff 着色，只给定位
+                if (open) {
+                    java.util.List<String> lines = hunkLines(patch, 8);
+                    for (String ln : lines) {
+                        RowItem hr = new RowItem(c);
+                        hr.set("", "　" + ln, "");
+                        hr.setIcon("code");
+                        hr.arrow = false;
+                        hr.subLines(1);
+                        hr.divider = false;
+                        fg.add(hr);
+                    }
+                    if (hunks > 8) {
+                        RowItem hr = new RowItem(c);
+                        hr.set("", "　还有 " + (hunks - 8) + " 处没列出", "改动内容与上下文在网页版看");
+                        hr.setIcon("globe");
+                        hr.arrow = false;
+                        hr.subLines(1);
+                        hr.divider = false;
+                        fg.add(hr);
+                    }
+                }
             }
             col.addView(fg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        // v6.12.9：评审列表（谁批了 / 谁提了修改意见 / 谁只评论了）
+        if (reviews.size() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard rvg = new GroupCard(c);
+            rvg.title("评审", reviews.size(), false, true);
+            rvg.head.setVisibility(View.GONE);
+            for (Map<String, Object> rv : reviews) {
+                String who = Json.str(Json.obj(rv.get("user")), "login");
+                String st = Json.str(rv, "state");
+                String at = Json.str(rv, "submitted_at");
+                String bodyR = Json.str(rv, "body");
+                String head2 = bodyR.length() > 140 ? bodyR.substring(0, 140) + "…" : bodyR;
+                String stCn = "APPROVED".equals(st) ? "已批准" : ("CHANGES_REQUESTED".equals(st) ? "要求修改"
+                        : ("COMMENTED".equals(st) ? "留了评论" : ("DISMISSED".equals(st) ? "已作废" : st)));
+                RowItem rr = new RowItem(c);
+                rr.set("", "@" + who + "　" + stCn,
+                        (head2.length() > 0 ? head2 : "（没有写评审说明）")
+                                + (at.length() >= 10 ? "\n" + at.substring(0, 10) : ""));
+                rr.setIcon("check");
+                rr.right = stCn;
+                rr.subLines(3);
+                rvg.add(rr);
+            }
+            col.addView(rvg, new LinearLayout.LayoutParams(-1, -2));
         }
 
         String body = Json.str(pull, "body");
@@ -347,6 +413,18 @@ public class PullPage extends Page {
 
             public void fail(int code, String msg) { busy = false; }
         });
+        if (!revDone && !revBusy) {
+            revBusy = true;
+            GhApi.pullReviews(full, num, new GhApi.ListCb() {
+                public void ok(List<Map<String, Object>> l2, boolean fromCache) {
+                    revBusy = false;
+                    revDone = true;
+                    if (l2.size() != reviews.size()) { reviews = l2; host.rebuild(); }
+                }
+
+                public void fail(int code, String msg) { revBusy = false; revDone = true; }
+            });
+        }
         GhApi.issueComments(full, num, 1, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 cmtPage = 1;
@@ -389,5 +467,52 @@ public class PullPage extends Page {
                 host.rebuild();
             }
         });
+    }
+
+    /** v6.12.9：数一处改动（patch 里每个 @@ 头算一处） */
+    private static int countHunks(String patch) {
+        if (patch == null || patch.length() == 0) return 0;
+        return hunkLines(patch, Integer.MAX_VALUE).size();
+    }
+
+    /**
+     * 从 patch 里抽 @@ -a,b +c,d @@ 头，翻译成「原第 a 起 b 行 → 新第 c 起 d 行，本处 +x -y」。
+     * 只给定位信息，不渲染 diff 内容（着色还是网页版）。
+     */
+    private static java.util.List<String> hunkLines(String patch, int max) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (patch == null || patch.length() == 0) return out;
+        String[] ls = patch.split("\n");
+        for (int i = 0; i < ls.length && out.size() < max; i++) {
+            String ln = ls[i];
+            if (!ln.startsWith("@@")) continue;
+            int oa = -1, ob = 1, na = -1, nb = 1;
+            try {
+                String core = ln.substring(2, ln.lastIndexOf("@@") > 0 ? ln.lastIndexOf("@@") : ln.length());
+                String[] parts = core.trim().split(" ");
+                for (String p2 : parts) {
+                    if (p2.startsWith("-") && p2.length() > 1) {
+                        String[] ab = p2.substring(1).split(",");
+                        oa = Integer.parseInt(ab[0].trim());
+                        ob = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : 1;
+                    } else if (p2.startsWith("+") && p2.length() > 1) {
+                        String[] ab = p2.substring(1).split(",");
+                        na = Integer.parseInt(ab[0].trim());
+                        nb = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : 1;
+                    }
+                }
+            } catch (Throwable e) { continue; }
+            if (oa <= 0 || na <= 0) continue;
+            // 统计本处增删行数（到下一个 @@ 为止）
+            int plus = 0, minus = 0;
+            for (int j = i + 1; j < ls.length; j++) {
+                String d2 = ls[j];
+                if (d2.startsWith("@@")) break;
+                if (d2.startsWith("+")) plus++;
+                else if (d2.startsWith("-")) minus++;
+            }
+            out.add("原第 " + oa + " 起 " + ob + " 行　→　新第 " + na + " 起 " + nb + " 行　·　+" + plus + " -" + minus);
+        }
+        return out;
     }
 }
