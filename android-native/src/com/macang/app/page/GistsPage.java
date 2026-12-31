@@ -60,6 +60,9 @@ public class GistsPage extends Page {
                 : (items.size() == 0 ? "还没有存过片段" : items.size() + " 个片段 · 点一个去网页版看内容")));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        // v6.12.34：首次取数、一条数据都没有时先出骨架，别让整页空着
+        if (busy && items.isEmpty()) col.addView(com.macang.app.ui.Skeleton.list(c, th, 5),
+                new LinearLayout.LayoutParams(-1, -2));
 
         if (items.size() > 0) {
             col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
