@@ -102,7 +102,7 @@ public class ReleasesHubPage extends Page {
         }
         col.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
-        if (!loaded && !loading) load();
+        if (!loaded && !loading && autoLoad("main")) load();
         return sv;
     }
 
