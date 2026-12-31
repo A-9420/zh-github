@@ -1,7 +1,15 @@
 {
  "updated": "2026-12-31",
- "note": "v6.12.26：网页壳与原生登录态打通；包管理分组真机验通（造了真实 npm 包）；额度耗尽加调试开关可复现验；行级无障碍角色；验收矩阵脚本入仓；崩溃日志补版本/路由/页面/最近请求",
+ "note": "v6.12.27：深链改单实例（28 条深链后只留 1 个 NativeActivity）；没令牌不再发匿名请求、错因不再说成额度用完；崩溃日志统一到单一写入器（原来网页壳写 crash.log、原生壳写 native-crash.log，导致崩了读不到），新增原生「崩溃日志」详情页可直接看全文；调试区可造可控崩溃核对头六要素；可构造白屏验证兜底守卫真触发；补会话恢复与内存基线",
  "items": [
+  {
+   "tag": "v6.12.27",
+   "name": "macang-v6.12.27-native.apk",
+   "size": 623737,
+   "sha256": "9ca34370541e74c8bc30b096d6dc9e0a5b668daf31e1998571685c4a30874c9d",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.27/macang-v6.12.27-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/TMQxaCF1MU"
+  },
   {
    "tag": "v6.12.26",
    "name": "macang-v6.12.26-native.apk",
