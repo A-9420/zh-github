@@ -254,6 +254,7 @@ public class NativeActivity extends Activity {
         }
         com.macang.app.core.Trace.set(p);
         building = true;
+        int keepY = scrollYOf(content);   // v6.12.34：重建前记下内容区滚动位置
         try {
             content.removeAllViews();
             View v = p.build();
@@ -270,6 +271,8 @@ public class NativeActivity extends Activity {
             top.invalidate();
             nav.invalidate();
             syncNetBanner();
+            // v6.12.34：把滚动位置还回去（重建不再让列表回顶）
+            if (keepY > 0) restoreScrollY(content, keepY);
         } catch (Throwable t) {
             try { com.macang.app.core.CrashLog.js(this, "重建失败 " + p.getClass().getSimpleName() + " · " + t); } catch (Throwable ignored) { }
         } finally {
@@ -280,6 +283,36 @@ public class NativeActivity extends Activity {
             rebuildPending = false;
             getWindow().getDecorView().post(new Runnable() { public void run() { rebuild(); } });
         }
+    }
+
+    /** v6.12.34：找出内容区里第一个可滚动的孩子（ScrollView）当前滚动位置 */
+    private int scrollYOf(View root) {
+        try {
+            View sc = findScroll(root);
+            return sc instanceof android.widget.ScrollView ? ((android.widget.ScrollView) sc).getScrollY() : 0;
+        } catch (Throwable ignored) { return 0; }
+    }
+
+    /** v6.12.34：新视图挂上后，等布局完成再把滚动位置还原（一帧后再设，否则会被 layout 冲掉） */
+    private void restoreScrollY(View root, final int y) {
+        final View sc = findScroll(root);
+        if (!(sc instanceof android.widget.ScrollView)) return;
+        sc.post(new Runnable() {
+            public void run() { try { ((android.widget.ScrollView) sc).scrollTo(0, y); } catch (Throwable ignored) { } }
+        });
+    }
+
+    /** 深度优先找第一个 ScrollView（页面把内容套在 ScrollView 里，这里不假设层级） */
+    private View findScroll(View v) {
+        if (v instanceof android.widget.ScrollView) return v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = findScroll(g.getChildAt(i));
+                if (c != null) return c;
+            }
+        }
+        return null;
     }
 
     /** 熔断提示只弹一次，用户点刷新后复位 */
@@ -364,6 +397,7 @@ public class NativeActivity extends Activity {
         if ("refresh".equals(key)) {
             try { store.clearCache(); } catch (Throwable ignored) { }
             resetStormGate();   // v6.12.33：用户主动刷新 = 解开熔断
+            com.macang.app.net.GhApi.clearBackoff();   // v6.12.34：手动刷新也解除接口退避
         }
         if (!stack.isEmpty()) stack.get(stack.size() - 1).onAction(key);
     }
