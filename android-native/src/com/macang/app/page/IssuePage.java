@@ -1,0 +1,236 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 单条问题详情（原生，v6.12.2）。
+ *
+ * 定位到的缺陷：v6.12.0 的 IssuesPage 只到列表，点一条就 openWeb 跳去看正文 —— 想看「这条到底说什么」
+ * 必须等 WebView 起来、等 H5 引擎加载、再加载 Markdown 渲染；断网/慢网时基本等于打不开。
+ * 正文与评论都只是纯文本，原生完全能显示：标题、状态、标签、作者、当天原文、评论（作者 + 时间 + 正文）。
+ * Markdown 排版、图片附件、回复框仍然留网页版（底部一行给入口）。
+ */
+public class IssuePage extends Page {
+
+    private final String full;
+    private final int num;
+    private Map<String, Object> issue;
+    private List<Map<String, Object>> comments = new ArrayList<Map<String, Object>>();
+    private boolean busy = false;
+    private String err = "";
+
+    public IssuePage(NativeActivity h, String full, int num) {
+        super(h);
+        this.full = full;
+        this.num = num;
+    }
+
+    public String title() { return "#" + num; }
+
+    public String subtitle() { return full; }
+
+    public String[] actions() { return new String[]{"refresh", "theme"}; }
+
+    public void onAction(String key) {
+        if ("refresh".equals(key)) { issue = null; comments.clear(); err = ""; host.rebuild(); }
+    }
+
+    public android.view.View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        if (issue == null) {
+            if (!busy) load();
+            TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取问题…");
+            tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+            col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+            if (err.length() > 0) col.addView(retryRow(c), new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
+            return sv;
+        }
+
+        String title = Json.str(issue, "title");
+        String stateS = Json.str(issue, "state");
+        String user = Json.str(Json.obj(issue.get("user")), "login");
+        String body = Json.str(issue, "body");
+        String created = Json.str(issue, "created_at");
+        String upd = Json.str(issue, "updated_at");
+        boolean pr = issue.get("pull_request") != null;
+        int cmt = Json.i(issue, "comments", 0);
+
+        GroupCard head = new GroupCard(c);
+        head.title("", -1, false, false);
+        head.head.setVisibility(android.view.View.GONE);
+
+        RowItem t1 = new RowItem(c);
+        t1.set("", title.length() > 0 ? title : "（无标题）",
+                (pr ? "合并请求" : "问题") + " · " + ("closed".equals(stateS) ? "已关闭" : "进行中")
+                        + "　·　@" + user + "　·　💬" + cmt);
+        t1.setIcon(pr ? "pull" : "issue");
+        t1.arrow = false;
+        t1.subLines(2);
+        head.add(t1);
+
+        String labels = labelText(issue);
+        if (labels.length() > 0) {
+            RowItem t2 = new RowItem(c);
+            t2.set("", "标签", labels);
+            t2.setIcon("tag");
+            t2.arrow = false;
+            t2.subLines(2);
+            head.add(t2);
+        }
+
+        RowItem t3 = new RowItem(c);
+        t3.set("", "时间", (created.length() >= 10 ? created.substring(0, 10) + " 提出" : "")
+                + (upd.length() >= 10 && !upd.startsWith(created.substring(0, Math.min(10, created.length())))
+                ? "　·　" + upd.substring(0, 10) + " 更新" : ""));
+        t3.setIcon("info");
+        t3.arrow = false;
+        t3.subLines(1);
+        t3.divider = false;
+        head.add(t3);
+        col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // 正文：纯文本原样显示（Markdown 语法不渲染，符号保留，不误导）
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        col.addView(textCard(c, "正文", body.length() == 0 ? "（没有写正文）" : body),
+                new LinearLayout.LayoutParams(-1, -2));
+
+        if (comments.size() > 0) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard cg = new GroupCard(c);
+            cg.title("评论", comments.size(), false, true);
+            cg.head.setVisibility(android.view.View.GONE);
+            for (Map<String, Object> m : comments) {
+                String who = Json.str(Json.obj(m.get("user")), "login");
+                String txt = Json.str(m, "body");
+                String at = Json.str(m, "created_at");
+                RowItem r = new RowItem(c);
+                r.set("", "@" + who + (at.length() >= 10 ? "　" + at.substring(0, 10) : ""),
+                        txt.length() == 0 ? "（空评论）" : txt);
+                r.setIcon("user");
+                r.arrow = false;
+                r.subLines(3);
+                cg.add(r);
+            }
+            col.addView(cg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        // 网页版入口（Markdown 排版 / 图片 / 回复）
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard tail = new GroupCard(c);
+        tail.title("", -1, false, false);
+        tail.head.setVisibility(android.view.View.GONE);
+        RowItem web = new RowItem(c);
+        web.set("", "在网页版打开", "Markdown 排版、图片与回复都在这边");
+        web.setIcon("globe");
+        web.right = "网页版";
+        web.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/issue/" + num); }
+        };
+        tail.add(web);
+        col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
+
+        return sv;
+    }
+
+    /** 纯文本卡片：标题 + 多行正文（行距 1.25，长内容自动换行，不截断） */
+    private LinearLayout textCard(Context c, String label, String body) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+        box.setPadding(Ui.dpi(c, 14), Ui.dpi(c, 12), Ui.dpi(c, 14), Ui.dpi(c, 14));
+
+        TextView h = new TextView(c);
+        h.setText(label);
+        h.setTextSize(th.fontSp() - 3);
+        h.setTextColor(th.faint());
+        box.addView(h, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView t = new TextView(c);
+        t.setText(body);
+        t.setTextSize(th.fontSp());
+        t.setTextColor(th.text());
+        t.setLineSpacing(Ui.sp(c, 3), 1f);
+        t.setGravity(Gravity.LEFT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dpi(c, 6);
+        box.addView(t, lp);
+        return box;
+    }
+
+    private android.view.View retryRow(Context c) {
+        TextView b = Ui.button(c, th, "再试一次");
+        b.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) { issue = null; comments.clear(); host.rebuild(); }
+        });
+        return b;
+    }
+
+    private String labelText(Map<String, Object> m) {
+        StringBuilder b = new StringBuilder();
+        for (Object o : Json.arr(m.get("labels"))) {
+            String n = Json.str(Json.obj(o), "name");
+            if (n.length() == 0) continue;
+            if (b.length() > 0) b.append(" · ");
+            b.append(n);
+        }
+        return b.toString();
+    }
+
+    private void load() {
+        if (busy) return;
+        busy = true;
+        err = "";
+        GhApi.issue(full, num, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                issue = item;
+                host.rebuild();
+                loadComments();
+            }
+
+            public void fail(int code, String msg) {
+                busy = false;
+                err = "取问题失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    private void loadComments() {
+        GhApi.issueComments(full, num, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                busy = false;
+                if (list.size() != comments.size()) {
+                    comments = list;
+                    host.rebuild();
+                }
+            }
+
+            public void fail(int code, String msg) {
+                busy = false;      // 评论取失败不算致命：正文已经能看到
+            }
+        });
+    }
+}
