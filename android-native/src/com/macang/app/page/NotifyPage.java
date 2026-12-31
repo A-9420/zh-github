@@ -29,6 +29,8 @@ public class NotifyPage extends Page {
     private String err = "";
     private int done = 0;
     private boolean all = false;          // v6.12.7：true=含已读历史
+    // v6.12.15：只我参与（participating=true 由接口下发；/notifications 没有 assigned 参数）
+    private boolean onlyMine = false;
     // v6.12.8：按仓库分组的展开态（只存内存，默认全展开，不碰用户持久化）
     private final java.util.HashMap<String, Boolean> openRepos = new java.util.HashMap<String, Boolean>();
     // v6.12.11：分组里就地展开「整仓开关」，不用为静音一个仓库再进详情页
@@ -44,7 +46,10 @@ public class NotifyPage extends Page {
 
     public String path() { return "#/ghx/notifications"; }
 
-    public String subtitle() { return items.size() > 0 ? (all ? items.size() + " 条（含已读）" : items.size() + " 条未读") : ""; }
+    public String subtitle() {
+        if (items.isEmpty()) return "";
+        return items.size() + " 条" + (all ? "（含已读）" : "未读") + (onlyMine ? " · 只我参与" : "");
+    }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -83,7 +88,36 @@ public class NotifyPage extends Page {
         LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(0, -2, 1f);
         alp2.leftMargin = Ui.dpi(c, 8);
         seg.addView(allBtn, alp2);
+        TextView mineBtn = Ui.button(c, th, onlyMine ? "只我参与 ✓" : "只我参与");
+        mineBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                onlyMine = !onlyMine;
+                items.clear();
+                err = "";
+                host.rebuild();
+            }
+        });
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        mlp.leftMargin = Ui.dpi(c, 8);
+        seg.addView(mineBtn, mlp);
         col.addView(seg, segLp);
+
+        // v6.12.15：指派档 —— 通知接口没有 assigned 过滤，只能走议题搜索语义，所以这里给入口不给假档位
+        RowItem asg = new RowItem(c);
+        asg.set("", "指派给我的议题", "/notifications 没有「指派」过滤参数，这档只有议题接口能给（?filter=assigned）");
+        asg.setIcon("user");
+        asg.right = "去看";
+        asg.subLines(2);
+        asg.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new MyIssuesPage(host, "assigned"), false); }
+        };
+        GroupCard asgG = new GroupCard(c);
+        asgG.title("", -1, false, false);
+        asgG.head.setVisibility(View.GONE);
+        asgG.add(asg);
+        LinearLayout.LayoutParams asgLp = new LinearLayout.LayoutParams(-1, -2);
+        asgLp.topMargin = Ui.dpi(c, 8);
+        col.addView(asgG, asgLp);
 
         // v6.12.8：改成「按仓库分组、可折叠」，并且修掉一个硬缺陷 ——
         // 原来整块列表挂在 `items.size() > 0 && !all` 里，切到「全部」档虽然把数据取回来了却一条都不渲染。
@@ -323,7 +357,7 @@ public class NotifyPage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.notifications(all, new GhApi.ListCb() {
+        GhApi.notifications(all, onlyMine, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
                 items = list;
