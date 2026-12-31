@@ -69,7 +69,8 @@ public class FilesPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -151,7 +152,7 @@ public class FilesPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
         return sv;
     }
 
