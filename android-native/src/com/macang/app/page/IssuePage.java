@@ -52,6 +52,13 @@ public class IssuePage extends Page {
     private String editNote = "";
     private String editTitle = "", editBody = "";
     private EditText edT, edB;
+    // v6.12.15：标签与指派（真下发 PUT /labels、POST-DELETE /assignees）
+    private boolean metaOpen = false, metaBusy = false;
+    private String metaNote = "";
+    private List<Map<String, Object>> repoLabels = new ArrayList<Map<String, Object>>();
+    private List<Map<String, Object>> people = new ArrayList<Map<String, Object>>();
+    private boolean metaLoaded = false;
+    private final java.util.HashSet<String> labelPick = new java.util.HashSet<String>();
 
     public IssuePage(NativeActivity h, String full, int num) {
         super(h);
@@ -313,6 +320,116 @@ public class IssuePage extends Page {
         }
         col.addView(edg, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.15：标签与指派（会真的改线上，标签接口是全量替换语义）
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard mg = new GroupCard(c);
+        mg.title("标签与指派", -1, false, false);
+        mg.head.setVisibility(android.view.View.GONE);
+        RowItem mRow = new RowItem(c);
+        mRow.set("", metaOpen ? "收起标签与指派" : "改标签 / 改指派",
+                metaOpen ? "标签勾选后一次性提交（全量替换）；指派点名字就加或减"
+                        : "现在 " + labelPickCount() + " 个标签 · " + assigneeText(issue));
+        mRow.setIcon("tag");
+        mRow.right = metaOpen ? "收起" : "管理";
+        mRow.subLines(2);
+        mRow.divider = metaOpen;
+        mRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                metaOpen = !metaOpen;
+                if (metaOpen && !metaLoaded) loadMeta();
+                host.rebuild();
+            }
+        };
+        mg.add(mRow);
+        if (metaOpen) {
+            if (metaNote.length() > 0) {
+                RowItem nt = new RowItem(c);
+                nt.set("", "结果", metaNote);
+                nt.setIcon("info");
+                nt.arrow = false;
+                nt.subLines(3);
+                nt.divider = true;
+                mg.add(nt);
+            }
+            RowItem labTitle = new RowItem(c);
+            labTitle.set("", "标签（仓内有 " + repoLabels.size() + " 个）", "勾选=最终状态，取消勾选=去掉");
+            labTitle.setIcon("tag");
+            labTitle.arrow = false;
+            labTitle.subLines(1);
+            labTitle.divider = true;
+            mg.add(labTitle);
+            if (repoLabels.isEmpty()) {
+                RowItem em = new RowItem(c);
+                em.set("", "仓内还没有标签", "去网页版先建标签，这里才有得选");
+                em.setIcon("info");
+                em.arrow = false;
+                em.divider = true;
+                mg.add(em);
+            }
+            for (final Map<String, Object> lm : repoLabels) {
+                final String lname = Json.str(lm, "name");
+                boolean on = labelPick.contains(lname);
+                RowItem lr = new RowItem(c);
+                lr.set(on ? "☑" : "☐", lname, Json.str(lm, "description"));
+                lr.subLines(1);
+                lr.right = on ? "取消" : "选上";
+                if (on) lr.emojiColor = th.accent();
+                lr.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        if (!labelPick.remove(lname)) labelPick.add(lname);
+                        host.rebuild();
+                    }
+                };
+                mg.add(lr);
+            }
+            RowItem saveLab = new RowItem(c);
+            saveLab.set("", metaBusy ? "提交中…" : ("提交标签（" + labelPick.size() + " 个）"),
+                    "全量替换：没勾的会被去掉，勾上的会加上");
+            saveLab.setIcon("check");
+            saveLab.right = metaBusy ? "…" : "提交";
+            saveLab.subLines(2);
+            saveLab.divider = true;
+            if (!metaBusy) {
+                saveLab.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { saveLabels(); }
+                };
+            }
+            mg.add(saveLab);
+
+            RowItem asTitle = new RowItem(c);
+            asTitle.set("", "指派（协作者 " + people.size() + " 位）", "点一下加指派，再点一下移除（一次一个人）");
+            asTitle.setIcon("user");
+            asTitle.arrow = false;
+            asTitle.subLines(1);
+            asTitle.divider = true;
+            mg.add(asTitle);
+            if (people.isEmpty()) {
+                RowItem em2 = new RowItem(c);
+                em2.set("", "拿不到协作者列表", "可能没有 push 权限，或这仓库只有你一个人");
+                em2.setIcon("info");
+                em2.arrow = false;
+                em2.divider = true;
+                mg.add(em2);
+            }
+            for (final Map<String, Object> pm : people) {
+                final String login = Json.str(pm, "login");
+                boolean on = isAssignee(issue, login);
+                RowItem pr2 = new RowItem(c);
+                pr2.set(on ? "●" : "○", login, on ? "当前已指派，点一下移除" : "点一下加为指派");
+                pr2.subLines(1);
+                pr2.right = on ? "移除" : "指派";
+                if (on) pr2.emojiColor = th.accent();
+                pr2.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        if (metaBusy) { host.toast("上一个还在提交"); return; }
+                        if (isAssignee(issue, login)) unassign(login); else assign(login);
+                    }
+                };
+                mg.add(pr2);
+            }
+        }
+        col.addView(mg, new LinearLayout.LayoutParams(-1, -2));
+
         // v6.12.6：关闭 / 重开（PATCH /issues/{n}），状态未知时不谎报、按钮按当前 state 取反
         final boolean isOpen = !"closed".equals(stateS);
         RowItem stRow = new RowItem(c);
@@ -372,6 +489,111 @@ public class IssuePage extends Page {
     }
 
     /** v6.12.6：关闭 / 重开（成功后重取详情，状态与网页一致） */
+    private int labelPickCount() {
+        return issue == null ? 0 : Json.arr(issue.get("labels")).size();
+    }
+
+    private static String assigneeText(Map<String, Object> m) {
+        if (m == null) return "无人";
+        StringBuilder b = new StringBuilder();
+        for (Object o : Json.arr(m.get("assignees"))) {
+            String l = Json.str(Json.obj(o), "login");
+            if (l.length() > 0) { if (b.length() > 0) b.append("、"); b.append(l); }
+        }
+        return b.length() == 0 ? "无人" : b.toString();
+    }
+
+    private static boolean isAssignee(Map<String, Object> m, String login) {
+        if (m == null) return false;
+        for (Object o : Json.arr(m.get("assignees"))) {
+            if (login.equals(Json.str(Json.obj(o), "login"))) return true;
+        }
+        return false;
+    }
+
+    /** v6.12.15：展开时拉仓内标签 + 协作者，并把本条的现有标签灌进勾选集 */
+    private void loadMeta() {
+        metaLoaded = true;
+        labelPick.clear();
+        for (Object o : Json.arr(issue.get("labels"))) {
+            String n = Json.str(Json.obj(o), "name");
+            if (n.length() > 0) labelPick.add(n);
+        }
+        GhApi.labels(full, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                repoLabels = list;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                metaNote = "标签列表取不到：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+        GhApi.collaborators(full, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                people = list;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) { }
+        });
+    }
+
+    /** 标签是全量替换：把勾选集原样送上去 */
+    private void saveLabels() {
+        if (metaBusy) return;
+        metaBusy = true;
+        host.rebuild();
+        GhApi.setLabels(full, num, new ArrayList<String>(labelPick), new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                metaBusy = false;
+                metaNote = "标签已提交（" + labelPick.size() + " 个）";
+                issue = item;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                metaBusy = false;
+                metaNote = "标签提交失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    private void assign(final String login) {
+        metaBusy = true;
+        host.rebuild();
+        GhApi.addAssignee(full, num, login, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                metaBusy = false;
+                metaNote = "已指派 @" + login;
+                issue = item;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                metaBusy = false;
+                metaNote = "指派失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+
+    private void unassign(final String login) {
+        metaBusy = true;
+        host.rebuild();
+        GhApi.removeAssignee(full, num, login, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                metaBusy = false;
+                metaNote = "已移除 @" + login;
+                issue = item;
+                host.rebuild();
+            }
+            public void fail(int code, String msg) {
+                metaBusy = false;
+                metaNote = "移除失败：" + GhApi.errText(code, msg) + "（若 404 可能是 DELETE 带 body 被代理丢了）";
+                host.rebuild();
+            }
+        });
+    }
+
     private void toggleState(final String want) {
         if (stRowBusy) { host.toast("上一请求还在跑"); return; }
         stRowBusy = true;
