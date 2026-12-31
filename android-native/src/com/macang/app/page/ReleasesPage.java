@@ -28,6 +28,10 @@ public class ReleasesPage extends Page {
     private final String full;
     private List<Map<String, Object>> list;
     private boolean loading = false;
+    // v6.12.9：发布分页（原来 per_page=30 且无 page，第 31 条之后翻不到）
+    private int page = 1;
+    private boolean more = true, loadingMore = false;
+    private final java.util.HashSet<String> seenTags = new java.util.HashSet<String>();
 
     /** v6.10.0：apk 名 → 同版本 `.apk.sha256` 附件里读到的指纹，进页面就补，附件行直接显示短码 */
     private static final java.util.HashMap<String, String> shaOfApk = new java.util.HashMap<String, String>();
@@ -99,6 +103,13 @@ public class ReleasesPage extends Page {
 
         if (list != null) {
             String curVer = appVer();
+            int latestIdx = -1;
+            for (int i = 0; i < list.size(); i++) {
+                Map<String, Object> rr = list.get(i);
+                if (Json.bool(rr, "prerelease", false) || Json.bool(rr, "draft", false)) continue;
+                latestIdx = i;
+                break;
+            }
             for (int i = 0; i < list.size(); i++) {
                 Map<String, Object> rel = list.get(i);
                 col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
@@ -118,8 +129,15 @@ public class ReleasesPage extends Page {
                 String tagVer = tag.replaceAll("^v", "");
                 boolean same = curVer.length() > 0 && tagVer.equals(curVer);
                 boolean newer = curVer.length() > 0 && cmpVer(tagVer, curVer) > 0;
-                if (same) badge = i == 0 ? "最新 · 正在用" : "正在用";
-                else if (i == 0) badge = newer ? "最新 · 可升级" : "最新";
+                // v6.12.9：预发布 / 草稿单独标；「最新」只认第一条正式版（原来写死 i==0，
+                // 一旦仓库最新那条是预发布，正式版就永远拿不到「最新」角标）
+                boolean pre = Json.bool(rel, "prerelease", false);
+                boolean draft = Json.bool(rel, "draft", false);
+                boolean isLatest = i == latestIdx;
+                if (draft) badge = "草稿 · 未发布";
+                else if (pre) badge = "预发布";
+                else if (same) badge = isLatest ? "最新 · 正在用" : "正在用";
+                else if (isLatest) badge = newer ? "最新 · 可升级" : "最新";
                 else if (newer) badge = "比本机新";
                 hd.set("", (name != null && name.length() > 0 ? name : tag), shortTime(at) + "　·　" + assets.size() + " 个附件　·　共 " + kb(total));
                 hd.right = badge;
@@ -170,6 +188,41 @@ public class ReleasesPage extends Page {
                 }
                 col.addView(card, new LinearLayout.LayoutParams(-1, -2));
             }
+
+            // v6.12.9：续页行（滚到底自动、也可手点）
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard pgc = new GroupCard(c);
+            pgc.title("", -1, false, false);
+            pgc.head.setVisibility(View.GONE);
+            RowItem moreRow = new RowItem(c);
+            moreRow.setIcon("refresh");
+            if (loadingMore) {
+                moreRow.set("", "正在取下一页…", "第 " + (page + 1) + " 页");
+                moreRow.right = "取中";
+            } else if (!more) {
+                moreRow.set("", "已经到底了", "共 " + list.size() + " 条发布记录");
+                moreRow.right = "完";
+                moreRow.arrow = false;
+            } else {
+                moreRow.set("", "加载下一页发布", "滚到底自动加载 · 也可点这里");
+                moreRow.right = "下一页";
+                moreRow.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { loadMore(); }
+                };
+            }
+            pgc.add(moreRow);
+            col.addView(pgc, new LinearLayout.LayoutParams(-1, -2));
+
+            sv.getViewTreeObserver().addOnScrollChangedListener(
+                    new android.view.ViewTreeObserver.OnScrollChangedListener() {
+                public void onScrollChanged() {
+                    if (!more || loadingMore || loading) return;
+                    View ch = sv.getChildCount() > 0 ? sv.getChildAt(0) : null;
+                    if (ch == null) return;
+                    if (ch.getHeight() <= sv.getHeight() + Ui.dpi(host, 8)) return;
+                    if (sv.getScrollY() + sv.getHeight() >= ch.getHeight() - Ui.dpi(host, 240)) loadMore();
+                }
+            });
         }
         if (list == null && !loading) load();
         return sv;
@@ -506,10 +559,14 @@ public class ReleasesPage extends Page {
 
     private void load() {
         loading = true;
-        GhApi.releases(full, new GhApi.ListCb() {
+        page = 1;
+        GhApi.releasesPaged(full, 1, new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> items, boolean fromCache) {
                 list = items;
                 loading = false;
+                seenTags.clear();
+                for (Map<String, Object> m : items) seenTags.add(Json.str(m, "tag_name"));
+                more = items.size() >= 30;
                 if (!fromCache) host.rebuild();
                 startShaLoad();
             }
@@ -517,6 +574,39 @@ public class ReleasesPage extends Page {
             public void fail(int code, String msg) {
                 loading = false;
                 host.toast("发布列表加载失败：" + msg);
+            }
+        });
+    }
+
+    /** v6.12.9：续下一页发布（按 tag 去重后追加） */
+    private void loadMore() {
+        if (loadingMore || more == false) return;
+        loadingMore = true;
+        final int want = page + 1;
+        host.rebuild();
+        GhApi.releasesPaged(full, want, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> items, boolean fromCache) {
+                loadingMore = false;
+                if (list == null) list = new java.util.ArrayList<Map<String, Object>>();
+                int add = 0;
+                for (Map<String, Object> m : items) {
+                    String tag = Json.str(m, "tag_name");
+                    if (tag.length() == 0 || seenTags.contains(tag)) continue;
+                    seenTags.add(tag);
+                    list.add(m);
+                    add++;
+                }
+                page = want;
+                more = items.size() >= 30;
+                if (add == 0 && !more) host.toast("已经到底了");
+                host.rebuild();
+                startShaLoad();
+            }
+
+            public void fail(int code, String msg) {
+                loadingMore = false;
+                host.toast("取第 " + want + " 页失败：" + GhApi.errText(code, msg));
+                host.rebuild();
             }
         });
     }
