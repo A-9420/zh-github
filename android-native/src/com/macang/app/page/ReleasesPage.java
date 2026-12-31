@@ -158,6 +158,31 @@ public class ReleasesPage extends Page {
                 };
                 card.add(hd);
 
+                // v6.12.22：编辑这条发布（PATCH /releases/{id}）—— 标题 / 说明 / 预发布
+                final long relId = Json.l(rel, "id", 0);
+                final String relName = Json.str(rel, "name");
+                final String relBody = Json.str(rel, "body");
+                final boolean relPre = "true".equals(String.valueOf(rel.get("prerelease")));
+                RowItem ed = new RowItem(c);
+                ed.set("", "编辑这条发布", "改标题与说明（tag 不动，改 tag 会动到引用）· "
+                        + (relPre ? "当前是预发布" : "当前是正式发布"));
+                ed.setIcon("gear");
+                ed.right = "改";
+                ed.subLines(2);
+                ed.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { editRelease(relId, relName, relBody); }
+                };
+                card.add(ed);
+                RowItem preRow = new RowItem(c);
+                preRow.set("", relPre ? "改为正式发布" : "改为预发布", "预发布不会出现在仓库首页的「最新发布」");
+                preRow.setIcon("tag");
+                preRow.right = "切换";
+                preRow.subLines(2);
+                preRow.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { togglePre(relId, !relPre); }
+                };
+                card.add(preRow);
+
                 for (Object a : assets) {
                     final String nm = Json.str(a, "name");
                     final String url = Json.str(a, "browser_download_url");
@@ -387,6 +412,57 @@ public class ReleasesPage extends Page {
         });
         b.setPositiveButton("知道了", null);
         b.show();
+    }
+
+    /** v6.12.22：编辑发布（标题 + 说明，两个输入框一次提交） */
+    private void editRelease(final long rid, String name, String body) {
+        if (rid <= 0) { host.toast("这条发布没有 id，无法编辑"); return; }
+        android.widget.LinearLayout box = new android.widget.LinearLayout(host);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setPadding(Ui.dpi(host, 16), Ui.dpi(host, 8), Ui.dpi(host, 16), 0);
+        android.widget.EditText eN = Ui.edit(host, th, "发布标题");
+        eN.setText(name);
+        box.addView(eN, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        final android.widget.EditText eB = Ui.editMulti(host, th, "更新说明（Markdown 源码）", 6);
+        eB.setText(body);
+        box.addView(eB, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("编辑发布");
+        b.setView(box);
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("提交", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                GhApi.patchRelease(full, rid, eN.getText().toString().trim(),
+                        eB.getText().toString(), null, new GhApi.ObjCb() {
+                    public void ok(java.util.Map<String, Object> item, boolean fromCache) {
+                        list = null;
+                        host.toast("发布已更新");
+                        host.rebuild();
+                    }
+
+                    public void fail(int code, String msg) {
+                        host.toast("改失败：" + GhApi.errText(code, msg));
+                    }
+                });
+            }
+        });
+        b.show();
+    }
+
+    /** v6.12.22：预发布 ↔ 正式发布 */
+    private void togglePre(final long rid, final boolean toPre) {
+        if (rid <= 0) { host.toast("这条发布没有 id"); return; }
+        GhApi.patchRelease(full, rid, null, null, toPre, new GhApi.ObjCb() {
+            public void ok(java.util.Map<String, Object> item, boolean fromCache) {
+                list = null;
+                host.toast(toPre ? "已改为预发布" : "已改为正式发布");
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                host.toast("切换失败：" + GhApi.errText(code, msg));
+            }
+        });
     }
 
     private String appVer() {
