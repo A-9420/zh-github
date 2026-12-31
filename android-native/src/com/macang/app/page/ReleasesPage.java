@@ -213,6 +213,32 @@ public class ReleasesPage extends Page {
             pgc.add(moreRow);
             col.addView(pgc, new LinearLayout.LayoutParams(-1, -2));
 
+            // v6.12.18：0 条时别让人对着空列表猜 —— 说清为什么空、怎么补第一条
+            if (list.isEmpty()) {
+                GroupCard e0 = new GroupCard(c);
+                e0.title("", -1, false, false);
+                e0.head.setVisibility(View.GONE);
+                RowItem why0 = new RowItem(c);
+                why0.set("", "为什么是空的", "不是加载失败：GitHub 上这个仓库确实一条 Release 也没有（接口返回空数组）。");
+                why0.setIcon("info");
+                why0.arrow = false;
+                why0.subLines(3);
+                e0.add(why0);
+                RowItem how0 = new RowItem(c);
+                how0.set("", "怎么发第一条", "「发布」页 → 上传安装包到发布：填 tag / 标题 / 说明并选文件，建 Release 并上传。");
+                how0.setIcon("upload");
+                how0.right = "去发布";
+                how0.subLines(3);
+                how0.divider = false;
+                how0.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { host.switchTab(3); }
+                };
+                e0.add(how0);
+                LinearLayout.LayoutParams e0lp = new LinearLayout.LayoutParams(-1, -2);
+                e0lp.topMargin = Ui.dpi(c, 8);
+                col.addView(e0, e0lp);
+            }
+
             sv.getViewTreeObserver().addOnScrollChangedListener(
                     new android.view.ViewTreeObserver.OnScrollChangedListener() {
                 public void onScrollChanged() {
