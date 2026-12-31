@@ -51,7 +51,7 @@ public class ReleasesPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) load();
+        if ("refresh".equals(key)) { autoLoadReset(); load(); }
     }
 
     public View build() {
@@ -283,7 +283,7 @@ public class ReleasesPage extends Page {
                 }
             });
         }
-        if (list == null && !loading) load();
+        if (list == null && !loading && autoLoad("b1")) load();
         return sv;
     }
 
