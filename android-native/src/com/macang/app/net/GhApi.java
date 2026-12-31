@@ -336,6 +336,107 @@ public final class GhApi {
         getList(API + "/repos/" + full + "/milestones?state=all&per_page=50", "mss:" + full, 60000, cb);
     }
 
+    /* ---------- v6.12.5：代码浏览 / 新建问题与评论 / 订阅 / 复刻 / Gist 详情 / 关注 ---------- */
+
+    /** 目录内容（/contents/{path}）：目录返回数组；path 为空就是仓库根 */
+    public static void contents(String full, String path, final ListCb cb) {
+        String p = path == null ? "" : path.replaceAll("^/+", "");
+        getList(API + "/repos/" + full + "/contents/" + encodePath(p), "tree:" + full + ":" + p, 60000, cb);
+    }
+
+    /** 单个文件条目（含 base64 内容、sha、大小）；path 必须指向文件 */
+    public static void contentOf(String full, String path, final ObjCb cb) {
+        String p = path == null ? "" : path.replaceAll("^/+", "");
+        getObj(API + "/repos/" + full + "/contents/" + encodePath(p), "file:" + full + ":" + p, cb);
+    }
+
+    /** 分支内相对路径要逐段编码（斜杠必须保留，空格/中文要转义） */
+    private static String encodePath(String path) {
+        if (path == null || path.length() == 0) return "";
+        StringBuilder b = new StringBuilder();
+        for (String seg : path.split("/")) {
+            if (seg.length() == 0) continue;
+            if (b.length() > 0) b.append('/');
+            b.append(q(seg));
+        }
+        return b.toString();
+    }
+
+    /** 新建问题（POST /repos/{full}/issues） */
+    public static void createIssue(String full, String title, String body, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("title", title == null ? "" : title);
+        b.put("body", body == null ? "" : body);
+        Http.post(API + "/repos/" + full + "/issues", tok(), Json.write(b), null, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 追加评论（POST /repos/{full}/issues/{n}/comments，问题与 PR 共用） */
+    public static void addComment(String full, int num, String body, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("body", body == null ? "" : body);
+        Http.post(API + "/repos/" + full + "/issues/" + num + "/comments", tok(), Json.write(b), null, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 订阅状态：GET 返回 subscribed / ignored；404 = 未订阅 */
+    public static void subscription(String full, final Http.Cb cb) {
+        Http.get(API + "/repos/" + full + "/subscription", tok(), 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 订阅 / 取消订阅（PUT 带 body；DELETE 不带） */
+    public static void setWatch(String full, final boolean on, final Http.Cb cb) {
+        Http.req(on ? "PUT" : "DELETE", API + "/repos/" + full + "/subscription", tok(),
+                on ? "{\"subscribed\":true}" : null, null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 复刻到自己的账号（POST /repos/{full}/forks，可指定组织） */
+    public static void forkRepo(String full, String org, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        if (org != null && org.length() > 0) b.put("organization", org);
+        Http.post(API + "/repos/" + full + "/forks", tok(), Json.write(b), null, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 单个 Gist 详情（含 files 全量内容） */
+    public static void gist(String id, final ObjCb cb) {
+        getObj(API + "/gists/" + q(id), "gist:" + id, cb);
+    }
+
+    /** 关注状态：204 = 已关注，404 = 未关注 */
+    public static void followOf(String login, final Http.Cb cb) {
+        Http.get(API + "/user/following/" + q(login), tok(), 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 关注 / 取关用户 */
+    public static void follow(String login, final boolean on, final Http.Cb cb) {
+        Http.req(on ? "PUT" : "DELETE", API + "/user/following/" + q(login), tok(),
+                on ? "{}" : null, null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
     /** 星标状态：HTTP 204 = 已星标，404 = 未星标 */
     public static void starOf(String full, final Http.Cb cb) {
         Http.get(API + "/user/starred/" + full, tok(), 20000, new Http.Cb() {
