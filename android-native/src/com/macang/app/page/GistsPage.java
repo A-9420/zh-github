@@ -43,7 +43,8 @@ public class GistsPage extends Page {
     public String path() { return "#/ghx/gists"; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); load(); }
     }
 
     public View build() {
@@ -97,7 +98,7 @@ public class GistsPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
         return sv;
     }
 
