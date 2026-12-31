@@ -33,6 +33,8 @@ public class LogsPage extends Page {
     private boolean replaying = false;
     // v6.12.14：视图档（false=逐条，true=按码聚合）
     private boolean aggMode = false;
+    // v6.12.15：码型二级过滤（0 全部 / 4 只看 4xx / 5 只看 5xx / 9 只看网络异常）
+    private int codeBand = 0;
 
     public LogsPage(NativeActivity h) {
         super(h);
@@ -81,6 +83,26 @@ public class LogsPage extends Page {
                 modeRow2.addView(b, lp4);
             }
             col.addView(modeRow2, mlp);
+        }
+
+        if (!aggMode && !lines.isEmpty()) {
+            LinearLayout band = new LinearLayout(c);
+            band.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(-1, -2);
+            blp2.topMargin = Ui.dpi(c, 8);
+            final String[] bn = {"全部", "只看 4xx", "只看 5xx", "只看网络"};
+            final int[] bv = {0, 4, 5, 9};
+            for (int i = 0; i < bn.length; i++) {
+                final int fi = i;
+                TextView b = Ui.button(c, th, codeBand == bv[i] ? bn[i] + " ✓" : bn[i]);
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { codeBand = bv[fi]; host.rebuild(); }
+                });
+                LinearLayout.LayoutParams lp5 = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (i > 0) lp5.leftMargin = Ui.dpi(c, 6);
+                band.addView(b, lp5);
+            }
+            col.addView(band, blp2);
         }
 
         if (aggMode && !lines.isEmpty()) {
@@ -157,13 +179,34 @@ public class LogsPage extends Page {
         if (!lines.isEmpty() && !aggMode) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard g = new GroupCard(c);
-            g.title("记录", lines.size(), false, true);
             g.head.setVisibility(View.GONE);
             List<String[]> ents = ApiLog.entries();
+            java.util.List<Integer> keep = new java.util.ArrayList<Integer>();
             for (int i = 0; i < lines.size(); i++) {
-                final int idx = i;
-                String l = lines.get(i);
-                String[] e = i < ents.size() ? ents.get(i) : null;
+                if (codeBand == 0) { keep.add(Integer.valueOf(i)); continue; }
+                int code = 0;
+                if (i < ents.size()) {
+                    try { code = Integer.parseInt(ents.get(i)[2]); } catch (Throwable ignored) { code = 0; }
+                }
+                if (codeBand == 4 && code >= 400 && code < 500) keep.add(Integer.valueOf(i));
+                else if (codeBand == 5 && code >= 500) keep.add(Integer.valueOf(i));
+                else if (codeBand == 9 && code == 0) keep.add(Integer.valueOf(i));
+            }
+            g.title(codeBand == 0 ? "记录"
+                            : (codeBand == 4 ? "4xx 记录" : (codeBand == 5 ? "5xx 记录" : "网络异常记录")),
+                    keep.size(), false, true);
+            if (keep.isEmpty()) {
+                RowItem none = new RowItem(c);
+                none.set("", "这个档位下没有记录", "切回「全部」看完整日志，或换一个码型档");
+                none.setIcon("info");
+                none.arrow = false;
+                none.divider = false;
+                g.add(none);
+            }
+            for (int k = 0; k < keep.size(); k++) {
+                final int idx = keep.get(k).intValue();
+                String l = lines.get(idx);
+                String[] e = idx < ents.size() ? ents.get(idx) : null;
                 RowItem r = new RowItem(c);
                 boolean canReplay = e != null && "GET".equalsIgnoreCase(e[0]) && e[1] != null && e[1].startsWith("http");
                 r.set("", l, canReplay ? "点这一行重试这个 GET 请求" : "非 GET 或地址缺失，不能就地重放（只给复制）");
@@ -171,7 +214,7 @@ public class LogsPage extends Page {
                 r.subLines(1);
                 r.right = canReplay ? (replaying ? "…" : "重试") : "";
                 r.arrow = false;
-                r.divider = i < lines.size() - 1;
+                r.divider = k < keep.size() - 1;
                 if (canReplay) {
                     r.onRow = new RowItem.OnRow() {
                         public void onRow(RowItem it) { replay(idx); }
