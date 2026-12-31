@@ -38,6 +38,8 @@ public class StarredPage extends Page {
     private String langFilter = "";        // 空 = 全部语言
     // v6.12.12：排序档（0=接口顺序即星标时间 1=最近推送 2=星标最多 3=名字）
     private int sortMode = 0;
+    private static final String K_SORT = "mc-stars-sort", K_LANG = "mc-stars-lang";
+    private boolean viewLoaded = false;
 
     public StarredPage(NativeActivity h) {
         super(h);
@@ -57,6 +59,18 @@ public class StarredPage extends Page {
         if ("refresh".equals(key)) reset();
     }
 
+    /** v6.12.13：视图记忆（排序档 + 语言筛选），下次进来沿用，避免每次重选 */
+    private void loadView() {
+        try { sortMode = Math.max(0, Math.min(3, Integer.parseInt(store.s(K_SORT, "0")))); }
+        catch (Throwable e) { sortMode = 0; }
+        langFilter = store.s(K_LANG, "");
+    }
+
+    private void saveView() {
+        store.set(K_SORT, String.valueOf(sortMode));
+        store.set(K_LANG, langFilter);
+    }
+
     private void reset() {
         items.clear();
         seen.clear();
@@ -73,6 +87,7 @@ public class StarredPage extends Page {
 
     public View build() {
         Context c = host;
+        if (!viewLoaded) { viewLoaded = true; loadView(); }
         final ScrollView sv = Ui.scroll(c);
         sv.setBackgroundColor(th.bg());
         LinearLayout col = new LinearLayout(c);
@@ -96,7 +111,7 @@ public class StarredPage extends Page {
             chipsLp.topMargin = Ui.dpi(c, 8);
             TextView all = Ui.button(c, th, langFilter.length() == 0 ? "全部 ✓" : "全部");
             all.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { langFilter = ""; host.rebuild(); }
+                public void onClick(View v) { langFilter = ""; saveView(); host.rebuild(); }
             });
             chips.addView(all, new LinearLayout.LayoutParams(0, -2, 1f));
             for (final String lg : langs) {
@@ -104,6 +119,7 @@ public class StarredPage extends Page {
                 b.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         langFilter = lg.equals(langFilter) ? "" : lg;
+                        saveView();
                         host.rebuild();
                     }
                 });
@@ -124,6 +140,7 @@ public class StarredPage extends Page {
                 b.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         sortMode = idx2;
+                        saveView();
                         host.rebuild();
                     }
                 });
