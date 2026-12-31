@@ -107,7 +107,31 @@ public class NativeActivity extends Activity {
         } else {
             switchTab(0);
         }
-        handleIntent(getIntent());
+        restoreLast();                 // v6.12.3：先回到上次的页面
+        handleIntent(getIntent());     // 深链优先，覆盖恢复结果
+    }
+
+    /** v6.12.3：记下栈顶页面的可恢复路径（同 tab 根页会清掉，避免每次启动都跳回旧子页） */
+    private void recordPath(Page p) {
+        try {
+            String h = p == null ? "" : p.path();
+            if (h == null || h.length() == 0) {
+                if (p != null) store.del("macang-last-path");
+            } else {
+                store.set("macang-last-path", h);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** v6.12.3：启动恢复到上次所在页面（只恢复原生化域；网页版域不恢复，避免启动即弹 WebView） */
+    private void restoreLast() {
+        try {
+            String h = store.s("macang-last-path", "");
+            if (h == null || h.length() < 3) return;
+            NativeRouter.Route r = NativeRouter.parseHash(h, null);
+            if (r.kind == NativeRouter.WEB || r.kind == NativeRouter.LOGIN) return;
+            dispatch(r);
+        } catch (Throwable ignored) { }
     }
 
     /** 只在断网时占位；联网立刻收起，绝不留一条空白把内容往下推 */
@@ -171,6 +195,7 @@ public class NativeActivity extends Activity {
         nav.setVisibility(p instanceof LoginPage ? View.GONE : View.VISIBLE);
         nav.setCurrent(curTab);
         syncNetBanner();
+        recordPath(p);
         try { p.onShown(); } catch (Throwable ignored) { }
     }
 
@@ -370,6 +395,24 @@ public class NativeActivity extends Activity {
             case NativeRouter.COMMIT_DETAIL:
                 open(new RepoPage(this, r.full), false);
                 open(new com.macang.app.page.CommitPage(this, r.full, r.sha), false);
+                break;
+            case NativeRouter.REPO_SETTINGS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.RepoSettingsPage(this, r.full), false);
+                break;
+            case NativeRouter.COLLABORATORS:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.CollaboratorsPage(this, r.full), false);
+                break;
+            case NativeRouter.CODE_SEARCH:
+                open(new RepoPage(this, r.full), false);
+                open(new com.macang.app.page.CodeSearchPage(this, r.full), false);
+                break;
+            case NativeRouter.GISTS:
+                open(new com.macang.app.page.GistsPage(this), false);
+                break;
+            case NativeRouter.CACHE:
+                open(new com.macang.app.page.CachePage(this), false);
                 break;
             case NativeRouter.EVENTS:
                 if (r.owner.length() > 0) open(new UserPage(this, r.owner), false);
