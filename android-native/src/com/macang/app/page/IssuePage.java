@@ -177,7 +177,7 @@ public class IssuePage extends Page {
                 ld.arrow = false;
                 tg.add(ld);
             }
-            for (Map<String, Object> m : tl) {
+            for (final Map<String, Object> m : tl) {
                 String ev = Json.str(m, "event");
                 String at = Json.str(m, "created_at");
                 String who = Json.str(Json.obj(m.get("actor") == null ? m.get("user") : m.get("actor")), "login");
@@ -187,6 +187,16 @@ public class IssuePage extends Page {
                     r.set("", "@" + who + (at.length() >= 10 ? "　" + at.substring(0, 10) : "") + "　评论",
                             txt.length() == 0 ? "（空评论）" : txt);
                     r.setIcon("user");
+                    r.right = "引用";          // v6.12.11：时间线里的评论也能直接引用进回复框
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            String w = Json.str(Json.obj(m.get("user") == null ? m.get("actor") : m.get("user")), "login");
+                            String t = Json.str(m, "body");
+                            quote = "> @" + w + " 写道：\n> "
+                                    + (t.length() == 0 ? "" : t.replace("\n", "\n> ")) + "\n\n";
+                            host.rebuild();
+                        }
+                    };
                 } else {
                     r.set("", eventText(m, ev) ,
                             "@" + (who.length() > 0 ? who : "某人")
