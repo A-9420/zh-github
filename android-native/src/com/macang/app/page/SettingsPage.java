@@ -63,10 +63,25 @@ public class SettingsPage extends Page {
             }
         };
         mode.add(dark);
+        RowItem auto = new RowItem(c);
+        auto.set("", "跟随系统", "系统开夜间模式就深色，白天自动浅色（" + th.modeLabel() + "）");
+        auto.setIcon("gear");
+        auto.right = "auto".equals(th.mode()) ? "✓" : "";
+        auto.subLines(2);
+        auto.divider = false;
+        auto.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                th.setMode("auto");
+                th.bump();
+                host.rebuild();
+            }
+        };
+        mode.add(auto);
         col.addView(mode, new LinearLayout.LayoutParams(-1, -2));
 
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
-        col.addView(GroupCard.section(c, "强调色（全应用生效）"), new LinearLayout.LayoutParams(-1, -2));
+        col.addView(GroupCard.section(c, "强调色（全应用生效）· 当前 " + Theme.ACCENT_NAMES[th.accentIdx()]
+                + " " + th.accentHex() + " · " + th.modeLabel()), new LinearLayout.LayoutParams(-1, -2));
 
         GroupCard accent = new GroupCard(c);
         accent.title("", -1, false, false);
