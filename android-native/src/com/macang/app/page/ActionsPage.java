@@ -50,7 +50,8 @@ public class ActionsPage extends Page {
     public String path() { return "#/ghx/repo/" + full + "/actions"; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); load(); }
     }
 
     public View build() {
@@ -162,15 +163,18 @@ public class ActionsPage extends Page {
                 String tone = GhApi.runTone(m);
                 r.iconColor = "success".equals(tone) ? th.ok_() : ("fail".equals(tone) ? th.danger() : 0);
                 r.subLines(2);
+                // v6.12.31：点一次运行 → 原生「运行详情」（作业 + 步骤 + 重跑失败作业）
+                final long rid = Json.l(m, "id", 0);
+                final String rname = name;
                 r.onRow = new RowItem.OnRow() {
-                    public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/actions"); }
+                    public void onRow(RowItem it) { host.open(new RunDetailPage(host, full, rid, rname), false); }
                 };
                 g.add(r);
             }
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
         return sv;
     }
 
