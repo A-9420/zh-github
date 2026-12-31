@@ -1,0 +1,190 @@
+package com.macang.app.page;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
+import com.macang.app.net.GhApi;
+import com.macang.app.ui.GroupCard;
+import com.macang.app.ui.RowItem;
+import com.macang.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 单个代码片段详情（原生，v6.12.5）。
+ *
+ * 定位到的缺陷：v6.12.3 的 GistsPage 只列了个壳，点一条还是 openWeb —— 「看一眼自己存的片段」
+ * 仍然要等 WebView。Gist 详情接口本来就带全部文件内容（content 字段是明文的，不是 base64），
+ * 原生直接多文件切换 + 等宽预览即可。
+ */
+public class GistPage extends Page {
+
+    private final String id;
+    private Map<String, Object> data;
+    private boolean busy = false;
+    private String err = "";
+    private String sel = "";               // 当前选中的文件名
+
+    public GistPage(NativeActivity h, String id) {
+        super(h);
+        this.id = id == null ? "" : id;
+    }
+
+    public String title() { return "代码片段"; }
+
+    public String subtitle() { return id.length() > 8 ? id.substring(0, 8) : id; }
+
+    public String path() { return "#/ghx/gist/" + id; }
+
+    public String[] actions() { return new String[]{"refresh", "theme"}; }
+
+    public void onAction(String key) {
+        if ("refresh".equals(key)) { data = null; err = ""; host.rebuild(); }
+    }
+
+    public View build() {
+        Context c = host;
+        ScrollView sv = Ui.scroll(c);
+        sv.setBackgroundColor(th.bg());
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
+        sv.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        if (data == null) {
+            if (!busy) load();
+            TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取片段…");
+            tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
+            col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+            return sv;
+        }
+
+        String desc = Json.str(data, "description");
+        boolean pub = Json.bool(data, "public", false);
+        String owner = Json.str(Json.obj(data.get("owner")), "login");
+        String upd = Json.str(data, "updated_at");
+
+        GroupCard info = new GroupCard(c);
+        info.title("", -1, false, false);
+        info.head.setVisibility(View.GONE);
+        RowItem d = new RowItem(c);
+        d.set("", "描述", desc.length() > 0 ? desc : "（无描述）");
+        d.setIcon("book");
+        d.arrow = false;
+        d.subLines(2);
+        info.add(d);
+        RowItem meta = new RowItem(c);
+        meta.set("", "归属", (owner.length() > 0 ? owner : "我") + "　·　" + (pub ? "公开" : "私密")
+                + (upd.length() >= 10 ? "　·　" + upd.substring(0, 10) : ""));
+        meta.setIcon(pub ? "globe" : "lock");
+        meta.arrow = false;
+        info.add(meta);
+        col.addView(info, new LinearLayout.LayoutParams(-1, -2));
+
+        Map<String, Object> files = Json.obj(data.get("files"));
+        List<String> names = new ArrayList<String>(files.keySet());
+        if (names.isEmpty()) {
+            TextView t = Ui.label(c, th, "这个片段没有文件");
+            t.setTextColor(th.sub());
+            col.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            return sv;
+        }
+        if (sel.length() == 0 || !files.containsKey(sel)) sel = names.get(0);
+
+        col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
+        GroupCard list = new GroupCard(c);
+        list.title("文件", names.size(), false, true);
+        list.head.setVisibility(names.size() > 1 ? View.VISIBLE : View.GONE);
+        for (final String nm : names) {
+            Map<String, Object> f = Json.obj(files.get(nm));
+            long size = Json.l(f, "size", 0);
+            RowItem r = new RowItem(c);
+            r.set("", nm, sizeText(size));
+            r.setIcon("code");
+            r.right = nm.equals(sel) ? "正在看" : "看";
+            r.subLines(1);
+            r.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    sel = nm;
+                    host.rebuild();
+                }
+            };
+            list.add(r);
+        }
+        col.addView(list, new LinearLayout.LayoutParams(-1, -2));
+
+        Map<String, Object> cur = Json.obj(files.get(sel));
+        String content = Json.str(cur, "content");
+        if (content.length() == 0) {
+            TextView w = Ui.label(c, th, "这个文件取不到内容（可能被截断），用网页版看");
+            w.setTextColor(th.sub());
+            col.addView(w, new LinearLayout.LayoutParams(-1, -2));
+            col.addView(webRow(), new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
+            return sv;
+        }
+
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        TextView body = new TextView(c);
+        body.setText(content);
+        body.setTextSize(th.fontSp() - 3);
+        body.setTextColor(th.text());
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setLineSpacing(Ui.dp(c, 2), 1f);
+        body.setTextIsSelectable(true);
+        body.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+        body.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12), Ui.dpi(c, 12));
+        col.addView(body, new LinearLayout.LayoutParams(-1, -2));
+
+        boolean trunc = Json.bool(cur, "truncated", false);
+        if (trunc) {
+            TextView w = Ui.label(c, th, "内容被截断（文件较大），完整内容用网页版看");
+            w.setTextColor(th.sub());
+            col.addView(w, new LinearLayout.LayoutParams(-1, -2));
+            col.addView(webRow(), new LinearLayout.LayoutParams(-1, Ui.dpi(c, 52)));
+        }
+        return sv;
+    }
+
+    private RowItem webRow() {
+        RowItem r = new RowItem(host);
+        r.set("", "在网页版打开", "看完整内容 / 改动历史 / 原始文件");
+        r.setIcon("link");
+        r.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.openWeb("#/ghx/gist/" + id); }
+        };
+        return r;
+    }
+
+    private static String sizeText(long b) {
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return String.format("%.1f KB", b / 1024.0);
+        return String.format("%.1f MB", b / 1024.0 / 1024.0);
+    }
+
+    private void load() {
+        if (busy) return;
+        busy = true;
+        err = "";
+        GhApi.gist(id, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                busy = false;
+                data = item;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                busy = false;
+                err = "取片段失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
+}
