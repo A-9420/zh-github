@@ -323,7 +323,7 @@ public class SettingsPage extends Page {
         col.addView(run, runLp);
 
         // v6.12.20：本机包信息
-        if (pkgSha.length() == 0 && !pkgBusy) loadPkg();
+        if (pkgSha.length() == 0 && !pkgBusy && autoLoad("pkg")) loadPkg();
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "本机包信息（装的是哪个包、对不对得上）"),
                 new LinearLayout.LayoutParams(-1, -2));
@@ -396,7 +396,7 @@ public class SettingsPage extends Page {
             lb.setIcon("refresh");
             lb.arrow = false;
             rk.add(lb);
-            if (!rateBusy) loadRates();
+            if (!rateBusy && autoLoad("rates")) loadRates();
         } else {
             Map<String, Object> res = com.macang.app.core.Json.obj(buckets.get("resources"));
             rk.add(rateRow(c, "核心接口（REST）", com.macang.app.core.Json.obj(res.get("core"))));
@@ -437,7 +437,7 @@ public class SettingsPage extends Page {
             tb.setIcon("key");
             tb.arrow = false;
             tk.add(tb);
-            if (!tokenBusy) loadToken();
+            if (!tokenBusy && autoLoad("token")) loadToken();
         } else {
             String login = com.macang.app.core.Json.str(tokenInfo, "login");
             String scopes = com.macang.app.core.Json.str(tokenInfo, "_scopes", "");
