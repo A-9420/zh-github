@@ -359,6 +359,23 @@ public class RepoPage extends Page {
             }
         };
         ops.add(cl);
+        // v6.12.20：只要一份最新代码时用浅克隆 —— 整库克隆对大仓库是几十秒到几分钟的差别
+        RowItem shallow = new RowItem(c);
+        shallow.set("", "复制浅克隆命令", "git clone --depth 1 https://github.com/" + full
+                + ".git　·　只取最新一次提交，大仓库快很多");
+        shallow.setIcon("download");
+        shallow.right = "复制";
+        shallow.subLines(2);
+        shallow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-shallow",
+                        "git clone --depth 1 https://github.com/" + full + ".git"));
+                host.toast("浅克隆命令已复制");
+            }
+        };
+        ops.add(shallow);
         RowItem home = new RowItem(c);
         home.set("", "复制仓库链接", "https://github.com/" + full);
         home.setIcon("globe");
