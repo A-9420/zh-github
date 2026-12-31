@@ -35,6 +35,10 @@ public class RepoPage extends Page {
     // v6.12.8：语言占比（/repos/{full}/languages）—— 单个 language 字段看不出分布
     private Map<String, Object> langs = null;
     private boolean langsBusy = false;
+    // v6.12.11：最新一次 Actions 运行摘要（原来的「运行记录」要进去才看得见成败）
+    private Map<String, Object> lastRun = null;
+    private boolean runDone = false, runBusy = false;
+    private String runErr = "";
 
     public RepoPage(NativeActivity h, String full) {
         super(h);
@@ -179,6 +183,49 @@ public class RepoPage extends Page {
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "关于"), new LinearLayout.LayoutParams(-1, -2));
         col.addView(aboutCard(c), new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.11：最新一次运行摘要（结论 / 分支 / 事件 / 耗时，直达运行记录）
+        if (runErr.length() > 0 || lastRun != null) {
+            col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+            col.addView(GroupCard.section(c, "最新运行"), new LinearLayout.LayoutParams(-1, -2));
+            GroupCard rg2 = new GroupCard(c);
+            rg2.title("", -1, false, false);
+            rg2.head.setVisibility(View.GONE);
+            if (runErr.length() > 0) {
+                RowItem er = new RowItem(c);
+                er.set("", runErr, "点一下重取");
+                er.setIcon("info");
+                er.right = "重试";
+                er.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { runDone = false; runErr = ""; host.rebuild(); }
+                };
+                rg2.add(er);
+            } else {
+                String verdict = GhApi.runVerdict(lastRun);
+                String tone = GhApi.runTone(lastRun);
+                String wf = Json.str(lastRun, "name");
+                if (wf.length() == 0) wf = Json.str(lastRun, "display_title");
+                String br = Json.str(lastRun, "head_branch");
+                String ev = Json.str(lastRun, "event");
+                long dur = GhApi.runDurationMs(lastRun);
+                String created = Json.str(lastRun, "created_at");
+                RowItem run = new RowItem(c);
+                run.set("", "最近一次：" + verdict + "　" + (wf.length() > 0 ? wf : ""),
+                        (br.length() > 0 ? "分支 " + br : "") + (ev.length() > 0 ? "　·　" + ev : "")
+                                + (dur > 0 ? "　·　耗时 " + GhApi.durText(dur) : "")
+                                + (created.length() >= 10 ? "　·　" + created.substring(0, 10) : ""));
+                run.setIcon("bolt");
+                run.right = verdict;
+                run.iconColor = "success".equals(tone) ? th.ok_() : ("fail".equals(tone) ? th.danger() : 0);
+                run.subLines(2);
+                run.divider = false;
+                run.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { host.open(new ActionsPage(host, full), false); }
+                };
+                rg2.add(run);
+            }
+            col.addView(rg2, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "动作"), new LinearLayout.LayoutParams(-1, -2));
@@ -344,6 +391,7 @@ public class RepoPage extends Page {
         if (data == null) load();
         if (langs == null && !langsBusy) loadLangs();
         if (!readmeDone && !readmeBusy) loadReadme();
+        if (!runDone && !runBusy) loadLatestRun();
         if (!starKnown && !starBusy) loadStar();
         if (!watchKnown && !watchBusy) loadWatch();
         return sv;
@@ -569,6 +617,28 @@ public class RepoPage extends Page {
         for (int i = 0; i < lines; i++) { b.append(ls[i]); if (i < lines - 1) b.append('\n'); }
         b.append("\n…");
         return b.toString();
+    }
+
+    /** v6.12.11：读最新一次 Actions 运行（仓库没跑过工作流时 total_count=0，按「没有」处理） */
+    private void loadLatestRun() {
+        runBusy = true;
+        GhApi.latestRun(full, new GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                runBusy = false;
+                runDone = true;
+                // getObj 已经把 JSON 解析成 Map，runs 直接就是数组，不能拿 toList（它吃的是 JSON 字符串）
+                java.util.List<Object> runs = Json.arr(item.get("workflow_runs"));
+                lastRun = runs.size() > 0 ? Json.obj(runs.get(0)) : null;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                runBusy = false;
+                runDone = true;
+                runErr = "取最新运行失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
     }
 
     /** v6.12.5：读订阅状态（200 有订阅对象 / 404 未订阅） */
