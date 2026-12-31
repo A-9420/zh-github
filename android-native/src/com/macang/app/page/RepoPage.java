@@ -166,10 +166,32 @@ public class RepoPage extends Page {
         };
         tabs.add(csR);
 
-        for (String[] t : new String[][]{{"code", "代码", "code"},
-                {"bolt", "Actions", "actions"}}) {
-            tabs.add(go(t[0], t[1], "在网页版打开", hx + "/" + t[2]));
-        }
+        // v6.12.4：运行记录 / 分支 / 标签里程碑 也走原生
+        final RowItem actR = new RowItem(c);
+        actR.set("", "运行记录", "最近 20 次 Actions，成功与否一眼可见");
+        actR.setIcon("bolt");
+        actR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new ActionsPage(host, full), false); }
+        };
+        tabs.add(actR);
+
+        final RowItem brR = new RowItem(c);
+        brR.set("", "分支", "有哪些分支、哪条默认、是否受保护");
+        brR.setIcon("fork");
+        brR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new BranchesPage(host, full), false); }
+        };
+        tabs.add(brR);
+
+        final RowItem lbR = new RowItem(c);
+        lbR.set("", "标签与里程碑", "标签体系 + 里程碑进度");
+        lbR.setIcon("tag");
+        lbR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new LabelsPage(host, full), false); }
+        };
+        tabs.add(lbR);
+
+        tabs.add(go("code", "代码", "在网页版打开", hx + "/code"));
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
         if (data == null) load();
