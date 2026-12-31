@@ -41,7 +41,8 @@ public class StatusPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); host.rebuild(); }
     }
 
     public View build() {
@@ -155,7 +156,7 @@ public class StatusPage extends Page {
         col.addView(ops, new LinearLayout.LayoutParams(-1, -2));
 
         // 额度可能还没抓过：进来就顺手打一次 /rate_limit 由 GhApi 记录（懒取，失败不打扰）
-        if (GhApi.rateRemain < 0 && !busy) fetchQuota();
+        if (GhApi.rateRemain < 0 && !busy && autoLoad("quota")) fetchQuota();
         return sv;
     }
 
