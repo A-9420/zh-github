@@ -39,6 +39,9 @@ public class IssuesPage extends Page {
     private boolean busy = false;
     private boolean loadingMore = false;
     private String err = "";
+    // v6.12.9：服务端筛选（关键词走搜索接口，标签/指派人走列表接口参数）
+    private String kw = "", labels = "", assignee = "";
+    private boolean filterOpen = false;
 
     public IssuesPage(NativeActivity h, String full) {
         super(h);
@@ -96,6 +99,88 @@ public class IssuesPage extends Page {
             bar.addView(b, lp);
         }
         col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.9：筛选卡（关键词 / 标签 / 指派人）—— 原来只能按开关三个状态看，想筛标签只能开网页版
+        GroupCard fc = new GroupCard(c);
+        fc.title("筛选" + filterSummary(), -1, true, filterOpen);
+        fc.head.onHead = new GroupCard.OnHead() {
+            public void onHead(int a) {
+                filterOpen = !filterOpen;
+                fc.collapsed(!filterOpen);
+            }
+        };
+        fc.collapsed(!filterOpen);
+        if (filterOpen) {
+            final android.widget.EditText kwE = Ui.edit(c, th, "关键词（走搜索接口，title/正文都算）");
+            kwE.setText(kw);
+            kwE.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s2, int a, int b, int d2) { }
+                public void onTextChanged(CharSequence s2, int a, int b, int d2) { }
+                public void afterTextChanged(android.text.Editable e2) { kw = e2.toString(); }
+            });
+            RowItem kwRow = new RowItem(c);
+            kwRow.set("", "关键词", "留空=不按关键词过滤");
+            kwRow.setIcon("search");
+            kwRow.arrow = false;
+            fc.add(kwRow);
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(-1, -2);
+            klp.leftMargin = Ui.dpi(c, 12);
+            klp.rightMargin = Ui.dpi(c, 12);
+            klp.bottomMargin = Ui.dpi(c, 6);
+            fc.body.addView(kwE, new LinearLayout.LayoutParams(klp));
+
+            final android.widget.EditText lbE = Ui.edit(c, th, "标签（逗号分隔，如 bug,help wanted）");
+            lbE.setText(labels);
+            lbE.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s2, int a, int b, int d2) { }
+                public void onTextChanged(CharSequence s2, int a, int b, int d2) { }
+                public void afterTextChanged(android.text.Editable e2) { labels = e2.toString(); }
+            });
+            RowItem lbRow = new RowItem(c);
+            lbRow.set("", "标签", "多个标签是「同时具备」的关系");
+            lbRow.setIcon("tag");
+            lbRow.arrow = false;
+            fc.add(lbRow);
+            fc.body.addView(lbE, new LinearLayout.LayoutParams(klp));
+
+            final android.widget.EditText asE = Ui.edit(c, th, "指派人登录名（如 octocat）");
+            asE.setText(assignee);
+            asE.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s2, int a, int b, int d2) { }
+                public void onTextChanged(CharSequence s2, int a, int b, int d2) { }
+                public void afterTextChanged(android.text.Editable e2) { assignee = e2.toString(); }
+            });
+            RowItem asRow = new RowItem(c);
+            asRow.set("", "指派人", "只看指派给某个人的");
+            asRow.setIcon("user");
+            asRow.arrow = false;
+            fc.add(asRow);
+            fc.body.addView(asE, new LinearLayout.LayoutParams(klp));
+
+            RowItem apply = new RowItem(c);
+            apply.set("", "应用筛选", "清空列表后按条件重新取第一页");
+            apply.setIcon("check");
+            apply.right = "应用";
+            apply.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { reset(); }
+            };
+            fc.add(apply);
+            RowItem clear = new RowItem(c);
+            clear.set("", "清空筛选", "回到只看状态三档");
+            clear.setIcon("close");
+            clear.right = "清空";
+            clear.divider = false;
+            clear.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    kw = ""; labels = ""; assignee = "";
+                    reset();
+                }
+            };
+            fc.add(clear);
+        }
+        LinearLayout.LayoutParams fclp = new LinearLayout.LayoutParams(-1, -2);
+        fclp.topMargin = Ui.dpi(c, 10);
+        col.addView(fc, fclp);
 
         TextView tip = Ui.label(c, th, busy && items.isEmpty() ? "正在取问题…" : (err.length() > 0 ? err
                 : (items.size() == 0 ? "没有符合条件的问题" : items.size() + " 条（第 " + page + " 页已取）· 点一条看正文与评论")));
@@ -204,7 +289,7 @@ public class IssuesPage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.issuesPaged(full, state, page, new GhApi.ListCb() {
+        GhApi.ListCb cb0 = new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
                 items = list;
@@ -219,7 +304,18 @@ public class IssuesPage extends Page {
                 err = "取问题失败：" + GhApi.errText(code, msg);
                 host.rebuild();
             }
-        });
+        };
+        if (kw.trim().length() > 0) GhApi.searchIssues(full, kw, page, cb0);
+        else GhApi.issuesFiltered(full, state, labels, assignee, page, cb0);
+    }
+
+    /** 筛选摘要（列在筛选组标题上，收起也能一眼看到当前条件） */
+    private String filterSummary() {
+        StringBuilder b = new StringBuilder();
+        if (kw.trim().length() > 0) b.append(" · 词「").append(kw.trim()).append("」");
+        if (labels.trim().length() > 0) b.append(" · 标签 ").append(labels.trim());
+        if (assignee.trim().length() > 0) b.append(" · 指派给 ").append(assignee.trim());
+        return b.length() == 0 ? "（无）" : b.toString();
     }
 
     /** v6.12.8：续下一页，按编号去重后追加 */
@@ -228,7 +324,7 @@ public class IssuesPage extends Page {
         loadingMore = true;
         final int want = page + 1;
         host.rebuild();
-        GhApi.issuesPaged(full, state, want, new GhApi.ListCb() {
+        GhApi.ListCb cb1 = new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 loadingMore = false;
                 int add = 0;
@@ -250,6 +346,8 @@ public class IssuesPage extends Page {
                 err = "取第 " + want + " 页失败：" + GhApi.errText(code, msg);
                 host.rebuild();
             }
-        });
+        };
+        if (kw.trim().length() > 0) GhApi.searchIssues(full, kw, want, cb1);
+        else GhApi.issuesFiltered(full, state, labels, assignee, want, cb1);
     }
 }
