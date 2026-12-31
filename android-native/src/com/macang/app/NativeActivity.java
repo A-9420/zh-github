@@ -398,6 +398,25 @@ public class NativeActivity extends Activity {
             case NativeRouter.CRASH:
                 open(new com.macang.app.page.CrashLogPage(this), false);
                 break;
+            // v6.12.30：调试区自动化入口，只为让验机脚本能自助做到「解锁调试区 / 造一次崩」这两步，
+            // 免得每版都靠人肉连点「关于」5 次或点坐标（自绘界面没有 resource-id，点坐标极脆）
+            case NativeRouter.DEBUG_UNLOCK:
+                com.macang.app.core.Store.get(this).setBool("macang-dev-unlocked", true);
+                android.widget.Toast.makeText(this, "调试区已解锁：设置 → 外观与主题 底部可见", android.widget.Toast.LENGTH_LONG).show();
+                open(new SettingsPage(this), false);
+                break;
+            case NativeRouter.DEBUG_CRASH:
+                debugCrash();
+                break;
+            case NativeRouter.DEBUG_PASTE: {
+                // 只为取证「写剪贴板 → 读剪贴板 → 清洗空白 → 回填」整条链；结果同步写一行 logcat
+                final com.macang.app.page.LoginPage lp = new com.macang.app.page.LoginPage(this);
+                open(lp, true);
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                    public void run() { lp.fillTestToken(); }
+                }, 1200);
+                break;
+            }
             case NativeRouter.UPDATES:
                 open(new com.macang.app.page.UpdateInfoPage(this), false);
                 break;
@@ -608,4 +627,19 @@ public class NativeActivity extends Activity {
         stack.clear();
         super.onDestroy();
     }
+    /** v6.12.30：造一次可控崩溃（仅验机脚本用；3 秒后在后台线程抛异常，写完崩溃日志 App 退出） */
+    private void debugCrash() {
+        android.widget.Toast.makeText(this, "3 秒后崩，随后重进 macang://crash 可读崩溃日志", android.widget.Toast.LENGTH_LONG).show();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            public void run() {
+                Thread t = new Thread(new Runnable() {
+                    public void run() {
+                        throw new IllegalStateException("[v6.12.30 调试] 深链造崩：用于核对崩溃头六要素");
+                    }
+                }, "macang-dev-crash-deeplink");
+                t.start();
+            }
+        }, 3000);
+    }
+
 }
