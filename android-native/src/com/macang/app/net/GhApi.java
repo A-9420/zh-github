@@ -786,6 +786,65 @@ public final class GhApi {
         });
     }
 
+    /* ---------- v6.12.12：通知线程「已完成」（GraphQL） / 各资源桶额度 ---------- */
+
+    /**
+     * 把通知线程标记为「已完成」（GraphQL markNotificationAsDone）。
+     * REST 没有这个操作（只有 PATCH 标已读），所以只有这条路；任何异常都原样回报，不谎报成功。
+     */
+    public static void markThreadDone(String threadId, final Http.Cb cb) {
+        String num = threadId == null ? "" : threadId.trim();
+        if (num.length() == 0) { cb.done(emptyResp("没有线程 id")); return; }
+        String gid;
+        try {
+            gid = "010:NotificationThread" + num;
+            gid = android.util.Base64.encodeToString(gid.getBytes("UTF-8"), android.util.Base64.NO_WRAP);
+        } catch (Throwable e) {
+            cb.done(emptyResp("算 node id 失败：" + e));
+            return;
+        }
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("query", "mutation{markNotificationAsDone(input:{id:\"" + gid + "\"}){clientMutationId}}");
+        Http.post(API + "/graphql", tok(), Json.write(body), "application/json", new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.done(r); return; }
+                Map<String, Object> root = Json.obj(Json.parse(r.body));
+                java.util.List<Object> errs = Json.arr(root.get("errors"));
+                if (errs.size() > 0) {
+                    // GraphQL 的错误是 200 + errors，不能当成功
+                    Map<String, Object> e0 = Json.obj(errs.get(0));
+                    Http.Resp bad = new Http.Resp();
+                    bad.code = 0;
+                    bad.err = "GraphQL：" + Json.str(e0, "message");
+                    cb.done(bad);
+                    return;
+                }
+                Map<String, Object> data = Json.obj(root.get("data"));
+                if (data.size() == 0) {
+                    Http.Resp bad = new Http.Resp();
+                    bad.code = 0;
+                    bad.err = "GraphQL 没有返回 data";
+                    cb.done(bad);
+                    return;
+                }
+                cb.done(r);
+            }
+        });
+    }
+
+    private static Http.Resp emptyResp(String msg) {
+        Http.Resp r = new Http.Resp();
+        r.code = 0;
+        r.err = msg;
+        return r;
+    }
+
+    /** 各资源桶额度（/rate_limit 不打额度）：core / search / graphql 三条 */
+    public static void rateBuckets(final ObjCb cb) {
+        getObj(API + "/rate_limit", "rate:buckets", cb);
+    }
+
     /* ---------- v6.12.11：Actions 运行语义（页面共用一份，不再各页各写） ---------- */
 
     /**
