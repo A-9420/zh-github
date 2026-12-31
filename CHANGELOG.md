@@ -1,3 +1,17 @@
+## v6.12.23（code 134）· 2026-12-31
+
+原生化第四批（A 类收尾 + 代码搜索修饰符）：
+
+1. **Projects v2 原生只读** — 新增 `ProjectsPage`（GraphQL `repository.projectsV2`）：编号 / 标题 / 进行中或已关闭 / 简要说明 / 改于日期，
+   点行复制项目链接。**不做拖拽**，建项目与改卡片仍留网页版（REST 的 classic projects 已下线）。
+2. **SSH 公钥只读** — 新增 `SshKeysPage`（`/user/keys`）：标题 + 短指纹 + 建于日期，点行复制整把公钥；增删属账号安全写，不放开。
+3. **资料一屏** — 「我的」页新增简介 / 公司 / 所在地 / 博客（可复制）/ 加入时间 / 关注与被关注；改资料仍留网页版。
+4. **代码搜索修饰符** — `searchCodeAll(kw, language, path)`：语言档循环（java/js/python/go/kotlin/html）+ `path:` 输入框，语义对齐网页版。
+5. **新页深链兜底** — `#/ghx/keys`、`#/ghx/repo/<full>/projects`、`#/ghx/packages` 都由 `NativeRouter` 原生落地，不再交回 H5。
+6. **台账回填** — `docs/原生化覆盖台账.md` 标注 v6.12.20–23 已消化项。
+
+门禁：`javac` 零错误（83 个源文件）；dex 617 304 → 629 140 字节；`badging` 134 / 6.12.23；签名未变。
+
 ## v6.12.22（code 133）· 2026-12-31
 
 原生化第三批（A 类剩余 + B 类写操作）：
