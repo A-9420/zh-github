@@ -288,6 +288,54 @@ public final class GhApi {
         getList(API + "/gists?per_page=50", "gists", 60000, cb);
     }
 
+    /* ---------- v6.12.4：我的问题聚合 / Actions / 分支 / 标签里程碑 ---------- */
+
+    /**
+     * 我参与的问题与合并请求（filter = assigned / created / mentioned / all；state = open/closed/all）。
+     * 走 /issues（按 viewer 过滤），返回里带 pull_request 的条目就是 PR —— 页面按需分档展示。
+     */
+    public static void myIssues(String filter, String state, final ListCb cb) {
+        String f = filter == null || filter.length() == 0 ? "assigned" : filter;
+        String st2 = state == null || state.length() == 0 ? "open" : state;
+        String url = API + "/issues?filter=" + q(f) + "&state=" + q(st2) + "&per_page=50&sort=updated";
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(toList(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** 仓库 Actions 运行记录（最近 20 次） */
+    public static void actionRuns(String full, final ListCb cb) {
+        Http.get(API + "/repos/" + full + "/actions/runs?per_page=20", tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                Map<String, Object> root = Json.obj(Json.parse(r.body));
+                List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+                for (Object it : Json.arr(root.get("workflow_runs"))) out.add(Json.obj(it));
+                cb.ok(out, false);
+            }
+        });
+    }
+
+    /** 仓库分支列表（含是否受保护） */
+    public static void branches(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/branches?per_page=100", "brs:" + full, 60000, cb);
+    }
+
+    /** 仓库标签 */
+    public static void labels(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/labels?per_page=100", "lbls:" + full, 60000, cb);
+    }
+
+    /** 仓库里程碑（进度条用 open/closed 计数） */
+    public static void milestones(String full, final ListCb cb) {
+        getList(API + "/repos/" + full + "/milestones?state=all&per_page=50", "mss:" + full, 60000, cb);
+    }
+
     /** 星标状态：HTTP 204 = 已星标，404 = 未星标 */
     public static void starOf(String full, final Http.Cb cb) {
         Http.get(API + "/user/starred/" + full, tok(), 20000, new Http.Cb() {
