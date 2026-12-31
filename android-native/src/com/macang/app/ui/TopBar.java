@@ -44,6 +44,35 @@ public class TopBar extends View {
         density = getResources().getDisplayMetrics().density;
         line.setStrokeWidth(Math.max(1f, density * 0.8f));
         setClickable(true);
+        syncDesc();
+    }
+
+    /**
+     * v6.12.25 无障碍第二轮：顶栏同样是自绘单 View。
+     * 把「标题 + 副标题 + 返回 + 右侧动作」拼成描述，屏幕阅读器与 uiautomator 都能读到。
+     */
+    private void syncDesc() {
+        StringBuilder b = new StringBuilder();
+        b.append(title.length() == 0 ? "顶栏" : title);
+        if (sub != null && sub.length() > 0) b.append("，").append(sub);
+        if (back) b.append("；可返回");
+        if (!acts.isEmpty()) {
+            b.append("；右侧动作：");
+            for (int i = 0; i < acts.size(); i++) {
+                if (i > 0) b.append("、");
+                b.append(actLabel(acts.get(i)));
+            }
+        }
+        setContentDescription(b.toString());
+    }
+
+    private static String actLabel(String key) {
+        if ("refresh".equals(key)) return "刷新";
+        if ("theme".equals(key)) return "主题";
+        if ("more".equals(key)) return "更多";
+        if ("share".equals(key)) return "分享";
+        if ("search".equals(key)) return "搜索";
+        return key;
     }
 
     // 有副标题时栏高会变，改文案必须重新量一次，否则副标题会被栏底裁掉（v6.7.0 修复）
@@ -51,26 +80,30 @@ public class TopBar extends View {
         String n = t == null ? "" : t;
         if (!n.equals(title)) { title = n; requestLayout(); }
         invalidate();
+        syncDesc();
     }
 
     public void setSub(String s) {
         String n = s == null ? "" : s;
         if (!n.equals(sub)) { sub = n; requestLayout(); }
         invalidate();
+        syncDesc();
     }
 
     public void setBack(boolean b) {
         if (b != back) { back = b; requestLayout(); }
         invalidate();
+        syncDesc();
     }
 
     public TopBar act(String key) {
         if (!acts.contains(key)) acts.add(key);
         invalidate();
+        syncDesc();
         return this;
     }
 
-    public void clearActs() { acts.clear(); invalidate(); }
+    public void clearActs() { acts.clear(); invalidate(); syncDesc(); }
 
     private int fillH() {
         float fs = Ui.sp(getContext(), th.fontSp() + 2);
