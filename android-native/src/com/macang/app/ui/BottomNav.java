@@ -35,9 +35,25 @@ public class BottomNav extends View {
         density = getResources().getDisplayMetrics().density;
         line.setStrokeWidth(Math.max(1f, density * 0.8f));
         setClickable(true);
+        syncDesc();
     }
 
-    public void setCurrent(int i) { cur = i; invalidate(); }
+    /**
+     * v6.12.25 无障碍第二轮：底部导航是 Canvas 自绘的单个 View，
+     * 屏幕上明明有五个可见 tab，无障碍树/自动化工具里却只有一个没有名字的 View。
+     * 这里把五个 tab 名与当前项拼成描述，切换时同步更新。
+     */
+    private void syncDesc() {
+        StringBuilder b = new StringBuilder("底部导航：");
+        for (int i = 0; i < TABS.length; i++) {
+            if (i > 0) b.append("，");
+            b.append(TABS[i]);
+            if (i == cur) b.append("（当前）");
+        }
+        setContentDescription(b.toString());
+    }
+
+    public void setCurrent(int i) { cur = i; invalidate(); syncDesc(); }
 
     public int current() { return cur; }
 
@@ -130,6 +146,7 @@ public class BottomNav extends View {
             if (idx != cur) {
                 cur = idx;
                 invalidate();
+                syncDesc();
                 if (onTab != null) onTab.onTab(idx);
             }
             return true;
