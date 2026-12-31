@@ -24,6 +24,7 @@ public class RepoPage extends Page {
 
     private final String full;
     private Map<String, Object> data;
+    private boolean starred = false, starKnown = false, starBusy = false;
 
     public RepoPage(NativeActivity h, String full) {
         super(h);
@@ -84,8 +85,19 @@ public class RepoPage extends Page {
         ops.title("", -1, false, false);
         ops.head.setVisibility(View.GONE);
         final String hx = "#/ghx/" + full;
-        ops.add(go("star", "星标 / 取消星标", "在网页版完成（需星标列表联动）", hx));
-        ops.add(go("fork", "复刻", "创建复刻仓库", hx));
+        // v6.12.0：星标改原生（GET /user/starred 判状态，PUT/DELETE 切换），不再甩回网页版
+        final RowItem starRow = new RowItem(c);
+        starRow.set("", starKnown ? (starred ? "取消星标" : "星标这个仓库")
+                        : "星标 / 取消星标",
+                starKnown ? (starred ? "已经星标了 · 点一下取消" : "还没星标 · 点一下加进星标列表")
+                        : "正在读星标状态…");
+        starRow.setIcon("star");
+        starRow.right = starKnown ? (starred ? "已星标" : "未星标") : "";
+        starRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { toggleStar(it); }
+        };
+        ops.add(starRow);
+        ops.add(go("fork", "复刻", "创建复刻仓库（仍需网页版表单）", hx));
         ops.add(go("link", "分享", "复制或分享仓库链接", hx));
         col.addView(ops, new LinearLayout.LayoutParams(-1, -2));
 
@@ -102,14 +114,63 @@ public class RepoPage extends Page {
             public void onRow(RowItem it) { host.open(new ReleasesPage(host, full), false); }
         };
         tabs.add(rel);
-        for (String[] t : new String[][]{{"code", "代码", "code"}, {"commit", "提交", "commits"}, {"issue", "问题", "issues"},
+        // v6.12.0：问题列表原生化；其余域（代码/提交/合并/Actions/设置）仍留 H5
+        final RowItem iss = new RowItem(c);
+        iss.set("", "问题", "未关闭 / 全部 / 已关闭（原生列表）");
+        iss.setIcon("issue");
+        iss.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new IssuesPage(host, full), false); }
+        };
+        tabs.add(iss);
+        for (String[] t : new String[][]{{"code", "代码", "code"}, {"commit", "提交", "commits"},
                 {"pull", "合并", "pulls"}, {"bolt", "Actions", "actions"}, {"gear", "设置", "settings"}}) {
             tabs.add(go(t[0], t[1], "在网页版打开", hx + "/" + t[2]));
         }
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
         if (data == null) load();
+        if (!starKnown && !starBusy) loadStar();
         return sv;
+    }
+
+    /** v6.12.0：读星标状态（204 已星标 / 404 未星标） */
+    private void loadStar() {
+        starBusy = true;
+        GhApi.starOf(full, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                starBusy = false;
+                if (r.code == 204) { starred = true; starKnown = true; host.rebuild(); }
+                else if (r.code == 404) { starred = false; starKnown = true; host.rebuild(); }
+                else {
+                    // 未授权/限流等：保持未知，不谎报状态
+                    starKnown = false;
+                    if (r.code != 0) host.toast("读星标状态失败：" + GhApi.errText(r.code, r.msg()));
+                }
+            }
+        });
+    }
+
+    /** v6.12.0：切换星标 */
+    private void toggleStar(final RowItem it) {
+        if (starBusy) { host.toast("上一请求还在跑"); return; }
+        if (!starKnown) { loadStar(); host.toast("先读一下当前星标状态"); return; }
+        final boolean want = !starred;
+        starBusy = true;
+        it.right = "处理中…";
+        it.invalidate();
+        GhApi.star(full, want, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                starBusy = false;
+                if (r.ok()) {
+                    starred = want;
+                    host.toast(want ? "已加进星标列表" : "已取消星标");
+                    host.rebuild();
+                } else {
+                    host.toast((want ? "星标失败：" : "取消失败：") + GhApi.errText(r.code, r.msg()));
+                    host.rebuild();
+                }
+            }
+        });
     }
 
     private RowItem go(String icon, String title, String sub, final String hash) {
