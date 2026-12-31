@@ -466,6 +466,23 @@ public class RepoPage extends Page {
         };
         tabs.add(prR);
 
+        // v6.12.21：讨论区（GraphQL）与统计（/stats/*）—— 之前整个域只能开网页版
+        final RowItem discR = new RowItem(c);
+        discR.set("", "讨论", "分类 / 是否已回答 / 回复（原生列表，需 GraphQL）");
+        discR.setIcon("issue");
+        discR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new DiscussionsPage(host, full), false); }
+        };
+        tabs.add(discR);
+
+        final RowItem insR = new RowItem(c);
+        insR.set("", "统计", "近 12 周提交节奏 / 参与度 / 代码增减（原生条图）");
+        insR.setIcon("trend");
+        insR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new InsightsPage(host, full), false); }
+        };
+        tabs.add(insR);
+
         // v6.12.3：设置 / 协作者 / 仓库内搜索 走原生
         final RowItem setR = new RowItem(c);
         setR.set("", "设置", "描述 / 可见性 / 默认分支 / 归档");
