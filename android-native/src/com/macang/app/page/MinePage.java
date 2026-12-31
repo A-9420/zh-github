@@ -130,6 +130,16 @@ public class MinePage extends Page {
         };
         set.add(gists);
 
+        // v6.12.22：包管理（/user/packages，需 read:packages）
+        RowItem pkgs = new RowItem(c);
+        pkgs.set("", "包管理", "我发布过的包（容器镜像 / npm / Maven 等）");
+        pkgs.setIcon("box");
+        pkgs.right = "查看";
+        pkgs.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new PackagesPage(host), false); }
+        };
+        set.add(pkgs);
+
         // v6.12.1：星标列表（v6.12.0 只能点星标，看不到星到哪了）
         RowItem stars = new RowItem(c);
         stars.set("", "我的星标", "星标过的仓库，点进去可取消");
