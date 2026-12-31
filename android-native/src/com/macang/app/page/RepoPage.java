@@ -475,6 +475,15 @@ public class RepoPage extends Page {
         };
         tabs.add(discR);
 
+        // v6.12.22：安全告警（Dependabot / Secret scanning，只读）
+        final RowItem secR = new RowItem(c);
+        secR.set("", "安全", "依赖漏洞与密钥泄漏告警（原生只读，处置去网页版）");
+        secR.setIcon("lock");
+        secR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new SecurityPage(host, full), false); }
+        };
+        tabs.add(secR);
+
         final RowItem insR = new RowItem(c);
         insR.set("", "统计", "近 12 周提交节奏 / 参与度 / 代码增减（原生条图）");
         insR.setIcon("trend");
