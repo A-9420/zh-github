@@ -30,6 +30,8 @@ public class NotifyDetailPage extends Page {
     private boolean busy = false, readBusy = false;
     private String err = "";
     private boolean readDone = false;
+    // v6.12.12：GraphQL 标记「已完成」的状态（与已读分开，done 才是真去掉）
+    private boolean doneDone = false, doneBusy = false;
     // v6.12.9：线程订阅状态（GET /notifications/threads/{id}/subscription）
     private boolean subKnown = false, subBusy = false, subscribed = false, ignored = false;
     // v6.12.10：仓库级通知（静音整仓 / 退订整仓）—— 单条线程之外的另一层开关
@@ -235,13 +237,18 @@ public class NotifyDetailPage extends Page {
             ops.add(rpUnsub);
         }
 
-        // 老实说明：「标记已完成」REST 没有这个接口，只有 GraphQL / 网页版有
-        RowItem doneNote = new RowItem(c);
-        doneNote.set("", "标记已完成要去网页版", "REST 接口没有「done」，只有 GraphQL 的 markNotificationAsDone；这里给的是已读/静音/退订");
-        doneNote.setIcon("info");
-        doneNote.arrow = false;
-        doneNote.subLines(2);
-        ops.add(doneNote);
+        // v6.12.12：「标记已完成」走 GraphQL（REST 没有 done 这个概念）；失败就如实退回已读
+        RowItem doneRow = new RowItem(c);
+        doneRow.set("", doneDone ? "已标记为已完成" : (doneBusy ? "正在标记…" : "标记为已完成"),
+                doneDone ? "这条通知已从待办里去掉（done，比已读更彻底）"
+                        : "GraphQL markNotificationAsDone；这接口社区通行做法，失败会退回「标已读」");
+        doneRow.setIcon("check");
+        doneRow.right = doneDone ? "已完成" : (doneBusy ? "处理中" : "做掉");
+        doneRow.subLines(2);
+        doneRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { markDone(); }
+        };
+        ops.add(doneRow);
 
         RowItem copy = new RowItem(c);
         copy.set("", "复制通知链接", "分享给别人或留档");
@@ -326,6 +333,42 @@ public class NotifyDetailPage extends Page {
                 if (r.ok()) { readDone = true; host.toast("已标为已读"); }
                 else host.toast("标记失败：" + GhApi.errText(r.code, r.msg()));
                 host.rebuild();
+            }
+        });
+    }
+
+    /**
+     * v6.12.12：标「已完成」（GraphQL markNotificationAsDone）。
+     * 成功 → done 状态；失败（node id 算错 / 令牌不支持 GraphQL）→ 自动退回 REST 标已读，并如实说明，
+     * 不做「点了没反应」的按钮。
+     */
+    private void markDone() {
+        if (doneBusy || doneDone) return;
+        doneBusy = true;
+        host.rebuild();
+        GhApi.markThreadDone(id, new com.macang.app.core.Http.Cb() {
+            public void done(final com.macang.app.core.Http.Resp r) {
+                doneBusy = false;
+                if (r.ok()) {
+                    doneDone = true;
+                    readDone = true;
+                    host.toast("已标记为已完成");
+                    host.rebuild();
+                    return;
+                }
+                // 兜底：GraphQL 这条路不通就把能做的做掉（标已读），并说清为什么
+                String why = r.err == null || r.err.length() == 0 ? GhApi.errText(r.code, r.msg()) : r.err;
+                GhApi.markThreadRead(id, new com.macang.app.core.Http.Cb() {
+                    public void done(com.macang.app.core.Http.Resp r2) {
+                        if (r2.ok()) {
+                            readDone = true;
+                            host.toast("已完成不可用（" + why + "），已改为标已读");
+                        } else {
+                            host.toast("标记失败：" + why);
+                        }
+                        host.rebuild();
+                    }
+                });
             }
         });
     }
