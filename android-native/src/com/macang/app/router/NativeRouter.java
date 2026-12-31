@@ -28,6 +28,11 @@ public final class NativeRouter {
     public static final int ISSUES = 15;
     public static final int COMMITS = 16;
     public static final int PULLS = 17;
+    // v6.12.2：详情页（问题 / 合并 / 提交）与用户动态
+    public static final int ISSUE_DETAIL = 18;
+    public static final int PULL_DETAIL = 19;
+    public static final int COMMIT_DETAIL = 20;
+    public static final int EVENTS = 21;
 
     public static final class Route {
         public int kind = HOME;
@@ -35,6 +40,8 @@ public final class NativeRouter {
         public String name = "";
         public String full = "";
         public String tail = "";           // 子页（releases / issues / code …）
+        public int no = 0;                 // 详情页编号（issue / pull）
+        public String sha = "";            // 详情页提交 sha
         public String hash = "";           // 交回 H5 的原始 hash
         public String raw = "";
 
@@ -82,7 +89,14 @@ public final class NativeRouter {
         if ("search".equals(head)) { r.kind = SEARCH; return r; }
         if ("notifications".equals(head)) { r.kind = NOTIFY; return r; }
         if ("updates".equals(head)) { r.kind = UPDATES; return r; }
-        if ("user".equals(head) && seg.length >= 2) { r.kind = USER; r.owner = seg[1]; return r; }
+        if ("user".equals(head) && seg.length >= 2) {
+            r.owner = seg[1];
+            // v6.12.2：/user/{login}/events 直接进动态页
+            if (seg.length >= 3 && ("events".equals(seg[2]) || "activity".equals(seg[2]))) { r.kind = EVENTS; return r; }
+            r.kind = USER;
+            return r;
+        }
+        if ("events".equals(head) || "activity".equals(head)) { r.kind = EVENTS; return r; }
 
         // ghx | repo：{owner}/{name}[ /releases | /issues | /code … ]
         int base = ("ghx".equals(head) || "repo".equals(head)) ? 1 : 0;
@@ -95,6 +109,9 @@ public final class NativeRouter {
             else if ("issues".equals(r.tail)) r.kind = ISSUES;
             else if ("commits".equals(r.tail)) r.kind = COMMITS;
             else if ("pulls".equals(r.tail)) r.kind = PULLS;
+            else if ("issue".equals(r.tail) && seg.length >= 5) { r.kind = ISSUE_DETAIL; r.no = atoi(seg[4]); }
+            else if ("pull".equals(r.tail) && seg.length >= 5) { r.kind = PULL_DETAIL; r.no = atoi(seg[4]); }
+            else if ("commit".equals(r.tail) && seg.length >= 5) { r.kind = COMMIT_DETAIL; r.sha = seg[4]; }
             else if (r.tail.length() == 0) r.kind = REPO;
             else { r.kind = WEB; r.hash = "#/ghx/" + r.full + "/" + r.tail + suffixTail(seg, 4, hash); }
             return r;
@@ -103,6 +120,10 @@ public final class NativeRouter {
         r.kind = WEB;
         r.hash = hash != null && hash.length() > 0 ? hash : "#/" + p;
         return r;
+    }
+
+    private static int atoi(String s) {
+        try { return Integer.parseInt(s.trim()); } catch (Throwable e) { return 0; }
     }
 
     private static String suffixTail(String[] seg, int from, String hash) {
