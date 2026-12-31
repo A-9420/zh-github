@@ -122,6 +122,25 @@ public class UserPage extends Page {
         };
         acts.add(ev);
 
+        // v6.12.6：关注的人 / 粉丝 列表原生化
+        RowItem fg1 = new RowItem(c);
+        fg1.set("", "关注的人", "他关注了谁（原生列表）");
+        fg1.setIcon("user");
+        fg1.right = "列出";
+        fg1.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new FollowPage(host, login, FollowPage.MODE_FOLLOWING), false); }
+        };
+        acts.add(fg1);
+
+        RowItem fg2 = new RowItem(c);
+        fg2.set("", "粉丝", "谁关注他（原生列表）");
+        fg2.setIcon("org");
+        fg2.right = "列出";
+        fg2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new FollowPage(host, login, FollowPage.MODE_FOLLOWERS), false); }
+        };
+        acts.add(fg2);
+
         // v6.12.5：关注 / 取关原生化（GET /user/following/{login} 判状态，204=已关注 404=未关注）
         RowItem fo = new RowItem(c);
         fo.set("", followKnown ? (following ? "取消关注他" : "关注他")
