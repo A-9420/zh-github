@@ -73,7 +73,7 @@ public class DraftsPage extends Page {
             String head = d.body.replace("\n", " ");
             if (head.length() > 40) head = head.substring(0, 40) + "…";
             RowItem r = new RowItem(c);
-            r.set("", d.label(), head);
+            r.set("", d.label(), head + "　·　" + d.body.length() + " 字");
             r.setIcon(Drafts.COMMENT.equals(d.kind) ? "issue" : "plus");
             r.right = f.format(new Date(d.at));
             r.subLines(2);
