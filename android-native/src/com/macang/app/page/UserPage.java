@@ -46,7 +46,8 @@ public class UserPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { u = null; repos.clear(); err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); u = null; repos.clear(); err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -105,11 +106,11 @@ public class UserPage extends Page {
         acts.title("", -1, false, false);
         acts.head.setVisibility(View.GONE);
         RowItem web = new RowItem(c);
-        web.set("", "打开网页版主页", "贡献图、时间线、Star 列表都在那边");
-        web.setIcon("globe");
-        web.right = "网页版";
+        web.set("", "看全部动态", "公开事件时间线（推送 / 星标 / 复刻 / 发布），行直达仓库");
+        web.setIcon("activity");
+        web.right = "动态";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/user/" + login); }
+            public void onRow(RowItem it) { host.open(new UserActivityPage(host, login), false); }
         };
         acts.add(web);
 
@@ -155,7 +156,7 @@ public class UserPage extends Page {
         acts.add(fo);
         col.addView(acts, new LinearLayout.LayoutParams(-1, -2));
 
-        if (!followKnown && !followBusy) loadFollow();
+        if (!followKnown && !followBusy && autoLoad("follow")) loadFollow();
 
         TextView rt = Ui.label(c, th, reposBusy && repos.isEmpty() ? "正在取他的仓库…"
                 : (repos.isEmpty() ? "（没有公开仓库）" : "公开仓库 " + repos.size() + " 个"));
@@ -187,8 +188,8 @@ public class UserPage extends Page {
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (u == null && !busy) loadUser();
-        if (repos.isEmpty() && !reposBusy) loadRepos();
+        if (u == null && !busy && autoLoad("user")) loadUser();
+        if (repos.isEmpty() && !reposBusy && autoLoad("repos")) loadRepos();
         return sv;
     }
 
