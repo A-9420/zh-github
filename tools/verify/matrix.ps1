@@ -36,6 +36,16 @@ function A { & $adb -s $Serial @args }
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
+# v6.12.28 并入（自建设备实测教训）：同机上的自家 App 会抢前台 —— `com.vmb.auto`（验机工具包）、
+# `com.vmb.liuying`（流萤）、`com.vmb.lanzou`（蓝奏云经典版）在模拟器/真机上常驻后，
+# 深链虽然拉起码仓，但 mCurrentFocus 报成它们，矩阵会把整批判 FAIL（曾把 dump 采成 PlayerActivity）。
+# 每个关键动作前先统一清掉这三个包，别指望焦点自愈。
+$script:Noise = @('com.vmb.auto', 'com.vmb.liuying', 'com.vmb.lanzou')
+function Calm {
+  foreach ($p in $script:Noise) { A shell "am force-stop $p" 2>$null | Out-Null }
+}
+
+
 # ---------- 装包（默认先清数据，硬规则） ----------
 if (-not $SkipInstall) {
   Write-Host "== 卸载旧包清数据 → 全新安装 =="
@@ -43,6 +53,7 @@ if (-not $SkipInstall) {
   A install -r -g $Apk | Out-Null
   $ver = (A shell "dumpsys package $Package | grep versionName") -join ''
   Write-Host "装机版本：$($ver.Trim())"
+  Calm
 }
 
 # ---------- 冷启动 ----------
@@ -60,7 +71,8 @@ if ($fl -notmatch [regex]::Escape($Package)) {
   $other = [regex]::Match($fl, 'u0\s+([\w\.]+)/').Groups[1].Value
   Write-Host "焦点不在 $Package 上：$fl"
   if ($other) {
-    Write-Host "先 force-stop 抢焦点的 $other，再重试一次"
+    Write-Host "先 force-stop 抢焦点的 $other + 清干扰包，再重试一次"
+    Calm
     A shell "am force-stop $other" | Out-Null
     Start-Sleep -Milliseconds 800
     A shell "am start -n $Package/.NativeActivity" | Out-Null
@@ -110,7 +122,10 @@ $i = 0
 foreach ($r in $routes) {
   $i++
   $slug = ($r -replace '^macang://', '') -replace '[^a-zA-Z0-9]+', '-'
-  A shell "am start -a android.intent.action.VIEW -d $r -p $Package" | Out-Null
+  Calm
+  # -f 0x20 = FLAG_ACTIVITY_INCLUDE_STOPPED_PACKAGES：force-stop 过的包默认被排除，
+  # 隐式 VIEW 会报 unable to resolve Intent（v6.12.27 自建设备实测踩到）
+  A shell "am start -f 0x20 -a android.intent.action.VIEW -d $r -p $Package" | Out-Null
   Start-Sleep -Milliseconds $WaitMs
   $f = (A shell "dumpsys window | grep mCurrentFocus") -join ''
   $shot = Join-Path $Out ('{0:D2}-{1}.png' -f $i, $slug)
@@ -127,7 +142,7 @@ foreach ($r in $routes) {
 # ---------- 未命中深链：必须单实例、无端口 toast ----------
 Write-Host "== 未命中深链 =="
 1..8 | ForEach-Object {
-  A shell "am start -a android.intent.action.VIEW -d macang://nosuch/page$_ -p $Package" | Out-Null
+  A shell "am start -f 0x20 -a android.intent.action.VIEW -d macang://nosuch/page$_ -p $Package" | Out-Null
   Start-Sleep -Milliseconds 500
 }
 $shells = (A shell "dumpsys window windows | grep 'Window #' | grep -c $Package") -join ''
