@@ -1,10 +1,10 @@
 {
   "project": "码仓",
   "package": "com.macang.app",
-  "version": "6.12.0",
-  "code": 111,
-  "size": 447609,
-  "sha256": "56dc3912066ae7643ba2419daab687bfa11bc9a91fb1438af9c71c179ac3c21e",
+  "version": "6.12.1",
+  "code": 112,
+  "size": 455801,
+  "sha256": "09431f724c219965b5d3bdfc1df573767a536b88d476dc171411de607de6fc1b",
   "date": "2026-12-31",
   "native": true,
   "apk": {
@@ -28,5 +28,6 @@
       "设置页「运行状态」：线程池、缓存快照、接口额度、令牌、本机 code"
     ],
     "native": true
-  }
+  },
+  "apk_name": "macang-v6.12.1-native.apk"
 }
