@@ -1,22 +1,22 @@
 {
- "version": "6.12.11",
- "code": 122,
+ "version": "6.12.12",
+ "code": 123,
  "date": "2026-12-31",
  "minVersion": "6.10.0",
  "force": false,
- "note": "v6.12.11：仓库页最新运行摘要、时间线内联引用、通知分组整仓开关、搜索目录选择器、预览注释着色与长行折叠、缓存与请求面板",
- "apk": "https://aka.doubaocdn.com/s/YnAHtAN083",
- "apk_name": "macang-v6.12.11-native.apk",
- "size": 550009,
- "sha256": "2cd75497587f7de001425fd4d5637264b7b72a70712ef360b7d613aa69fbd233",
- "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.11",
+ "note": "v6.12.12：通知「标记已完成」走 GraphQL、提交与PR文件历史入口、仓库页最近发布摘要、星标排序、预览跳行与区间复制、额度三桶卡片",
+ "apk": "https://aka.doubaocdn.com/s/Nhns8vkHZA",
+ "apk_name": "macang-v6.12.12-native.apk",
+ "size": 554105,
+ "sha256": "958e94e8e9afdd1449ac8a69177aea1551120eedc150490f3d43ea36a40c1727",
+ "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.12",
  "notes": [
-  "仓库页「最新运行」摘要卡：结论 / 分支 / 事件 / 耗时，直达原生运行记录",
-  "问题 / PR 时间线里的评论条目可直接引用进回复框",
-  "通知列表分组内就地整仓静音 / 取消静音 / 退订 / 重读状态",
-  "仓库内代码搜索加目录选择器，按真实目录逐级点",
-  "文件预览按扩展名定注释规则着色，超长行可折叠，附类型与结构统计",
-  "设置页缓存与请求面板：请求次数 / 失败 / 平均 / 最慢 / 最近一条，可清零与全清缓存"
+  "通知详情「标记为已完成」走 GraphQL markNotificationAsDone，失败自动退回已读并说明",
+  "提交 / PR 详情文件展开块加「这个文件的提交历史」",
+  "仓库页「最近发布」摘要卡：标签 / 正式或预发布或草稿 / 时间 / 资产数",
+  "星标页排序切换：星标时间 / 最近推送 / 星标最多 / 名字",
+  "文件预览可跳到第 N…M 行只看这一段，并把区间复制走",
+  "设置页额度三桶卡：core / search / graphql 剩余与重置时刻，低于一成标红"
  ],
  "native": true
 }
