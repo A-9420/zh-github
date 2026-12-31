@@ -1234,16 +1234,48 @@ public final class GhApi {
         });
     }
 
-    /** 全站代码搜索（/search/code，需登录；结果给「仓库 / 路径」），GitHub 只索引默认分支 */
-    public static void searchCodeAll(String kw, final ListCb cb) {
+    /**
+     * v6.12.23：全站代码搜索加修饰符（`language:` / `path:`），与网页版语义一致。
+     * 注意 GitHub 的代码索引**只覆盖默认分支**，且未索引的小仓库会直接 0 条 —— 这是服务端限制。
+     */
+    public static void searchCodeAll(String kw, String lang, String path, final ListCb cb) {
         String k = kw == null ? "" : kw.trim();
-        Http.get(API + "/search/code?q=" + q(k) + "&per_page=30", tok(), 30000, new Http.Cb() {
+        String lg = lang == null ? "" : lang.trim();
+        String pt = path == null ? "" : path.trim().replaceAll("^/+", "");
+        String query = k + (lg.length() > 0 ? " language:" + lg : "") + (pt.length() > 0 ? " path:" + pt : "");
+        Http.get(API + "/search/code?q=" + q(query) + "&per_page=30", tok(), 30000, new Http.Cb() {
             public void done(Http.Resp r) {
                 noteRate(r);
                 if (r.ok()) cb.ok(srItems(r.body), false);
                 else cb.fail(r.code, errText(r.code, r.msg()));
             }
         });
+    }
+
+    /* ---------- v6.12.23：Projects v2 / SSH 公钥 / 代码搜索修饰符 ---------- */
+
+    /** 仓库的 Projects v2（只有 GraphQL；REST 的 classic projects 已下线） */
+    public static void projectsV2(String full, final ListCb cb) {
+        String[] o = full.split("/");
+        String query = "query{repository(owner:\"" + (o.length > 0 ? o[0] : "")
+                + "\",name:\"" + (o.length > 1 ? o[1] : "") + "\"){projectsV2(first:20){"
+                + "nodes{number title closed shortDescription updatedAt url}}}}";
+        gqlObj(query, new ObjCb() {
+            public void ok(Map<String, Object> data, boolean fromCache) {
+                Map<String, Object> repo = Json.obj(data.get("repository"));
+                Map<String, Object> pv = Json.obj(repo.get("projectsV2"));
+                java.util.List<Map<String, Object>> out = new java.util.ArrayList<Map<String, Object>>();
+                for (Object it : Json.arr(pv.get("nodes"))) out.add(Json.obj(it));
+                cb.ok(out, false);
+            }
+
+            public void fail(int code, String msg) { cb.fail(code, msg); }
+        });
+    }
+
+    /** 我的 SSH 公钥（只读；增删属账号安全写操作，不放开） */
+    public static void sshKeys(final ListCb cb) {
+        getList(API + "/user/keys?per_page=50", "sshkeys", 60000, cb);
     }
 
     private static Http.Resp emptyResp(String msg) {
