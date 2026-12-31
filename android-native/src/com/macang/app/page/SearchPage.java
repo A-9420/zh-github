@@ -27,12 +27,15 @@ public class SearchPage extends Page {
 
     private EditText kwE;
     private String kw = "";
-    private int mode = 0;                                  // 0=仓库 1=用户
+    private int mode = 0;                                  // 0=仓库 1=用户 2=按语言（v6.12.7）
     private List<Map<String, Object>> repos = new ArrayList<Map<String, Object>>();
     private List<Map<String, Object>> users = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
     private String err = "";
     private long cost = 0;
+    private String lang = "Java";                          // v6.12.7：按语言档的限定值
+    private EditText langE;
+    private List<Map<String, Object>> byLang = new ArrayList<Map<String, Object>>();
     private List<String> hist = new ArrayList<String>();     // v6.12.4：最近搜过的词（收藏式复用）
 
     public SearchPage(NativeActivity h, String initKw) {
@@ -93,7 +96,42 @@ public class SearchPage extends Page {
         LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(0, -2, 1f);
         lp3.leftMargin = Ui.dpi(c, 8);
         row.addView(tu, lp3);
+
+        // v6.12.7：第三档 —— 按语言限定仓库搜索（等价网页版的 language: 筛选）
+        TextView tl = Ui.button(c, th, mode == 2 ? "按语言 ✓" : "按语言");
+        tl.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                mode = 2;
+                kw = kwE.getText().toString().trim();
+                search();
+            }
+        });
+        LinearLayout.LayoutParams lp4 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp4.leftMargin = Ui.dpi(c, 8);
+        row.addView(tl, lp4);
         col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+
+        if (mode == 2) {
+            LinearLayout lrow = new LinearLayout(c);
+            lrow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
+            llp.topMargin = Ui.dpi(c, 8);
+            langE = Ui.edit(c, th, "语言，例如 Java / Python / Kotlin / JavaScript");
+            langE.setText(lang);
+            lrow.addView(langE, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView lgo = Ui.button(c, th, "限定");
+            lgo.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    lang = langE.getText().toString().trim();
+                    kw = kwE.getText().toString().trim();
+                    search();
+                }
+            });
+            LinearLayout.LayoutParams lgp = new LinearLayout.LayoutParams(Ui.dpi(c, 64), -2);
+            lgp.leftMargin = Ui.dpi(c, 8);
+            lrow.addView(lgo, lgp);
+            col.addView(lrow, llp);
+        }
 
         // v6.12.4：搜索历史（以前每次都得重新打一遍，重复查同一个仓库很烦）
         loadHist();
@@ -130,19 +168,20 @@ public class SearchPage extends Page {
         TextView tip = Ui.label(c, th, busy ? "搜索中…" : (err.length() > 0 ? err
                 : (kw.length() == 0 ? "输入关键词后点「搜索」"
                 : (mode == 0 ? "仓库结果 " + repos.size() + " 条 · 用时 " + cost + " ms"
+                             : mode == 2 ? (lang + " 结果 " + byLang.size() + " 条 · 用时 " + cost + " ms")
                              : "用户结果 " + users.size() + " 条 · 用时 " + cost + " ms"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 8), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
-        List<Map<String, Object>> list = mode == 0 ? repos : users;
+        List<Map<String, Object>> list = mode == 0 ? repos : (mode == 2 ? byLang : users);
         if (list.size() > 0) {
             GroupCard g = new GroupCard(c);
-            g.title(mode == 0 ? "仓库" : "用户", list.size(), false, true);
+            g.title(mode == 0 ? "仓库" : (mode == 2 ? lang + " 仓库" : "用户"), list.size(), false, true);
             g.head.setVisibility(View.GONE);
             for (final Map<String, Object> m : list) {
                 RowItem r = new RowItem(c);
-                if (mode == 0) {
+                if (mode == 0 || mode == 2) {
                     GhApi.Repo rp = GhApi.repoOf(m);
                     r.set("", rp.full.length() > 0 ? rp.full : Json.str(m, "name"),
                             (rp.desc == null || rp.desc.length() == 0 ? "（无简介）" : rp.desc)
@@ -217,6 +256,21 @@ public class SearchPage extends Page {
             GhApi.searchRepos(kw, new GhApi.ListCb() {
                 public void ok(List<Map<String, Object>> items, boolean fromCache) {
                     repos = items;
+                    busy = false;
+                    cost = System.currentTimeMillis() - start;
+                    host.rebuild();
+                }
+
+                public void fail(int code, String msg) {
+                    busy = false;
+                    err = "搜索失败：" + GhApi.errText(code, msg);
+                    host.rebuild();
+                }
+            });
+        } else if (mode == 2) {
+            GhApi.searchReposInLang(kw, lang, new GhApi.ListCb() {
+                public void ok(List<Map<String, Object>> items, boolean fromCache) {
+                    byLang = items;
                     busy = false;
                     cost = System.currentTimeMillis() - start;
                     host.rebuild();
