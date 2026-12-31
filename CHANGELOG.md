@@ -1,3 +1,44 @@
+## v6.12.33（code 144）· 2027-01-01
+
+主题：**把「失败 → 重建 → 再失败」从中心点掐断**——上一版只按四种字符串模式给 21 个页面接闸，漏掉的 53 个点照样把主线程钉死。
+
+1. **上一版 2 条 NG 定责**：41 条深链全量复跑为 39/41，`macang://stars`（截图 49 352 B）、`macang://gists`（49 112 B）仍停在开屏。`kill -3` 拉 `/data/anr/trace_01`，主线程栈为 `StarredPage.build → GhApi.getList → StarredPage$11.fail → NativeActivity.rebuild ×6358`。漏网原因：这两页写法是 `if (items.isEmpty() && !busy) load();`，不在上一版匹配的模式里。
+2. **中心点修法（根治）**：`net/GhApi.java` 新增 `later(Runnable)`，把 `getList` / `getObj` 的三处同步早退（`noToken()`、`rateExhaustedText()`）改成投递到主线程。口径明确为「GhApi 对外回调只准异步」——页面在 `build()` 里同步发请求，失败结论最早也要下一帧才回来，自激链在源头断掉；不再依赖「记住每种页面写法」。
+3. **页面侧补全**：按全工程扫描一次性接闸 **39 个文件 / 53 个自动加载点**（`RepoPage` 8 个子加载、`StarredPage`、`GistsPage`、`UserPage.loadFollow`、`MinePage.loadMe/loadUnread`、`SettingsPage` 包信息/额度/令牌、`NotifyDetailPage.loadSub` 等），并在 36 个页面 `onAction("refresh")` 里补 `autoLoadReset()`（单语句与花括号两种写法都覆盖），保证用户刷新仍能重新取数。
+4. **宿主侧兜底**：`NativeActivity.rebuild()` 增加「2 秒窗口内最多 6 次」重建风暴熔断，超限记 `CrashLog` 并只提示一次，用户点刷新即 `resetStormGate()` 复位；`rebuildPending` 的补跑从直接递归改为 `post` 到消息队列，pending 不再自激成深栈。
+5. **实测**：自建 AVD（Android 14 x86_64）41 条深链逐条 force-stop 冷启 **41/41 通过**，`ng.txt` 为空，41 张截图大小互不相同（排除假绿）；`stars`/`gists` 及 `ghx/user/*` 三条历史卡死链均落地出图并显示无令牌错误态。
+
+门禁：`javac` 零错误（104 源文件）；`check-version.sh` 6.12.33/144 通过；`check-closure.py` 0 违规；G1 通过 15 · 告警 8 · 阻塞 0；签名证书仍为 `524a5b0f…84daf4`。证据见 `docs/v6.12.33-说明.md` 第三节与 `emu144/`。
+
+## v6.12.32（code 143）· 2027-01-01
+
+主题：**修 P0「深链卡在开屏」**——v6.12.31 把 30 个页面接上深链后，一打就撞出埋在底座里的无限递归。
+
+1. **缺陷与取证**：`macang://ghx/user/{login}`、`.../events`、`.../activity` 冷启 20 秒仍停在开屏（`mCurrentFocus=null`、`dumpsys` 里只剩 `Splash Screen com.macang.app`）。自建设备 `adb root` 后 `kill -3` 拉 `/data/anr/trace_00`，主线程栈是同一段反复几十层：`UserPage.build → GhApi.user → UserPage$7.fail → NativeActivity.rebuild → UserPage.build …`。
+2. **根因**：页面在 `build()` 里顺手发请求，请求**同步失败**（无令牌 → `noToken()` 前置闸直接回调 401）时，`fail` 里复位 `busy=false` 再 `host.rebuild()`，下一次 build 又满足 `!busy` —— build ↔ fail 无限递归，栈只增不减，第一帧永远画不出。不是 user 页独有，是全工程「build 里取数 + 失败即重建」的写法共性。
+3. **页面侧修法**：`page/Page.java` 新增一次性自动加载闸 `autoLoad(String slot)` 与 `autoLoadReset()`（只在 `onAction("refresh")` 里重开）。口径改为「进场顺手取一次，失败不再自动重试，要再取由用户刷新」。21 个页面的 21 处自动加载点全部接闸（`grep` 断言裸写法 0 处），`UserPage` 的「用户信息 / 仓库列表」两份数据各占一个槽位。
+4. **宿主侧修法**：`NativeActivity.rebuild()` 加 `building` / `rebuildPending` 重入保护——build 期间被回调调用的 rebuild 先记账，本趟收尾后补一次；配合页面闸，补的那次不再发请求，页面停在「失败 + 错误文案」而不是死循环。build 抛异常不再静默穿透，改记 `CrashLog.js`。
+5. **顺带收益**：失败即空转打接口的老毛病一并收口（闸的语义就是「失败不自动重试」），避免离线/无令牌时把限额烧在无意义的轮询上。
+
+门禁：`javac` 零错误；`check-version.sh` 6.12.32/143 通过；`check-closure.py` 0 违规；G1 通过 16 · 告警 7 · 阻塞 0；签名证书仍为 `524a5b0f…84daf4`。深链逐条复验见 `docs/v6.12.32-说明.md` 第四节与 `emu143/`。
+
+## v6.12.31（code 142）· 2027-01-01
+
+主题：**30 个网页跳转点一次性原生化**。用户一句「30 个调用点！一次性做完！」，本版把这 30 处全改完，
+不留「这一步先去网页版」的偷懒路径。
+
+1. **渲染类 6 处** — 新增 `ui/MarkdownView`（标题/列表/引用/代码块/表格/分隔线/行内标记剥离，本机自绘）、`ui/DiffView`（unified patch 逐行上色、`@@` 行号、横滚不折行）、`ui/BarsView`（横向条形图）。据此：`CommitDiffPage`（提交逐行差异）、`PullDiffPage`（PR 差异 + 行内意见 + `PUT /merge`）、`ReadmePage`（README 全文 + 源码视图）、`GistFullPage`（片段全文 + `PATCH /gists/{id}`）、`IssuePage` 正文改 Markdown 排版（可切源码）。
+2. **真缺口 10 处** — `RunDetailPage`（`/runs/{id}/jobs` 作业+步骤+耗时+重跑失败作业）、`OrgPanelPage`（组织成员/团队）、`SearchAllPage`（仓库/用户/代码三档并排）、`NotificationsAllPage`（未读→全部→仅参与）、`PeopleAllPage`（`per_page=100&page=N` 原生翻页，>100 人不再推网页）、`InsightsGraphPage`（语言占比/52 周提交/贡献者/复刻四张本机图）、`UserActivityPage`（公开事件时间线译成人话）、分区行与 `iconRow/row/go` 全部改走 `host.openHash()`。
+3. **写操作 12 处** — `MilestoneEditPage`（新建/改标题到期日/开合）、`RepoDangerPage`（归档开合 + **删除仓库须手输完整仓库名**再确认）、`SshKeyEditPage`（`POST /user/keys`、`DELETE /user/keys/{id}`）、`SecurityAlertPage`（Dependabot 三种关闭理由 / secret-scanning 撤销与误报）、归档全部复刻改为原生逐个 `PATCH archived=true` 并报成功/失败计数；宿主新增 `confirm()` / `prompt()` 两个二次确认入口。
+4. **兜底与外链 2 处** — `NativeActivity.dispatch` 的 `default:` 与「非码仓 scheme」都不再往 WebView 塞，改落新增的 `LinkPage`（说明 + 系统浏览器 / 复制链接）；`UpdateInfoPage` 的 Release 页交 `openExternal()` 给系统浏览器。`openWeb` 更名 `openLegacyWeb` 并注明「唯一保留的显式兜底，页面里别再调」——全工程剩 1 处定义、0 处调用。
+5. **死代码清零** — 删 `page/TabStubPage.java`（`new TabStubPage` 一直是 0 次，却在包里且还 import 着），`NativeActivity` 的 import 同步移除。
+6. **路由补齐 14 条深链** — 新页各给一条：`.../commit/{sha}/diff`、`.../pull/{n}/diff`、`.../actions/{runId}`、`.../readme`、`.../insights/graph`、`.../milestones/edit`、`.../danger`、`.../collaborators/all`、`ghx/org/{org}`、`.../members/all`、`ghx/search/{kw}`、`ghx/notifications/all`、`ghx/gist/{id}/full`、`settings/keys/edit`。上一版漏过 `org/{org}` 这种形态会判 WEB，这次把匹配口径改成「先剥 `ghx/` 再按第一段判域」，并用 JVM 直调 `parseHash` 跑了 19 条样本回归（新 14 条全中，旧 `repo`/`settings`/`search` 未被抢走，`#/archive` 仍落 LinkPage）。
+7. **验机通道扩表** — `tools/verify/routes.json` 27 → 41 条，新页深链全部进矩阵。
+
+门禁：`javac` 零错误（104 个源文件）；`check-version.sh` 6.12.31/142 通过；`check-closure.py` 0 违规；G1 通过 16 · 告警 7 · 阻塞 0；签名证书仍为 `524a5b0f…84daf4`。
+
+自建设备实测见 `docs/v6.12.31-说明.md` 第四节。
+
 ## v6.12.30（code 141）· 2027-01-01
 
 本版不加用户功能，专治「验机通道自己不可信」：上了设备级互斥锁、掉包/黑图/别名三类假绿的判据全部换成可取证的做法，
