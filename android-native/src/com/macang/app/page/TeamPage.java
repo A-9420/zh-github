@@ -45,7 +45,8 @@ public class TeamPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -57,7 +58,7 @@ public class TeamPage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy && err.length() == 0) load();
+        if (items.isEmpty() && !busy && err.length() == 0 && autoLoad("b1")) load();
 
         TextView tip = Ui.label(c, th, busy ? "正在取成员…" : (err.length() > 0 ? err
                 : (items.isEmpty() ? "这个团队没有直接成员（成员可能都来自子团队）" : items.size() + " 人")));
