@@ -62,7 +62,7 @@ public class RepoPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) load();
+        if ("refresh".equals(key)) { autoLoadReset(); load(); }
     }
 
     public View build() {
@@ -131,11 +131,11 @@ public class RepoPage extends Page {
             };
             rg.add(tog);
             RowItem rw = new RowItem(c);
-            rw.set("", "网页版 README", "表格、图片、徽章、锚点都在那边");
-            rw.setIcon("globe");
-            rw.right = "网页版";
+            rw.set("", "读 README 全文", "本机 Markdown 自绘：标题 / 列表 / 代码块 / 表格行");
+            rw.setIcon("file");
+            rw.right = "全文";
             rw.onRow = new RowItem.OnRow() {
-                public void onRow(RowItem it) { host.openWeb("#/ghx/" + full); }
+                public void onRow(RowItem it) { host.open(new ReadmePage(host, full), false); }
             };
             rg.add(rw);
             col.addView(rg, new LinearLayout.LayoutParams(-1, -2));
@@ -580,14 +580,14 @@ public class RepoPage extends Page {
         tabs.add(codeR);
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
-        if (data == null) load();
-        if (langs == null && !langsBusy) loadLangs();
-        if (!readmeDone && !readmeBusy) loadReadme();
-        if (!runDone && !runBusy) loadLatestRun();
-        if (!relDone && !relBusy) loadLatestRelease();
-        if (!actDone && !actBusy) loadRecentActivity();
-        if (!starKnown && !starBusy) loadStar();
-        if (!watchKnown && !watchBusy) loadWatch();
+        if (data == null && autoLoad("data")) load();
+        if (langs == null && !langsBusy && autoLoad("langs")) loadLangs();
+        if (!readmeDone && !readmeBusy && autoLoad("readme")) loadReadme();
+        if (!runDone && !runBusy && autoLoad("run")) loadLatestRun();
+        if (!relDone && !relBusy && autoLoad("rel")) loadLatestRelease();
+        if (!actDone && !actBusy && autoLoad("act")) loadRecentActivity();
+        if (!starKnown && !starBusy && autoLoad("star")) loadStar();
+        if (!watchKnown && !watchBusy && autoLoad("watch")) loadWatch();
         return sv;
     }
 
@@ -1000,7 +1000,7 @@ public class RepoPage extends Page {
         r.set("", title, sub);
         r.setIcon(icon);
         r.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb(hash); }
+            public void onRow(RowItem it) { host.openHash(hash); }
         };
         return r;
     }
