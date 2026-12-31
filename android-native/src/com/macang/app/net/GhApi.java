@@ -28,6 +28,17 @@ public final class GhApi {
 
     private static String tok() { return Store.get(com.macang.app.core.AppCtx.get()).token(); }
 
+    /** v6.12.27（D8）：没令牌就别发匿名请求（匿名只有 60/h，烧完还会把错因说成「额度用完」） */
+    private static boolean noToken() {
+        String t = tok();
+        return t == null || t.trim().length() == 0;
+    }
+
+    /** v6.12.27：无令牌时给的口径，和「额度用完」严格区分 */
+    public static String noTokenText() {
+        return "没有令牌：去「我的 → 切换账号 / 重新填令牌」填一个（这期间不发请求）";
+    }
+
     private static String q(String s) {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }
@@ -1508,8 +1519,12 @@ public final class GhApi {
         String m = msg == null ? "" : msg;
         String low = m.toLowerCase();
         if (code == 429) return m.length() > 0 ? m : "请求过于频繁或额度已用尽，稍后再试";
-        if (code == 401) return "令牌失效或未授权：去「我的 → 退出登录」换一个能用的令牌";
+        // v6.12.27（D8）：根本没令牌时别再说成「令牌失效」，直接说去登录（前置闸给的就是这个结论）
+        if (code == 401) return noToken() ? noTokenText() : "令牌失效或未授权：去「我的 → 退出登录」换一个能用的令牌";
         if (code == 403) {
+            // v6.12.27（D8）：匿名额度（60/h，按 IP）和令牌额度要分开说，别把「没登录」说成「额度用完」
+            if (low.contains("unauthenticated") || low.contains("for this ip"))
+                return "没带令牌，只能走匿名额度（60 次/小时，按 IP 算），已经用完了：填令牌后不受此限";
             if (low.contains("rate limit") || low.contains("abuse") || rateRemain == 0)
                 return "接口额度用完了（每小时限次，等重置或换令牌）";
             return "没有权限做这个操作（令牌缺 scope，或该仓库你没写权限）";
@@ -1525,6 +1540,8 @@ public final class GhApi {
 
     private static void getList(final String url, final String cacheKey, long ttl, final ListCb cb) {
         com.macang.app.core.Trace.noteReq(cacheKey);
+        // v6.12.27（D8）：无令牌先给结论，不发匿名请求；缓存照旧可用
+        if (noToken()) { cb.fail(401, noTokenText()); return; }
         // v6.12.25：额度已用尽且未到重置时刻，直接给结论，不再发一次注定 403 的请求
         final String exhausted = rateExhaustedText();
         if (exhausted != null) { cb.fail(429, exhausted); return; }
@@ -1555,6 +1572,7 @@ public final class GhApi {
 
     private static void getObj(final String url, final String cacheKey, final ObjCb cb) {
         com.macang.app.core.Trace.noteReq(cacheKey);
+        if (noToken()) { cb.fail(401, noTokenText()); return; }
         final Store st = Store.get(com.macang.app.core.AppCtx.get());
         String cached = st.cache(cacheKey);
         if (cached != null && cached.length() > 2) {
