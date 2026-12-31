@@ -35,6 +35,8 @@ public class RepoPage extends Page {
 
     public String subtitle() { return full; }
 
+    public String path() { return "#/ghx/repo/" + full; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
@@ -139,8 +141,33 @@ public class RepoPage extends Page {
         };
         tabs.add(prR);
 
+        // v6.12.3：设置 / 协作者 / 仓库内搜索 走原生
+        final RowItem setR = new RowItem(c);
+        setR.set("", "设置", "描述 / 可见性 / 默认分支 / 归档");
+        setR.setIcon("gear");
+        setR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new RepoSettingsPage(host, full), false); }
+        };
+        tabs.add(setR);
+
+        final RowItem colR = new RowItem(c);
+        colR.set("", "协作者", "谁能动这个仓库、各自权限");
+        colR.setIcon("user");
+        colR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new CollaboratorsPage(host, full), false); }
+        };
+        tabs.add(colR);
+
+        final RowItem csR = new RowItem(c);
+        csR.set("", "仓库内搜索", "按关键词找文件");
+        csR.setIcon("search");
+        csR.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new CodeSearchPage(host, full), false); }
+        };
+        tabs.add(csR);
+
         for (String[] t : new String[][]{{"code", "代码", "code"},
-                {"bolt", "Actions", "actions"}, {"gear", "设置", "settings"}}) {
+                {"bolt", "Actions", "actions"}}) {
             tabs.add(go(t[0], t[1], "在网页版打开", hx + "/" + t[2]));
         }
         col.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
