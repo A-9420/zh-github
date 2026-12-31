@@ -1,3 +1,28 @@
+## v6.12.30（code 141）· 2027-01-01
+
+本版不加用户功能，专治「验机通道自己不可信」：上了设备级互斥锁、掉包/黑图/别名三类假绿的判据全部换成可取证的做法，
+并新增三条只在验机用的调试深链，把「造崩」「剪贴板清洗」这类靠手工的项变成脚本能自证的项。
+
+1. **设备级验机锁（跨机器互斥）** — 除本地 `%TEMP%\macang-emu-<port>.lock` 外，脚本再在设备侧写 `/data/local/tmp/macang-verify.lock`（内容 `epoch 主机名/PID`，30 分钟有效、正常结束即删、异常靠过期自愈）；被占时退出码 **3**。上一版只锁本机，换台电脑或另一个会话同时跑同一台 AVD 仍会互删包（T30）。
+2. **掉包即取证（`PathOf` / `WatchPkg`）** — 装包后、每条路由之后各查一次 `pm path`；包一旦从设备消失，立刻打印「掉包点 + 当时前台包 + 同期 logcat 关键行」，并把 `$dropAt` 计入最终判绿条件。以前这类现象只能事后猜。
+3. **黑图判据回填四处** — `01-launch`、`40-back-0-start`、`50-login`、`60-crashpage` 全部改走 `Painted()`（均值/极差判非纯黑，最多等 10 秒）。v6.12.29 只覆盖了路由截图，这四处仍是「焦点到就截」，冷启时拿到过纯黑图。
+4. **三条调试深链（仅调试区解锁后生效）** — `macang://debug/unlock`（写 `Store.setBool("macang-dev-unlocked", true)` 并进设置页）、`macang://debug/crash`（3 秒后后台线程抛 `IllegalStateException`）、`macang://debug/paste`（打开登录页并在 1.2 秒后调 `fillTestToken()`）。造崩和剪贴板清洗从此不用点屏幕。
+5. **剪贴板端到端自证** — `LoginPage.fillTestToken()` 自己往剪贴板写 `"  ghp_dbgtoken…\n"`（首尾带空白，用来验清洗）再 `doPaste()`，结果打一行 `MACANG-DBG paste-check=OK/NG len=… expect=…`，脚本 grep logcat 判绿；调试态登录页多一个「填入测试令牌」按钮。
+6. **别名回归表（`tools/verify/routes.json`，27 条）** — `alias→uri→expect`，含三条 debug；矩阵逐条 `force-stop` 后首启，判据「焦点落 NativeActivity」，焦点瞬时为空时回落到 `ActivityRecord` 判据（必须存在 NativeActivity、且没有 MainActivity 记录）。别名表改了漏一条，以前只能靠人肉点。
+7. **环境自愈与就绪等待** — 先等 `shell echo ok` + `service check activity` 真就绪（最多 40×3 秒，不就绪 `exit 2` 而不是整轮假失败），再关系统错误弹窗、必要时重启 systemui 并回桌面，打印「环境体检」结论。
+8. **收尾段拆成可重跑脚本（`tools/verify/alias-tail.ps1`）** — 宿主上还有别的会话在起停自己的 AVD，会不定时掐掉我的 pwsh，长脚本一次跑不到尾；把「别名回归 + 12 次深链单实例 + 内存/崩溃」单列成一段，随时可补跑。
+9. **单实例判据改为按窗口** — 12 次深链判据从「NativeActivity 记录数 = 1」改成「12 次全落同一个窗口 id、且没有 MainActivity 记录」。`dumpsys` 里 `ActivityRecord` 条数会把正在 finish 的记录也算进去（实测 `emu141i` 记录数=2 但窗口恒为 `Window{700f36}`，属正常）。
+
+门禁：`javac` 零错误（86 个源文件）；`check-version.sh` 6.12.30/141 通过；`check-closure.py` 台账 0 违规；G1 见下；签名证书指纹仍为 `524a5b0f…84daf4`。
+
+自建设备实测（分两段取证，同一台设备 `emulator-5558` / Android 14 x86_64）：
+- 主矩阵段（`emu141g2`）：冷启 3 402 ms；8/8 路由落 `NativeActivity`；返回键 3 次 pid 恒 7256 不闪退；登录页 dump 命中「粘贴/显示明文/登录」；崩溃日志页 OK；调试区解锁 OK；**`paste-check=OK len=40 expect=40`**；造崩「进程已退出」→ 崩溃页复验 OK。
+- 收尾段（`emu141i`，含重跑）：**别名回归 25/25 OK**（27 条表里 2 条 debug 专项另验）；12 次深链全部同一窗口；NativeActivity 记录 2 / MainActivity 0；Native Heap 23 449 KB（同列 PSS 36 580 KB）；logcat FATAL 0。
+
+未验项如实标注：带只读 PAT 复核热门/通知/星标/SSH 真实数据（需要把令牌注入设备，本轮机制未落地）；物理真机 `bce0ea8e` 按用户要求全程未占用。
+
+产物：`macang-v6.12.30-native.apk`（627 833 B，`sha256 571b0c81a2fefec5e30863f9486c77808beaccdb88e1040bce5780992789cd52`）。
+
 ## v6.12.29（code 140）· 2027-01-01
 
 本版是纯结构加固版：不新增用户功能面，把「路由一处改、出包有病就停、验机不被自己踩」这三件事钉死。
