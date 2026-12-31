@@ -1,3 +1,14 @@
+## 码仓 v6.12.0（原生 · 2026-12-31 · code 111）
+- 星标原生化：`GET /user/starred/{full}`（204 已星标 / 404 未星标）判状态，`PUT` / `DELETE` 切换，行右侧「已星标 / 未星标」；读不到就保持未知，不谎报。
+- 搜索原生化：新增 `SearchPage`（仓库 / 用户两档），首页与热门的放大镜都接上；仓库点行进原生仓库页，用户点开网页版主页。原 `GhApi.searchRepos` 曾是死代码。
+- 通知原生化：`NotifyPage` 取 `GET /notifications` 未读列表，点行 `PATCH /notifications/threads/{id}` 标已读 + 「全部标为已读」；我的页显示未读数。
+- 问题列表原生化：`IssuesPage` 未关闭 / 全部 / 已关闭三档 + 标签 + 评论数 + 更新时间；`/issues` 里带 `pull_request` 的 PR 已剔除。
+- 更新清单页 `UpdateInfoPage`：version.json 全字段摊开，并与本机包逐项比对（同 code 且同 sha 才算同一份），可复制清单 JSON、重算本机指纹、跳 Release。
+- 基础设施：全 App 统一自适应线程池 `Http.pool()`（core=max(2,min(CPU,6))、max=min(CPU*2,16)、30s 回收），去掉 Http 固定 8 线程、MainActivity 固定 6 线程与桥接裸 `new Thread`。
+- 修：`HttpURLConnection` 不支持 PATCH（`Invalid HTTP method`），`Http.doReq` 加反射改 `method` 字段，否则「标已读」必失败。
+- 新增 `GhApi.errText`（401 令牌失效 / 403 限流或权限 / 404 无权 / 422 参数被拒 / 5xx 服务异常）与 `x-ratelimit-*` 记录，我的页「接口额度」显示剩余与重置时间。
+- 产物：`dist/6.12.0/macang-v6.12.0-native.apk` 447 609 B · sha256 `56dc3912…ac3c21e`；Release `v6.12.0` 已挂包与 `.sha256`；`version.json` 指向本版。
+
 ## 码仓 v6.11.1（原生 · 2026-12-30 · code 110）
 - 头部指纹覆盖度：新增 `shaCoverage() `，统计全部 Release 的 `.apk` 附件与已得指纹 → 头部「最新 v6.10.1（装 v6.11.1） · 指纹 23/23」。
 - 附件弹窗给完整指纹：`apkMenu()` 读 `shaOfApk`，弹窗 body 显示 64 位 SHA-256，`setNeutralButton("复制指纹")`。
