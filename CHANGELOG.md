@@ -1,3 +1,18 @@
+## v6.12.21（code 132）· 2026-12-31
+
+原生化第二批（A 类域）：
+
+1. **讨论区原生列表** — 新增 `GhApi.gqlObj`（GraphQL 通用入口，显式判 `errors[]`）+ `discussions` 分页；
+   `DiscussionsPage` 按最近更新取 30 条，「加载更多」走 `pageInfo.endCursor`。
+2. **讨论详情原生** — `DiscussionPage`：`bodyText` 正文 + 前 30 条回复 + `isAnswer` 标记；回复与「标记回答」仍留网页版。
+3. **讨论筛选** — 「只未回答」是本机筛（GraphQL 没有服务端未答参数，页面明写只作用于已取回的页）+ 按分类循环切换。
+4. **仓库页新增「讨论」入口**（原本该域在原生侧连入口都没有）。
+5. **统计原生页** — `InsightsPage`：`/stats/commit_activity`、`/stats/participation`、`/stats/code_frequency`，
+   纯 View 自绘条图（近 12 周）；`/stats/*` 首次可能 202，如实提示「GitHub 在后台算」不当成零数据；`/traffic/*` 需 push 权限故不做。
+6. **团队成员原生化** — 新增 `TeamPage`（`/orgs/{org}/teams/{slug}/members`），团队行不再直接交回网页版。
+
+门禁：`javac` 零错误（78 个源文件）；dex 569 068 → 595 540 字节；四个新类均在 dex 中；`badging` 132 / 6.12.21。
+
 ## v6.12.20（code 131）· 2026-12-31
 
 原生版六项：
