@@ -294,6 +294,10 @@ public final class Http {
         } finally {
             try { if (c != null) c.disconnect(); } catch (Throwable ignored) { }
         }
+        // v6.12.2：所有失败都进环形日志（时间/方法/路径/码/原因），出问题时 App 内可直接查
+        if (!r.ok() || r.err.length() > 0) {
+            try { com.macang.app.core.ApiLog.add(method, url, r.code, r.msg()); } catch (Throwable ignored) { }
+        }
         return r;
     }
 }
