@@ -8,6 +8,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.macang.app.NativeActivity;
+import com.macang.app.core.Http;
 import com.macang.app.core.Json;
 import com.macang.app.net.GhApi;
 import com.macang.app.ui.GroupCard;
@@ -40,6 +41,10 @@ public class StarredPage extends Page {
     private int sortMode = 0;
     private static final String K_SORT = "mc-stars-sort", K_LANG = "mc-stars-lang";
     private boolean viewLoaded = false;
+    // v6.12.14：批量取消星标（逐条 DELETE /user/starred/{full}，不并发，一条条来并报进度）
+    private boolean pickMode = false, unstarBusy = false;
+    private final java.util.LinkedHashSet<String> picked = new java.util.LinkedHashSet<String>();
+    private String pickNote = "";
 
     public StarredPage(NativeActivity h) {
         super(h);
@@ -98,7 +103,7 @@ public class StarredPage extends Page {
         TextView tip = Ui.label(c, th, busy && items.isEmpty() ? "正在取星标列表…" : (err.length() > 0 ? err
                 : (items.size() == 0 ? "还没有星标的仓库（去仓库页点「星标这个仓库」）"
                 : "共 " + items.size() + " 个已加载" + (langFilter.length() > 0 ? "，当前筛出 " + shown().size() + " 个" : "")
-                + " · 点一行进仓库页")));
+                + (pickMode ? " · 多选中：点一行是选中/取消选中" : " · 点一行进仓库页"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
@@ -157,6 +162,56 @@ public class StarredPage extends Page {
             col.addView(note, new LinearLayout.LayoutParams(-1, -2));
         }
 
+        // v6.12.14：批量取消（自绘行没有长按，所以用显式的「多选」模式，看得见才敢点）
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        GroupCard pickG = new GroupCard(c);
+        pickG.title("批量取消星标", -1, false, false);
+        pickG.head.setVisibility(View.GONE);
+        RowItem pickRow = new RowItem(c);
+        pickRow.set("", pickMode ? "退出多选" : "进入多选",
+                pickMode ? "已选 " + picked.size() + " 个 · 勾选只在本机记着，点了「取消这些星标」才真的发请求"
+                        : "一条条点选，再一次批量取消（不用进每个仓库）");
+        pickRow.setIcon("star");
+        pickRow.right = pickMode ? "退出" : "多选";
+        pickRow.subLines(2);
+        pickRow.divider = pickMode && picked.size() > 0;
+        pickRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                pickMode = !pickMode;
+                if (!pickMode) picked.clear();
+                pickNote = "";
+                host.rebuild();
+            }
+        };
+        pickG.add(pickRow);
+        if (pickMode && picked.size() > 0) {
+            RowItem doRow = new RowItem(c);
+            doRow.set("", unstarBusy ? "正在取消…" : ("取消这 " + picked.size() + " 个星标"),
+                    unstarBusy ? "逐条发送 DELETE，失败会逐条记下来，不会半途静默丢掉"
+                            : "不可撤销；取消后仓库还在，只是不再出现在这里");
+            doRow.setIcon("close");
+            doRow.right = unstarBusy ? "…" : "执行";
+            doRow.subLines(2);
+            doRow.danger = !unstarBusy;
+            doRow.divider = pickNote.length() > 0;
+            if (!unstarBusy) {
+                doRow.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { unstarBatch(); }
+                };
+            }
+            pickG.add(doRow);
+            if (pickNote.length() > 0) {
+                RowItem nt = new RowItem(c);
+                nt.set("", "结果", pickNote);
+                nt.setIcon("info");
+                nt.arrow = false;
+                nt.subLines(4);
+                nt.divider = false;
+                pickG.add(nt);
+            }
+        }
+        col.addView(pickG, new LinearLayout.LayoutParams(-1, -2));
+
         List<Map<String, Object>> show = shown();
         if (show.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
@@ -173,12 +228,26 @@ public class StarredPage extends Page {
                         + (rp.archived ? "　·　已归档" : ""));
                 r.subLines(2);
                 r.setIcon(rp.archived ? "archive" : (rp.fork ? "fork" : "star"));
-                r.onRow = new RowItem.OnRow() {
-                    public void onRow(RowItem it) {
-                        if (rp.full.length() == 0) return;
-                        host.open(new RepoPage(host, rp.full), false);
-                    }
-                };
+                if (pickMode) {
+                    boolean on = picked.contains(rp.full);
+                    r.set(on ? "☑" : "☐", rp.full, (on ? "已选中，保存后会被取消星标" : "点一下选中，保存后取消星标")
+                            + (rp.archived ? "　·　已归档" : ""));
+                    r.right = on ? "选中" : "";
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            if (rp.full.length() == 0) return;
+                            if (!picked.remove(rp.full)) picked.add(rp.full);
+                            host.rebuild();
+                        }
+                    };
+                } else {
+                    r.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            if (rp.full.length() == 0) return;
+                            host.open(new RepoPage(host, rp.full), false);
+                        }
+                    };
+                }
                 g.add(r);
             }
             col.addView(g, new LinearLayout.LayoutParams(-1, -2));
@@ -247,6 +316,61 @@ public class StarredPage extends Page {
     }
 
     /** v6.12.12：先按语言筛，再按当前排序档排（只在已加载数据里排，页面已如实标注） */
+    /**
+     * v6.12.14：批量取消星标。逐条串行发 DELETE —— 并发几十个 DELETE 容易被二级限流打成一片 403，
+     * 而且失败时也分不清是哪条。每条失败都记进 pickNote，最后一起报，成功的从本地列表移掉。
+     */
+    private void unstarBatch() {
+        if (unstarBusy || picked.isEmpty()) return;
+        unstarBusy = true;
+        pickNote = "";
+        final List<String> todo = new ArrayList<String>(picked);
+        final int[] okN = new int[]{0};
+        final List<String> fails = new ArrayList<String>();
+        host.rebuild();
+        stepUnstar(todo, 0, okN, fails);
+    }
+
+    private void stepUnstar(final List<String> todo, final int i, final int[] okN, final List<String> fails) {
+        if (i >= todo.size()) {
+            unstarBusy = false;
+            StringBuilder b = new StringBuilder();
+            b.append("成功 ").append(okN[0]).append(" / ").append(todo.size());
+            if (fails.isEmpty()) b.append("，全部已取消");
+            else {
+                b.append("；失败 ").append(fails.size()).append(" 条：");
+                for (int k = 0; k < fails.size() && k < 5; k++) {
+                    if (k > 0) b.append("、");
+                    b.append(fails.get(k));
+                }
+                if (fails.size() > 5) b.append(" 等");
+            }
+            pickNote = b.toString();
+            picked.clear();
+            host.rebuild();
+            host.toast(pickNote);
+            return;
+        }
+        final String full2 = todo.get(i);
+        GhApi.star(full2, false, new Http.Cb() {
+            public void done(Http.Resp r) {
+                // 204 = 已取消；404 = 本来就没星标（同样算“不在星标里”，不必报错）
+                if (r.ok() || r.code == 404) {
+                    okN[0]++;
+                    for (int k = items.size() - 1; k >= 0; k--) {
+                        GhApi.Repo rp = GhApi.repoOf(items.get(k));
+                        if (rp.full.equals(full2)) { items.remove(k); break; }
+                    }
+                } else {
+                    fails.add(full2 + "（" + r.code + "）");
+                }
+                host.runOnUiThread(new Runnable() {
+                    public void run() { stepUnstar(todo, i + 1, okN, fails); }
+                });
+            }
+        });
+    }
+
     private List<Map<String, Object>> shown() {
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
         for (Map<String, Object> m : items) {
