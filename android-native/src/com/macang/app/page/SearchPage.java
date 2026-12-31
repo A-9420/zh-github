@@ -33,6 +33,7 @@ public class SearchPage extends Page {
     private boolean busy = false;
     private String err = "";
     private long cost = 0;
+    private List<String> hist = new ArrayList<String>();     // v6.12.4：最近搜过的词（收藏式复用）
 
     public SearchPage(NativeActivity h, String initKw) {
         super(h);
@@ -94,6 +95,38 @@ public class SearchPage extends Page {
         row.addView(tu, lp3);
         col.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.4：搜索历史（以前每次都得重新打一遍，重复查同一个仓库很烦）
+        loadHist();
+        if (hist.size() > 0) {
+            col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
+            GroupCard hg = new GroupCard(c);
+            hg.title("最近搜过", hist.size(), true, true);
+            hg.head.setVisibility(View.GONE);
+            for (final String h : new ArrayList<String>(hist)) {
+                RowItem r = new RowItem(c);
+                r.set("", h, "点一下直接再搜");
+                r.setIcon("search");
+                r.right = "再搜";
+                r.subLines(1);
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { kw = h; search(); }
+                };
+                hg.add(r);
+            }
+            RowItem clr = new RowItem(c);
+            clr.set("", "清空搜索历史", "只清本机记录");
+            clr.setIcon("broom");
+            clr.danger = true;
+            clr.arrow = false;
+            clr.subLines(1);
+            clr.divider = false;
+            clr.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { store.set("mc-search-hist", "[]"); hist.clear(); host.rebuild(); }
+            };
+            hg.add(clr);
+            col.addView(hg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
         TextView tip = Ui.label(c, th, busy ? "搜索中…" : (err.length() > 0 ? err
                 : (kw.length() == 0 ? "输入关键词后点「搜索」"
                 : (mode == 0 ? "仓库结果 " + repos.size() + " 条 · 用时 " + cost + " ms"
@@ -146,11 +179,37 @@ public class SearchPage extends Page {
         return sv;
     }
 
+    /** 读历史（JSON 数组）；坏数据当空，不因一条脏记录让搜索页打不开 */
+    private void loadHist() {
+        try {
+            Object o = com.macang.app.core.Json.parse(store.s("mc-search-hist", "[]"));
+            List<String> out = new ArrayList<String>();
+            for (Object it : com.macang.app.core.Json.arr(o)) {
+                String v = it instanceof String ? (String) it : String.valueOf(it);
+                if (v != null && v.trim().length() > 0 && !out.contains(v)) out.add(v);
+            }
+            hist = out;
+        } catch (Throwable e) {
+            hist = new ArrayList<String>();
+        }
+    }
+
+    /** 记一条历史：去重、最近在前、最多 10 条 */
+    private void pushHist(String k) {
+        if (k == null || k.trim().length() == 0) return;
+        loadHist();
+        hist.remove(k);
+        hist.add(0, k);
+        while (hist.size() > 10) hist.remove(hist.size() - 1);
+        store.set("mc-search-hist", com.macang.app.core.Json.write(hist));
+    }
+
     private void search() {
         if (busy) return;
         if (kw.length() == 0) { host.toast("先输关键词"); return; }
         busy = true;
         err = "";
+        pushHist(kw);
         long t0 = System.currentTimeMillis();
         final long start = t0;
         host.rebuild();
