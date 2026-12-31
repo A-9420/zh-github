@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.macang.app"
-    android:versionCode="137"
-    android:versionName="6.12.26">
+    android:versionCode="138"
+    android:versionName="6.12.27">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -19,9 +19,13 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <!-- v6.0.0：原生壳作默认入口；深链只由 DeepLinkGate（本 Activity）单点接收 -->
+        <!-- v6.12.27（D7）：原先没有 launchMode，standard 模式下每条深链都新建一个 NativeActivity，
+             真机矩阵跑 28 条就同时挂 31 个实例（1 进程 / 31 窗口 / Dalvik 37 MB），onNewIntent 永不触发。
+             改 singleTask：深链复用同一实例，onNewIntent 接手路由（和 MainActivity 在 v6.12.24 的修法同理由）。 -->
         <activity
             android:name=".NativeActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <meta-data
