@@ -30,6 +30,8 @@ public class NotifyDetailPage extends Page {
     private boolean busy = false, readBusy = false;
     private String err = "";
     private boolean readDone = false;
+    // v6.12.9：线程订阅状态（GET /notifications/threads/{id}/subscription）
+    private boolean subKnown = false, subBusy = false, subscribed = false, ignored = false;
 
     public NotifyDetailPage(NativeActivity h, String id) {
         super(h);
@@ -132,6 +134,55 @@ public class NotifyDetailPage extends Page {
         };
         ops.add(read);
 
+        // v6.12.9：单条线程的订阅 / 静音（原来只有「标已读」一条路：不想被这条吵，只能把整仓退了）
+        RowItem subInfo = new RowItem(c);
+        subInfo.set("", subKnown ? (subscribed ? (ignored ? "已订阅 · 已静音" : "正在订阅这条") : "未订阅这条")
+                        : (subBusy ? "正在读订阅状态…" : "订阅状态未知"),
+                subKnown ? (ignored ? "静音后不再推这一条的更新" : (subscribed ? "有新动静会提醒你" : "不会单独提醒你"))
+                        : "点一下重读订阅状态");
+        subInfo.setIcon("bell");
+        subInfo.arrow = false;
+        subInfo.right = subKnown ? (ignored ? "静音" : (subscribed ? "订阅中" : "未订阅")) : "";
+        subInfo.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (subBusy) return;
+                loadSub();
+                host.toast("重新读订阅状态");
+            }
+        };
+        ops.add(subInfo);
+
+        if (subKnown && subscribed) {
+            RowItem unsub = new RowItem(c);
+            unsub.set("", "取消订阅这条", "删掉这层订阅：以后这条的动静不再推给你");
+            unsub.setIcon("close");
+            unsub.right = subBusy ? "处理中" : "退订";
+            unsub.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { doUnsub(); }
+            };
+            ops.add(unsub);
+        }
+
+        if (subKnown && !ignored) {
+            RowItem mute = new RowItem(c);
+            mute.set("", "静音（不再提醒）", "保留订阅但不再推这一条");
+            mute.setIcon("bell");
+            mute.right = subBusy ? "处理中" : "静音";
+            mute.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { doMute(true); }
+            };
+            ops.add(mute);
+        } else if (subKnown && ignored) {
+            RowItem un = new RowItem(c);
+            un.set("", "恢复提醒", "把这条的静音取消掉");
+            un.setIcon("bell");
+            un.right = subBusy ? "处理中" : "恢复";
+            un.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { doMute(false); }
+            };
+            ops.add(un);
+        }
+
         RowItem copy = new RowItem(c);
         copy.set("", "复制通知链接", "分享给别人或留档");
         copy.setIcon("link");
@@ -219,10 +270,73 @@ public class NotifyDetailPage extends Page {
         });
     }
 
+    /** v6.12.9：读订阅状态（404 表示没有这层订阅，按「未订阅」处理） */
+    private void loadSub() {
+        if (subBusy) return;
+        subBusy = true;
+        GhApi.threadSubscription(id, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                subBusy = false;
+                if (r.ok()) {
+                    Map<String, Object> o = Json.obj(Json.parse(r.body));
+                    subscribed = Json.bool(o, "subscribed", false);
+                    ignored = Json.bool(o, "ignored", false);
+                    subKnown = true;
+                } else if (r.code == 404) {
+                    subscribed = false;
+                    ignored = false;
+                    subKnown = true;
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.9：取消订阅这条线程 */
+    private void doUnsub() {
+        if (subBusy) return;
+        subBusy = true;
+        host.rebuild();
+        GhApi.deleteThreadSubscription(id, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                subBusy = false;
+                if (r.ok() || r.code == 404) {
+                    subscribed = false;
+                    host.toast("已取消这条的订阅");
+                } else {
+                    host.toast("退订失败：" + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.9：静音 / 恢复提醒（PUT subscription，只动 ignored，不动 subscribed） */
+    private void doMute(final boolean want) {
+        if (subBusy) return;
+        subBusy = true;
+        host.rebuild();
+        GhApi.setThreadSubscription(id, want, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                subBusy = false;
+                if (r.ok()) {
+                    ignored = want;
+                    subscribed = true;      // 有 ignored 字段就一定存在订阅层
+                    subKnown = true;
+                    host.toast(want ? "已静音这一条" : "已恢复提醒");
+                } else {
+                    host.toast((want ? "静音失败：" : "恢复失败：") + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
+    }
+
     private void load() {
         if (busy) return;
         busy = true;
         err = "";
+        if (!subKnown && !subBusy) loadSub();
         GhApi.thread(id, new GhApi.ObjCb() {
             public void ok(Map<String, Object> item, boolean fromCache) {
                 busy = false;
