@@ -394,6 +394,10 @@ public class NativeActivity extends Activity {
             case NativeRouter.NOTIFY:
                 open(new com.macang.app.page.NotifyPage(this), false);
                 break;
+            // v6.12.28：崩溃日志详情页深链（macang://crash），不用再连点解锁进调试区
+            case NativeRouter.CRASH:
+                open(new com.macang.app.page.CrashLogPage(this), false);
+                break;
             case NativeRouter.UPDATES:
                 open(new com.macang.app.page.UpdateInfoPage(this), false);
                 break;
