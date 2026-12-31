@@ -17,6 +17,7 @@ import com.macang.app.ui.RowItem;
 import com.macang.app.ui.Ui;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 接口日志（原生，v6.12.2）。
@@ -30,6 +31,8 @@ public class LogsPage extends Page {
     private String note = "";
     // v6.12.13：重放状态（同一时刻只跑一条，避免连点把额度点没）
     private boolean replaying = false;
+    // v6.12.14：视图档（false=逐条，true=按码聚合）
+    private boolean aggMode = false;
 
     public LogsPage(NativeActivity h) {
         super(h);
@@ -60,6 +63,64 @@ public class LogsPage extends Page {
                 : lines.size() + " 条 · 时间 / 方法 / 路径 / 码 / 原因"));
         tip.setTextColor(note.length() > 0 ? th.ok_() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+
+        if (!lines.isEmpty()) {
+            LinearLayout modeRow2 = new LinearLayout(c);
+            modeRow2.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
+            mlp.topMargin = Ui.dpi(c, 8);
+            final String[] mn = {"逐条", "按码聚合"};
+            for (int i = 0; i < 2; i++) {
+                final boolean want = i == 1;
+                TextView b = Ui.button(c, th, aggMode == want ? mn[i] + " ✓" : mn[i]);
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { aggMode = want; host.rebuild(); }
+                });
+                LinearLayout.LayoutParams lp4 = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (i > 0) lp4.leftMargin = Ui.dpi(c, 6);
+                modeRow2.addView(b, lp4);
+            }
+            col.addView(modeRow2, mlp);
+        }
+
+        if (aggMode && !lines.isEmpty()) {
+            List<String[]> ents = ApiLog.entries();
+            Map<Integer, Integer> byCode = new java.util.TreeMap<Integer, Integer>();
+            int net = 0;
+            for (String[] e : ents) {
+                int code = 0;
+                try { code = Integer.parseInt(e[2]); } catch (Throwable ignored) { code = 0; }
+                if (code == 0) net++;
+                else byCode.put(Integer.valueOf(code), Integer.valueOf(
+                        (byCode.get(Integer.valueOf(code)) == null ? 0 : byCode.get(Integer.valueOf(code)).intValue()) + 1));
+            }
+            GroupCard ag = new GroupCard(c);
+            ag.title("按返回码", byCode.size() + (net > 0 ? 1 : 0), false, true);
+            ag.head.setVisibility(View.GONE);
+            for (Map.Entry<Integer, Integer> e : byCode.entrySet()) {
+                int code = e.getKey().intValue();
+                RowItem r = new RowItem(c);
+                r.set("", code + " · " + codeText(code), e.getValue() + " 条 · " + codeHint(code));
+                r.setIcon(code >= 500 || code == 401 || code == 403 ? "bolt" : "info");
+                r.iconColor = (code >= 500 || code == 401 || code == 403) ? th.danger() : 0;
+                r.right = e.getValue() + "";
+                r.subLines(2);
+                r.arrow = false;
+                ag.add(r);
+            }
+            if (net > 0) {
+                RowItem r = new RowItem(c);
+                r.set("", "网络异常（无返回码）", net + " 条 · 多半是断网 / DNS / 超时，重试一次常能好");
+                r.setIcon("globe");
+                r.iconColor = th.danger();
+                r.right = net + "";
+                r.subLines(2);
+                r.arrow = false;
+                r.divider = false;
+                ag.add(r);
+            }
+            col.addView(ag, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         col.addView(GroupCard.spacer(c, 8), new LinearLayout.LayoutParams(1, Ui.dpi(c, 8)));
         GroupCard act = new GroupCard(c);
@@ -93,7 +154,7 @@ public class LogsPage extends Page {
         act.add(cl);
         col.addView(act, new LinearLayout.LayoutParams(-1, -2));
 
-        if (!lines.isEmpty()) {
+        if (!lines.isEmpty() && !aggMode) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard g = new GroupCard(c);
             g.title("记录", lines.size(), false, true);
@@ -160,6 +221,28 @@ public class LogsPage extends Page {
                         });
                     }
                 });
+    }
+
+    /** 码的一句话含义（只覆盖 GitHub 上真会遇到的这几种） */
+    private static String codeText(int code) {
+        if (code == 401) return "令牌无效或过期";
+        if (code == 403) return "权限不足或已限流";
+        if (code == 404) return "对象不存在或无权看";
+        if (code == 409) return "仓库为空（无提交）";
+        if (code == 422) return "参数不合法";
+        if (code == 429) return "请求过多";
+        if (code >= 500) return "服务端故障";
+        return "其它";
+    }
+
+    private static String codeHint(int code) {
+        if (code == 401) return "重新登录换令牌，别继续重试";
+        if (code == 403) return "看是不是额度用完了；别连点重试";
+        if (code == 404) return "确认名字/编号，或这条资源已被删";
+        if (code == 409) return "仓库还没有任何提交，属正常";
+        if (code == 422) return "多为字段缺省或格式不对，改参数再试";
+        if (code >= 500) return "GitHub 侧问题，等一会儿再试";
+        return "按原因一列看具体是哪条";
     }
 
     private void copy() {
