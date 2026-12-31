@@ -1,7 +1,14 @@
 {
  "updated": "2026-12-31",
- "note": "v6.12.12 原生版：GraphQL 已完成 / 文件历史入口 / 最近发布 / 星标排序 / 跳行复制 / 额度三桶",
+ "note": "v6.12.13 原生版：已完成回列表 / 视图记忆 / 运行筛选 / 文件内查找 / 跟随系统 / 日志重试",
  "items": [
+  {
+   "tag": "v6.12.13",
+   "name": "macang-v6.12.13-native.apk",
+   "size": 558201,
+   "sha256": "c203bd9679abb81a06aeddb5e8391951e93a2d4cdbea370eeed4bd09a048f890",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.13/macang-v6.12.13-native.apk"
+  },
   {
    "tag": "v6.12.12",
    "name": "macang-v6.12.12-native.apk",
