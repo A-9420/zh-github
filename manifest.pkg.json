@@ -1,33 +1,33 @@
 {
   "project": "码仓",
   "package": "com.macang.app",
-  "version": "6.12.7",
-  "code": 118,
-  "size": 513145,
-  "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084",
+  "version": "6.12.8",
+  "code": 119,
+  "size": 521337,
+  "sha256": "26ee40f2eeb109f264eef5c72b272b0624796f2c838e9de1ecceb1a344a105f8",
   "date": "2026-12-31",
   "native": true,
   "apk": {
-    "version": "6.12.7",
-    "code": 118,
+    "version": "6.12.8",
+    "code": 119,
     "date": "2026-12-31",
     "minVersion": "6.10.0",
     "force": false,
-    "note": "v6.12.7：通知两档、README 顶部折叠、评论引用与 PR 评论、组织成员团队、搜索按语言、缓存额度总览",
-    "apk": "https://aka.doubaocdn.com/s/mfXD3jAiqt",
-    "apk_name": "macang-v6.12.7-native.apk",
-    "size": 513145,
-    "sha256": "e0c2e708893eadd1cbd279296b0bdd74243057ffeb1adcfe48fe82c6c7ae2084",
-    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.7",
+    "note": "v6.12.8：问题/合并列表分页、评论分页、仓库关于块、通知按仓库分组、首页贡献日历、收藏者关注者名单",
+    "apk": "https://aka.doubaocdn.com/s/9b73XDpMc0",
+    "apk_name": "macang-v6.12.8-native.apk",
+    "size": 521337,
+    "sha256": "26ee40f2eeb109f264eef5c72b272b0624796f2c838e9de1ecceb1a344a105f8",
+    "release": "https://github.com/A-9420/zh-github/releases/tag/v6.12.8",
     "notes": [
-      "通知两档：未读 / 全部（含已读历史）",
-      "README 在仓库页顶部纯文本折叠，可展开",
-      "评论引用原文 + 回复草稿不丢字",
-      "合并请求也能原生评论（共用 issues/comments）",
-      "组织成员 / 团队原生列表",
-      "搜索三档：仓库 / 用户 / 按语言；新增缓存与额度总览页"
+      "问题 / 合并请求列表滚到底自动续页（按编号去重）",
+      "评论「查看更多评论」，不再 50 条封顶",
+      "仓库「关于」：许可证 / 语言占比 / 星标关注复刻 / 未关闭数 / 创建时间 / 官网 / 话题",
+      "通知按仓库分组折叠（顺带修掉「全部」档取到却不渲染）",
+      "首页贡献日历格视图（GraphQL，10 分钟缓存）",
+      "仓库收藏者 / 关注者原生名单"
     ],
     "native": true
   },
-  "apk_name": "macang-v6.12.7-native.apk"
+  "apk_name": "macang-v6.12.8-native.apk"
 }
