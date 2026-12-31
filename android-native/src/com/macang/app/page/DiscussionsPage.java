@@ -52,7 +52,8 @@ public class DiscussionsPage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); cursor = ""; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); cursor = ""; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -64,7 +65,7 @@ public class DiscussionsPage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 10), Ui.dpi(c, 12), Ui.dpi(c, 24));
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
-        if (cats.isEmpty() && !catBusy) loadCats();
+        if (cats.isEmpty() && !catBusy && autoLoad("cats")) loadCats();
 
         int shown = 0, un = 0;
         for (Map<String, Object> m : items) {
@@ -111,7 +112,7 @@ public class DiscussionsPage extends Page {
         col.addView(filt, new LinearLayout.LayoutParams(-1, -2));
 
         // 列表
-        if (items.isEmpty() && !busy && err.length() == 0) load(false);
+        if (items.isEmpty() && !busy && err.length() == 0) load(false && autoLoad("b1"));
         if (items.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard g = new GroupCard(c);
