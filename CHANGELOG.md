@@ -1,3 +1,22 @@
+## v6.12.5 — 原生 · code 116（2026-12-31）
+
+六项一次改完：
+
+1. **仓库代码浏览原生**：新增 `page/FilesPage.java` + `GhApi.contents`（`/repos/{full}/contents/{path}`，路径逐段编码）。文件夹在前、显示大小与短 sha，可逐层进入与返回上级；`RepoPage` 的「代码」行由 `openWeb` 改原生。
+2. **文件预览原生**：新增 `page/FilePage.java` + `GhApi.contentOf`。base64 解码 → 等宽文本直显、可选中复制；解码含 NUL 判二进制，超 512 KB 或接口不返回内容时如实提示 + 网页版入口（不把乱码当内容）。
+3. **新建问题原生**：新增 `page/NewIssuePage.java` + `GhApi.createIssue`。标题必填、正文可选，成功后自动进刚建好的 `IssuePage`；`IssuesPage` 顶部加「新建问题」入口，闭环成立。
+4. **问题评论原生**：`IssuePage` 底部回复框 + `GhApi.addComment`。发送中锁按钮、成功后清空输入、新评论落到本地列表并就地刷新。
+5. **订阅与复刻原生**：`RepoPage` 加关注行（`GET /subscription` 的 200/404 判状态，`PUT`/`DELETE` 切换）与复刻行（`POST /repos/{full}/forks`，成功直接进自己名下复刻仓）；星标/订阅/复刻三把独立门闩。
+6. **Gist 详情与用户关注原生**：新增 `page/GistPage.java` + `GhApi.gist`（多文件切换 + 等宽预览，`truncated`/无内容如实提示），`GistsPage` 点击改原生；`UserPage` 加关注行（204/404 判定 + `PUT`/`DELETE`）。
+
+防坑：`/contents` 分支路径必须逐段编码（整体编码斜杠变 `%2F` 必 404）；contents 对文件返回对象、目录返回数组，空数组 + 非根路径时探一次详情再决定进目录还是文件；深链末段带点号按 `FILE_VIEW` 直开。
+
+深链：`#/ghx/repo/{o}/{n}/code[/path]`、`#/ghx/repo/{o}/{n}/newissue`、`#/ghx/gist/{id}`（新增 `FILES / FILE_VIEW / NEW_ISSUE / GIST_DETAIL` 四个 kind）。
+
+产物：`dist/6.12.5/macang-v6.12.5-native.apk` 496 761 B / sha256 `5eb43fc49fba786fe86738739cf7d3d84fa0f59cf03fe22fa93873eaf1c7f4e2`；CDN `https://aka.doubaocdn.com/s/zXiRvBEUTB`；Release `v6.12.5`（504919815）。静态门禁 15/15，版本一致性通过。
+
+真机验收未做（手机 USB 断连）。
+
 ## v6.12.4 — 原生 · code 115（2026-12-31）
 
 六项一次改完：
