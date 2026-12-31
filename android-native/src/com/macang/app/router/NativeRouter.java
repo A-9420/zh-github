@@ -73,6 +73,38 @@ public final class NativeRouter {
     public static final int REPO_PEOPLE = 40;
     // v6.12.28：崩溃日志详情页深链（macang://crash）
     public static final int CRASH = 50;
+    // v6.12.29：单段路由别名表（新增写法只改这里）
+    private static final java.util.HashMap<String, Integer> HEADS = new java.util.HashMap<String, Integer>();
+    static {
+        head("home", HOME);
+        head("mine", MINE);
+        head("settings", SETTINGS);
+        head("login", LOGIN);
+        head("cloud", CLOUD);
+        // 热门页的三种常见写法（D10/T26 的来历）
+        head("trend", TREND);
+        head("hot", TREND);
+        head("trending", TREND);
+        head("new", NEWREPO);
+        head("stars", STARS);
+        head("search", SEARCH);
+        head("notifications", NOTIFY);
+        // 崩溃日志详情页的三种常见写法
+        head("crash", CRASH);
+        head("crashlog", CRASH);
+        head("crash-log", CRASH);
+        head("updates", UPDATES);
+        head("gists", GISTS);
+        head("packages", PACKAGES);
+        head("keys", KEYS);
+        head("ssh-keys", KEYS);
+        head("cache", CACHE);
+        head("caches", CACHE);
+        head("status", STATUS);
+        head("myissues", MY_ISSUES);
+        head("my-issues", MY_ISSUES);
+    }
+    private static void head(String alias, int kind) { HEADS.put(alias, Integer.valueOf(kind)); }
 
     public static final class Route {
         public int kind = HOME;
@@ -159,40 +191,25 @@ public final class NativeRouter {
         String head = seg.length > 0 ? seg[0] : "";
 
         if (p.length() == 0) { r.kind = HOME; return r; }
-        if ("mine".equals(head)) { r.kind = MINE; return r; }
-        if ("settings".equals(head)) { r.kind = SETTINGS; return r; }
-        if ("login".equals(head)) { r.kind = LOGIN; return r; }
-        if ("home".equals(head)) { r.kind = HOME; return r; }
-        if ("cloud".equals(head)) { r.kind = CLOUD; return r; }
-        // v6.12.28（自建设备实测缺陷 D10/T26）：macang://trending 原来整条判成 WEB 掉回 H5 壳，
-        // 只认 "trend"/"hot" 两个写法太窄；热门页的常见三种写法都收进来。
-        if ("trend".equals(head) || "hot".equals(head) || "trending".equals(head)) { r.kind = TREND; return r; }
-        if ("new".equals(head)) { r.kind = NEWREPO; return r; }
-        if ("stars".equals(head)) { r.kind = STARS; return r; }
-        if ("search".equals(head)) { r.kind = SEARCH; return r; }
-        // v6.12.24：归一化后 #/notifications/{id} 也要直开通知详情
+        // ---- 单段路由统一走别名表 ----
+        // v6.12.29：以前这里是一长串 `if ("x".equals(head)) { r.kind = X; return r; }`，
+        // 加一种写法要同时在「归一化白名单」「parse 分支」「文档」三处改，漏一处就掉回 H5 壳
+        // —— v6.12.28 的 `macang://trending` 就是这么掉的（D10/T26）。
+        // 现在别名集中在 HEADS 表里，新增写法只改那一处；多段路由（org/teams、repo/...）仍在下面单独处理。
+
+        // v6.12.24：归一化后 #/notifications/{id} 也要直开通知详情（先于单段命中）
         if ("notifications".equals(head) && seg.length >= 2 && seg[1].length() > 0) {
             r.kind = NOTIFY_DETAIL;
             r.path = seg[1];
             return r;
         }
-        if ("notifications".equals(head)) { r.kind = NOTIFY; return r; }
         // v6.12.6：#/ghx/notifications/{id} 直开通知详情
         if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3 && "notifications".equals(seg[1])) {
             r.kind = NOTIFY_DETAIL;
             r.path = seg[2];
             return r;
         }
-        // v6.12.28：macang://crash 直达原生崩溃日志详情页，省掉「我的 → 关于×6 → 外观与主题 → 底部」
-        if ("crash".equals(head) || "crashlog".equals(head) || "crash-log".equals(head)) { r.kind = CRASH; return r; }
-        if ("updates".equals(head)) { r.kind = UPDATES; return r; }
-        if ("gists".equals(head)) { r.kind = GISTS; return r; }
-        if ("packages".equals(head)) { r.kind = PACKAGES; return r; }
-        if ("keys".equals(head) || "ssh-keys".equals(head)) { r.kind = KEYS; return r; }
-        if ("cache".equals(head) || "caches".equals(head)) { r.kind = CACHE; return r; }
-        if ("status".equals(head)) { r.kind = STATUS; return r; }
-        if ("myissues".equals(head) || "my-issues".equals(head)) { r.kind = MY_ISSUES; return r; }
-        // v6.12.7：#/ghx/org/{org}/members|teams
+        // v6.12.7：#/ghx/org/{org}/members|teams（先于单段命中，org 不是单段路由）
         if (("ghx".equals(head) || "repo".equals(head)) && seg.length >= 3 && "org".equals(seg[1])) {
             if (seg.length >= 4 && ("members".equals(seg[3]) || "teams".equals(seg[3]))) {
                 r.kind = ORG_PEOPLE;
@@ -206,6 +223,8 @@ public final class NativeRouter {
                 return r;
             }
         }
+        Integer hk = HEADS.get(head);
+        if (hk != null) { r.kind = hk.intValue(); return r; }
         // v6.12.24：归一化后 #/org/{org}/members|teams[/slug]
         if ("org".equals(head) && seg.length >= 3
                 && ("members".equals(seg[2]) || "teams".equals(seg[2]))) {
