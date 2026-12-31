@@ -42,6 +42,8 @@ public class ReleasesPage extends Page {
 
     public String subtitle() { return full; }
 
+    public String path() { return "#/ghx/repo/" + full + "/releases"; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
@@ -155,6 +157,15 @@ public class ReleasesPage extends Page {
                             apkMenu(nm, url, size, it);
                         }
                     };
+                    // v6.12.6：长按附件行 = 删除该附件（DELETE /releases/assets/{id}），点按行为保持不变
+                    final long assetId = Json.l(a, "id", 0);
+                    ar.setOnLongClickListener(new View.OnLongClickListener() {
+                        public boolean onLongClick(View v) {
+                            if (assetId <= 0) { host.toast("这个附件没有 id，无法删除"); return true; }
+                            confirmDeleteAsset(nm, assetId);
+                            return true;
+                        }
+                    });
                     card.add(ar);
                 }
                 col.addView(card, new LinearLayout.LayoutParams(-1, -2));
@@ -162,6 +173,32 @@ public class ReleasesPage extends Page {
         }
         if (list == null && !loading) load();
         return sv;
+    }
+
+    /** v6.12.6：删除 Release 附件（不可撤销，先确认；删完重取列表，不留幽灵行） */
+    private void confirmDeleteAsset(final String nm, final long assetId) {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("删除附件");
+        b.setMessage("将从这条 Release 上永久删除：" + nm + "\n下载统计与链接一起消失，不可撤销。");
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("删除", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                GhApi.deleteAsset(ReleasesPage.this.full, assetId, new com.macang.app.core.Http.Cb() {
+                    public void done(com.macang.app.core.Http.Resp r) {
+                        if (r.code == 204 || r.ok()) {
+                            shaOfApk.remove(nm);
+                            host.toast("已删除：" + nm);
+                            list = null;
+                            loading = false;
+                            host.rebuild();
+                        } else {
+                            host.toast("删除失败：" + GhApi.errText(r.code, r.msg()));
+                        }
+                    }
+                });
+            }
+        });
+        b.show();
     }
 
     private String statusText() {
