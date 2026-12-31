@@ -31,6 +31,8 @@ public class FilesPage extends Page {
 
     private final String full;
     private final String path;                  // 仓库内相对路径，根为 ""
+    // v6.12.20：任意 ref（分支 / tag / 提交）。v6.12.19 带 ref 一律交回网页版，这里补成原生
+    private final String ref;
     private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
     private boolean busy = false;
     private String err = "";
@@ -39,21 +41,29 @@ public class FilesPage extends Page {
     private boolean pinMode = false;   // 文件兜底只探一次，避免来回跳
 
     public FilesPage(NativeActivity h, String full, String path) {
+        this(h, full, path, "");
+    }
+
+    public FilesPage(NativeActivity h, String full, String path, String ref) {
         super(h);
         this.full = full;
         this.path = path == null ? "" : path.replaceAll("^/+", "");
+        this.ref = ref == null ? "" : ref.trim();
     }
 
     public String title() {
-        if (path.length() == 0) return "代码";
+        if (path.length() == 0) return ref.length() > 0 ? "代码 · " + ref : "代码";
         int i = path.lastIndexOf('/');
         return i >= 0 ? path.substring(i + 1) : path;
     }
 
-    public String subtitle() { return full + (path.length() == 0 ? "" : "/" + path); }
+    public String subtitle() {
+        return full + (ref.length() > 0 ? " @" + ref : "") + (path.length() == 0 ? "" : "/" + path);
+    }
 
     public String path() {
-        return "#/ghx/repo/" + full + "/code" + (path.length() == 0 ? "" : "/" + path);
+        return "#/ghx/repo/" + full + "/code" + (path.length() == 0 ? "" : "/" + path)
+                + (ref.length() > 0 ? "?ref=" + android.net.Uri.encode(ref) : "");
     }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
@@ -73,7 +83,7 @@ public class FilesPage extends Page {
 
         TextView tip = Ui.label(c, th, busy ? "正在取目录…" : (err.length() > 0 ? err
                 : (items.size() == 0 ? "（空目录或分支还没内容）" : dirCount() + " 个文件夹 · "
-                + (items.size() - dirCount()) + " 个文件")));
+                + (items.size() - dirCount()) + " 个文件" + (ref.length() > 0 ? "　·　分支 " + ref : ""))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
 
@@ -86,7 +96,7 @@ public class FilesPage extends Page {
             b.set("", "返回上级", parent().length() == 0 ? "回到仓库根目录" : parent());
             b.setIcon("door");
             b.onRow = new RowItem.OnRow() {
-                public void onRow(RowItem it) { host.open(new FilesPage(host, full, parent()), false); }
+                public void onRow(RowItem it) { host.open(new FilesPage(host, full, parent(), ref), false); }
             };
             up.add(b);
             col.addView(up, new LinearLayout.LayoutParams(-1, -2));
@@ -175,8 +185,9 @@ public class FilesPage extends Page {
                     host.rebuild();
                     return;
                 }
-                if (dir) host.open(new FilesPage(host, full, selfPath), false);
-                else host.open(new FilePage(host, full, selfPath), false);
+                if (dir) host.open(new FilesPage(host, full, selfPath, ref), false);
+                else host.open(ref.length() > 0 ? new FilePage(host, full, selfPath, ref)
+                        : new FilePage(host, full, selfPath), false);
             }
         };
         return r;
@@ -190,9 +201,9 @@ public class FilesPage extends Page {
 
     /** 兜底：空目录结果可能其实是「这个路径就是文件」，问一次详情再决定 */
     private void probeFile() {
-        GhApi.contentOf(full, path, new GhApi.ObjCb() {
+        GhApi.contentOf(full, path, ref, new GhApi.ObjCb() {
             public void ok(Map<String, Object> item, boolean fromCache) {
-                if ("file".equals(Json.str(item, "type"))) host.open(new FilePage(host, full, path), true);
+                if ("file".equals(Json.str(item, "type"))) host.open(new FilePage(host, full, path, ref), true);
                 else host.rebuild();
             }
 
@@ -204,7 +215,7 @@ public class FilesPage extends Page {
         if (busy) return;
         busy = true;
         err = "";
-        GhApi.contents(full, path, new GhApi.ListCb() {
+        GhApi.ListCb cb = new GhApi.ListCb() {
             public void ok(List<Map<String, Object>> list, boolean fromCache) {
                 busy = false;
                 items = list;
@@ -215,9 +226,12 @@ public class FilesPage extends Page {
 
             public void fail(int code, String msg) {
                 busy = false;
-                err = "取目录失败：" + GhApi.errText(code, msg);
+                err = "取目录失败" + (ref.length() > 0 ? "（ref " + ref + "）" : "") + "："
+                        + GhApi.errText(code, msg);
                 host.rebuild();
             }
-        });
+        };
+        if (ref.length() > 0) GhApi.contentsAt(full, path, ref, cb);
+        else GhApi.contents(full, path, cb);
     }
 }
