@@ -11,12 +11,19 @@ import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
 import com.macang.app.ui.Ui;
 
+import java.util.Map;
+
 /** 设置（原生）：主题、强调色、字号、密度、单色字体、换行。改完即时生效并回写。 */
 public class SettingsPage extends Page {
 
     public SettingsPage(NativeActivity h) {
         super(h);
     }
+
+    // v6.12.12：额度三桶（core / search / graphql），/rate_limit 本身不消耗额度
+    private Map<String, Object> buckets = null;
+    private boolean rateBusy = false;
+    private String rateErr = "";
 
     public String title() { return "外观与主题"; }
 
@@ -272,6 +279,47 @@ public class SettingsPage extends Page {
         runLp.topMargin = Ui.dpi(c, 14);
         col.addView(run, runLp);
 
+        // v6.12.12：三桶额度独立卡（core 与 search 分开计费，混着看会误判限流来源）
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "接口额度与重置"), new LinearLayout.LayoutParams(-1, -2));
+        GroupCard rk = new GroupCard(c);
+        rk.title("", -1, false, false);
+        rk.head.setVisibility(View.GONE);
+        if (rateErr.length() > 0) {
+            RowItem er = new RowItem(c);
+            er.set("", rateErr, "点一下重取");
+            er.setIcon("info");
+            er.right = "重试";
+            er.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { rateErr = ""; buckets = null; loadRates(); }
+            };
+            rk.add(er);
+        } else if (buckets == null) {
+            RowItem lb = new RowItem(c);
+            lb.set("", rateBusy ? "正在取额度…" : "还没取额度",
+                    "/rate_limit 本身不消耗额度，进页面自动取一次");
+            lb.setIcon("refresh");
+            lb.arrow = false;
+            rk.add(lb);
+            if (!rateBusy) loadRates();
+        } else {
+            Map<String, Object> res = com.macang.app.core.Json.obj(buckets.get("resources"));
+            rk.add(rateRow(c, "核心接口（REST）", com.macang.app.core.Json.obj(res.get("core"))));
+            rk.add(rateRow(c, "搜索接口", com.macang.app.core.Json.obj(res.get("search"))));
+            rk.add(rateRow(c, "GraphQL", com.macang.app.core.Json.obj(res.get("graphql"))));
+        }
+        RowItem rr = new RowItem(c);
+        rr.set("", "重新取额度", "被限流过就点一下刷新");
+        rr.setIcon("refresh");
+        rr.right = rateBusy ? "取中" : "刷新";
+        rr.subLines(1);
+        rr.divider = false;
+        rr.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { buckets = null; rateErr = ""; loadRates(); }
+        };
+        rk.add(rr);
+        col.addView(rk, new LinearLayout.LayoutParams(-1, -2));
+
         // v6.12.2：接口日志入口（失败请求的环形记录，出问题不必靠复现）
         GroupCard logCard = new GroupCard(c);
         logCard.title("", -1, false, false);
@@ -293,6 +341,46 @@ public class SettingsPage extends Page {
     }
 
     public void onShown() { host.refreshChrome(); }
+
+    /** v6.12.12：一行额度（剩余 / 上限 / 重置时刻），重置按本地时间显示 */
+    private RowItem rateRow(Context c, String label, Map<String, Object> o) {
+        long limit = com.macang.app.core.Json.l(o, "limit", 0);
+        long remain = com.macang.app.core.Json.l(o, "remaining", 0);
+        long reset = com.macang.app.core.Json.l(o, "reset", 0) * 1000L;
+        String when = "重置时间未知";
+        if (reset > 0) {
+            long d = reset - System.currentTimeMillis();
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm");
+            when = "重置 " + f.format(new java.util.Date(reset))
+                    + (d > 0 ? "（" + (d / 60000 + 1) + " 分钟后）" : "（已过，等涨回）");
+        }
+        RowItem r = new RowItem(c);
+        r.set("", label, limit == 0 ? "这个令牌没有这桶额度" : (remain + " / " + limit + "　·　" + when));
+        r.setIcon("bolt");
+        r.arrow = false;
+        r.subLines(2);
+        if (limit > 0 && remain * 10 <= limit) r.iconColor = th.danger();
+        return r;
+    }
+
+    private void loadRates() {
+        if (rateBusy) return;
+        rateBusy = true;
+        host.rebuild();
+        com.macang.app.net.GhApi.rateBuckets(new com.macang.app.net.GhApi.ObjCb() {
+            public void ok(Map<String, Object> item, boolean fromCache) {
+                rateBusy = false;
+                buckets = item;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                rateBusy = false;
+                rateErr = "取额度失败：" + com.macang.app.net.GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
+    }
 
     private String ver() {
         try {
