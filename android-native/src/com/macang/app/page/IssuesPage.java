@@ -39,6 +39,8 @@ public class IssuesPage extends Page {
 
     public String subtitle() { return full; }
 
+    public String path() { return "#/ghx/repo/" + full + "/issues"; }
+
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
@@ -78,6 +80,21 @@ public class IssuesPage extends Page {
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+
+        // v6.12.5：新建问题入口（原生表单，不再回网页版）
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        GroupCard nb = new GroupCard(c);
+        nb.title("", -1, false, false);
+        nb.head.setVisibility(View.GONE);
+        RowItem ni = new RowItem(c);
+        ni.set("", "新建问题", "标题 + 正文，提交后直接进详情");
+        ni.setIcon("plus");
+        ni.right = "写";
+        ni.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new NewIssuePage(host, full), false); }
+        };
+        nb.add(ni);
+        col.addView(nb, new LinearLayout.LayoutParams(-1, -2));
 
         if (items.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
