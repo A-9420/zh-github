@@ -1169,9 +1169,52 @@ public final class GhApi {
 
     /* ---------- v6.12.22：包管理 / 安全告警 / Gist 编辑 / Release 编辑 / 全站代码搜索 ---------- */
 
-    /** 我的包（/user/packages，需要 read:packages 范围；没有就 403，页面要如实说） */
+    /**
+     * 我的包（需要 read:packages 范围；没有就 403，页面要如实说）
+     * v6.12.24（真机 v6.12.23 实测缺陷）：/user/packages 不带 package_type 会被 GitHub 直接拒
+     * （422 The package_type parameter is required.），页面在任何账号上都是空页。
+     * 这里按 GitHub 支持的六种类型逐个拉再合并去重。
+     */
+    private static final String[] PKG_TYPES = {"container", "npm", "maven", "nuget", "rubygems", "docker"};
+
     public static void packages(int page, final ListCb cb) {
-        getList(API + "/user/packages?per_page=30&page=" + page, "pkgs:" + page, 60000, cb);
+        java.util.List<Map<String, Object>> all = new java.util.ArrayList<Map<String, Object>>();
+        int[] failCode = {0};
+        String[] failMsg = {""};
+        fetchPkgTypes(page, 0, all, failCode, failMsg, cb);
+    }
+
+    private static void fetchPkgTypes(final int page, final int idx,
+                                      final java.util.List<Map<String, Object>> all,
+                                      final int[] failCode, final String[] failMsg, final ListCb cb) {
+        if (idx >= PKG_TYPES.length) {
+            // 去重：不同类型下同 id 的包只留一次
+            java.util.LinkedHashMap<String, Map<String, Object>> uniq =
+                    new java.util.LinkedHashMap<String, Map<String, Object>>();
+            for (Map<String, Object> m : all) {
+                String k = String.valueOf(Json.str(m, "html_url"));
+                if (k.length() == 0 || "null".equals(k)) k = Json.str(m, "name") + "|" + Json.str(m, "package_type");
+                if (!uniq.containsKey(k)) uniq.put(k, m);
+            }
+            java.util.List<Map<String, Object>> out = new java.util.ArrayList<Map<String, Object>>(uniq.values());
+            if (out.isEmpty() && failCode[0] != 0 && failCode[0] != 404) { cb.fail(failCode[0], failMsg[0]); return; }
+            cb.ok(out, false);
+            return;
+        }
+        final String type = PKG_TYPES[idx];
+        getList(API + "/user/packages?package_type=" + type + "&per_page=30&page=" + page,
+                "pkgs:" + type + ":" + page, 60000, new ListCb() {
+                    public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                        if (list != null) all.addAll(list);
+                        fetchPkgTypes(page, idx + 1, all, failCode, failMsg, cb);
+                    }
+
+                    public void fail(int code, String msg) {
+                        // 404 = 该账号这一类型没有包（或该类型已停用），不算错；其它错误记下，全挂才报
+                        if (code != 404 && failCode[0] == 0) { failCode[0] = code; failMsg[0] = msg; }
+                        fetchPkgTypes(page, idx + 1, all, failCode, failMsg, cb);
+                    }
+                });
     }
 
     /** Dependabot 告警（/repos/{full}/dependabot/alerts，需 dependabot_alerts 权限） */
