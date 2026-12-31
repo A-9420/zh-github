@@ -31,6 +31,10 @@ public class NotifyPage extends Page {
     private boolean all = false;          // v6.12.7：true=含已读历史
     // v6.12.8：按仓库分组的展开态（只存内存，默认全展开，不碰用户持久化）
     private final java.util.HashMap<String, Boolean> openRepos = new java.util.HashMap<String, Boolean>();
+    // v6.12.11：分组里就地展开「整仓开关」，不用为静音一个仓库再进详情页
+    private final java.util.HashMap<String, Boolean> actOpen = new java.util.HashMap<String, Boolean>();
+    private final java.util.HashMap<String, String> rpState = new java.util.HashMap<String, String>();
+    private final java.util.HashSet<String> rpBusy = new java.util.HashSet<String>();
 
     public NotifyPage(NativeActivity h) {
         super(h);
@@ -139,6 +143,67 @@ public class NotifyPage extends Page {
                     };
                     g.add(r);
                 }
+                // v6.12.11：整仓开关（分组内展开）。仓库名可能是占位串，那就别给开关
+                if (!rn.startsWith("（")) {
+                    final RowItem acRow = new RowItem(c);
+                    boolean acOn = actOpen.get(rn) != null && actOpen.get(rn).booleanValue();
+                    String st = rpState.get(rn);
+                    acRow.set("", "这个仓库的通知设置",
+                            st == null ? "展开可静音整仓 / 退订整仓" : ("当前：" + st));
+                    acRow.setIcon("org");
+                    acRow.right = acOn ? "收起" : "整仓";
+                    acRow.divider = !acOn;
+                    acRow.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            boolean on = actOpen.get(rn) != null && actOpen.get(rn).booleanValue();
+                            actOpen.put(rn, !on);
+                            if (!on && rpState.get(rn) == null) loadRepoState(rn);
+                            host.rebuild();
+                        }
+                    };
+                    g.add(acRow);
+                    if (acOn) {
+                        RowItem mute = new RowItem(c);
+                        mute.set("", "静音整个仓库", "这个仓库的通知都不再推（订阅关系保留）");
+                        mute.setIcon("bell");
+                        mute.right = rpBusy.contains(rn) ? "处理中" : "静音";
+                        mute.subLines(1);
+                        mute.onRow = new RowItem.OnRow() {
+                            public void onRow(RowItem it) { repoMute(rn, true); }
+                        };
+                        g.add(mute);
+                        RowItem unmute = new RowItem(c);
+                        unmute.set("", "取消整仓静音", "恢复这个仓库的通知提醒");
+                        unmute.setIcon("bell");
+                        unmute.right = rpBusy.contains(rn) ? "处理中" : "恢复";
+                        unmute.subLines(1);
+                        unmute.onRow = new RowItem.OnRow() {
+                            public void onRow(RowItem it) { repoMute(rn, false); }
+                        };
+                        g.add(unmute);
+                        RowItem unsub = new RowItem(c);
+                        unsub.set("", "退订整个仓库", "彻底不看这个仓库的动静");
+                        unsub.setIcon("close");
+                        unsub.danger = true;
+                        unsub.right = rpBusy.contains(rn) ? "处理中" : "退订";
+                        unsub.subLines(1);
+                        unsub.onRow = new RowItem.OnRow() {
+                            public void onRow(RowItem it) { repoUnsub(rn); }
+                        };
+                        g.add(unsub);
+                        RowItem redetail = new RowItem(c);
+                        redetail.set("", "重新读整仓状态", "刚在别处改过就点这里");
+                        redetail.setIcon("refresh");
+                        redetail.right = "重读";
+                        redetail.subLines(1);
+                        redetail.divider = false;
+                        redetail.onRow = new RowItem.OnRow() {
+                            public void onRow(RowItem it) { rpState.remove(rn); loadRepoState(rn); }
+                        };
+                        g.add(redetail);
+                    }
+                }
+
                 LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
                 glp.topMargin = Ui.dpi(c, 8);
                 col.addView(g, glp);
@@ -168,6 +233,74 @@ public class NotifyPage extends Page {
         done = 0;
         err = "";
         load();
+    }
+
+    /** v6.12.11：读整仓订阅状态（200 有对象 / 404 没订阅过），只写一句人话进 rpState */
+    private void loadRepoState(final String repo) {
+        if (rpBusy.contains(repo)) return;
+        rpBusy.add(repo);
+        rpState.put(repo, "读取中…");
+        host.rebuild();
+        GhApi.subscription(repo, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rpBusy.remove(repo);
+                if (r.ok()) {
+                    Map<String, Object> o = Json.obj(Json.parse(r.body));
+                    boolean sub = Json.bool(o, "subscribed", false);
+                    boolean ign = Json.bool(o, "ignored", false);
+                    rpState.put(repo, ign ? "已静音" : (sub ? "已订阅" : "未订阅"));
+                } else if (r.code == 404) {
+                    rpState.put(repo, "未订阅");
+                } else {
+                    rpState.put(repo, "状态未知（" + GhApi.errText(r.code, r.msg()) + "）");
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.11：整仓静音 / 取消静音 */
+    private void repoMute(final String repo, final boolean want) {
+        if (rpBusy.contains(repo)) { host.toast("上一请求还在跑"); return; }
+        rpBusy.add(repo);
+        host.rebuild();
+        GhApi.muteRepo(repo, want, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rpBusy.remove(repo);
+                if (r.ok()) {
+                    rpState.put(repo, want ? "已静音" : "已订阅");
+                    host.toast(want ? "已静音整个仓库" : "已恢复这个仓库的提醒");
+                } else {
+                    host.toast((want ? "静音失败：" : "恢复失败：") + GhApi.errText(r.code, r.msg()));
+                    if (r.code == 404) rpState.put(repo, "未订阅");
+                }
+                host.rebuild();
+            }
+        });
+    }
+
+    /** v6.12.11：退订整仓（204 / 404 都算成功），成功后顺手把这个仓库的通知从列表拿掉 */
+    private void repoUnsub(final String repo) {
+        if (rpBusy.contains(repo)) { host.toast("上一请求还在跑"); return; }
+        rpBusy.add(repo);
+        host.rebuild();
+        GhApi.unsubscribeRepo(repo, new com.macang.app.core.Http.Cb() {
+            public void done(com.macang.app.core.Http.Resp r) {
+                rpBusy.remove(repo);
+                if (r.ok() || r.code == 404) {
+                    rpState.put(repo, "未订阅");
+                    List<Map<String, Object>> keep = new ArrayList<Map<String, Object>>();
+                    for (Map<String, Object> m : items) {
+                        if (!repo.equals(Json.str(Json.obj(m.get("repository")), "full_name"))) keep.add(m);
+                    }
+                    items = keep;
+                    host.toast("已退订：" + repo);
+                } else {
+                    host.toast("退订失败：" + GhApi.errText(r.code, r.msg()));
+                }
+                host.rebuild();
+            }
+        });
     }
 
     private boolean openState(String repo) {
