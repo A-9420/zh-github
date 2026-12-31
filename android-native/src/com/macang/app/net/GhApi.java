@@ -786,6 +786,62 @@ public final class GhApi {
         });
     }
 
+    /* ---------- v6.12.11：Actions 运行语义（页面共用一份，不再各页各写） ---------- */
+
+    /**
+     * 最新一次运行（仓库页摘要卡用）：`/actions/runs?per_page=1`。
+     * 仓库没跑过工作流时 total_count=0，workflow_runs 为空 —— 按「没有」处理，不当失败。
+     */
+    public static void latestRun(String full, final ObjCb cb) {
+        getObj(API + "/repos/" + full + "/actions/runs?per_page=1", "run:" + full, cb);
+    }
+
+    /** 运行结论的中文说法（未跑完按状态说，不谎报成败） */
+    public static String runVerdict(Map<String, Object> m) {
+        String status = Json.str(m, "status");
+        String conclusion = Json.str(m, "conclusion");
+        if (!"completed".equals(status)) {
+            return "in_progress".equals(status) ? "运行中" : ("queued".equals(status) ? "排队中" : status);
+        }
+        if ("success".equals(conclusion)) return "成功";
+        if ("failure".equals(conclusion)) return "失败";
+        if ("cancelled".equals(conclusion)) return "已取消";
+        if ("skipped".equals(conclusion)) return "跳过";
+        if ("timed_out".equals(conclusion)) return "超时";
+        if ("action_required".equals(conclusion)) return "待处理";
+        return conclusion.length() > 0 ? conclusion : "已完成";
+    }
+
+    /** 运行耗时（run_started_at → updated_at，秒级容错；取不到返回 0） */
+    public static long runDurationMs(Map<String, Object> m) {
+        String a = Json.str(m, "run_started_at");
+        String b = Json.str(m, "updated_at");
+        if (a.length() < 19 || b.length() < 19) return 0;
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+            f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            long t0 = f.parse(a.substring(0, 19)).getTime();
+            long t1 = f.parse(b.substring(0, 19)).getTime();
+            return Math.max(0, t1 - t0);
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    public static String durText(long ms) {
+        if (ms <= 0) return "";
+        if (ms < 60000) return (ms / 1000) + " 秒";
+        return (ms / 60000) + " 分 " + ((ms % 60000) / 1000) + " 秒";
+    }
+
+    /** 结论 → 颜色档（success / fail / run），页面按这个挑主题色 */
+    public static String runTone(Map<String, Object> m) {
+        String c = Json.str(m, "conclusion");
+        if ("success".equals(c)) return "success";
+        if ("failure".equals(c) || "timed_out".equals(c)) return "fail";
+        return "run";
+    }
+
     /* ---------- v6.12.10：问题时间线 / 仓库级通知静音与退订 ---------- */
 
     /**
