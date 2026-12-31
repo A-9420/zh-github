@@ -8,6 +8,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.macang.app.NativeActivity;
+import com.macang.app.core.Json;
 import com.macang.app.net.GhApi;
 import com.macang.app.ui.GroupCard;
 import com.macang.app.ui.RowItem;
@@ -35,6 +36,8 @@ public class StarredPage extends Page {
     private boolean busy = false, loadingMore = false;
     private String err = "";
     private String langFilter = "";        // 空 = 全部语言
+    // v6.12.12：排序档（0=接口顺序即星标时间 1=最近推送 2=星标最多 3=名字）
+    private int sortMode = 0;
 
     public StarredPage(NativeActivity h) {
         super(h);
@@ -109,6 +112,26 @@ public class StarredPage extends Page {
                 chips.addView(b, lp);
             }
             col.addView(chips, chipsLp);
+
+            LinearLayout sorts = new LinearLayout(c);
+            sorts.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams sortsLp = new LinearLayout.LayoutParams(-1, -2);
+            sortsLp.topMargin = Ui.dpi(c, 8);
+            final String[] sn = {"星标时间", "最近推送", "星标最多", "名字"};
+            for (int i = 0; i < sn.length; i++) {
+                final int idx2 = i;
+                TextView b = Ui.button(c, th, sortMode == i ? sn[i] + " ✓" : sn[i]);
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        sortMode = idx2;
+                        host.rebuild();
+                    }
+                });
+                LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (i > 0) lp2.leftMargin = Ui.dpi(c, 6);
+                sorts.addView(b, lp2);
+            }
+            col.addView(sorts, sortsLp);
 
             TextView note = Ui.label(c, th, "语言筛选取自已加载的 " + items.size() + " 个星标仓库"
                     + (more ? "（还有未加载的页，滚到底会继续取）" : ""));
@@ -206,13 +229,36 @@ public class StarredPage extends Page {
         return keys.size() <= 4 ? keys : new ArrayList<String>(keys.subList(0, 4));
     }
 
+    /** v6.12.12：先按语言筛，再按当前排序档排（只在已加载数据里排，页面已如实标注） */
     private List<Map<String, Object>> shown() {
-        if (langFilter.length() == 0) return items;
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
         for (Map<String, Object> m : items) {
-            if (langFilter.equals(GhApi.repoOf(m).lang)) out.add(m);
+            if (langFilter.length() == 0 || langFilter.equals(GhApi.repoOf(m).lang)) out.add(m);
         }
-        return out;
+        if (sortMode == 0) return out;              // 接口顺序 = 星标时间倒序，不再动
+        final Map<String, Object>[] a = out.toArray(new Map[out.size()]);
+        for (int i = 0; i < a.length; i++) {
+            for (int j = i + 1; j < a.length; j++) {
+                if (cmp(a[j], a[i]) < 0) { Map<String, Object> t = a[i]; a[i] = a[j]; a[j] = t; }
+            }
+        }
+        List<Map<String, Object>> sorted = new ArrayList<Map<String, Object>>();
+        for (Map<String, Object> m : a) sorted.add(m);
+        return sorted;
+    }
+
+    /** 排序比较：返回 <0 表示 x 应排在 y 前 */
+    private int cmp(Map<String, Object> x, Map<String, Object> y) {
+        if (sortMode == 1) {
+            String px = Json.str(x, "pushed_at"), py = Json.str(y, "pushed_at");
+            return py.compareTo(px);                // 最近推送在前（ISO 时间可直接比字符串）
+        }
+        if (sortMode == 2) {
+            long sx = Json.l(x, "stargazers_count", 0), sy = Json.l(y, "stargazers_count", 0);
+            return sx > sy ? -1 : (sx < sy ? 1 : 0);
+        }
+        String nx = GhApi.repoOf(x).full.toLowerCase(), ny = GhApi.repoOf(y).full.toLowerCase();
+        return nx.compareTo(ny);
     }
 
     private void load() {
