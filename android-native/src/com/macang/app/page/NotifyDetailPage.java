@@ -353,7 +353,8 @@ public class NotifyDetailPage extends Page {
                     doneDone = true;
                     readDone = true;
                     host.toast("已标记为已完成");
-                    host.rebuild();
+                    // v6.12.13：done 之后这条就不该还留在列表里，直接退回通知页（列表 onShown 会重取）
+                    if (!host.goBack()) host.rebuild();
                     return;
                 }
                 // 兜底：GraphQL 这条路不通就把能做的做掉（标已读），并说清为什么
