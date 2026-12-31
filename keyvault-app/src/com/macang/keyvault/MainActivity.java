@@ -146,6 +146,10 @@ public class MainActivity extends Activity {
     /** v3.8.19：签名记录页的包名筛选词（空=全部） */
     String histFilter = null;        // v3.8.20：持久化到 prefs，重进页面不丢（null=未从 prefs 取过）
     String logFilter = "";           // v3.8.20：日志页筛选
+    boolean logSummary = false;      // v3.8.21：日志页「按密钥汇总」视图
+    int histRange = 0;               // v3.8.21：记录页时间维度 0=全部 1=24h 2=7天
+    String signOutExistHint = null;  // v3.8.21：同名产物已存在提示
+    final java.util.Set<String> batchPickMemo = new java.util.HashSet<String>();  // v3.8.21：本进程内记住批量勾选
     /** 保存目录授权已失效（系统回收），下次落盘前需重新授权 */
     boolean saveTreeBroken = false;
     String pendingPkg = null;
@@ -1141,6 +1145,49 @@ public class MainActivity extends Activity {
                 }));
             }
             p.addView(rc, cardLp());
+        }
+
+        // ---------- v3.8.21：这把钥匙签过什么（按日志反查） ----------
+        String logAlias = cur ? "本机当前密钥" : "保险箱·" + alias;
+        java.util.List<String> mine = new java.util.ArrayList<String>();
+        String rawLog = prefs().getString("signlog", "");
+        for (String l : rawLog.split("\n")) {
+            String[] lf = l.split("\\|", 6);
+            if (lf.length < 4) continue;
+            String a0 = lf[1];
+            if (a0.equals(logAlias) || (!cur && a0.contains(alias))) mine.add(l);
+        }
+        if (!mine.isEmpty()) {
+            LinearLayout sc = card();
+            sc.addView(sectionTitle("这把钥匙签过的包（最近 10 条）"));
+            TextView cntS = tv("共 " + mine.size() + " 条记录（本机日志，最多 300 条）", 11, C_MUTED);
+            cntS.setPadding(0, 0, 0, dp(6));
+            sc.addView(cntS);
+            int si = 0;
+            for (final String one : mine) {
+                String[] f3 = one.split("\\|", 6);
+                if (f3.length < 4) continue;
+                if (si >= 10) break;
+                long ts3 = 0;
+                try { ts3 = Long.parseLong(f3[0]); } catch (Throwable ignoredTs3) { }
+                boolean ok3 = !(f3.length > 4 && "0".equals(f3[4]));
+                TextView r = tv((ok3 ? "✅ " : "❌ ") + timeFull(ts3) + "  " + f3[2] + "  →  " + f3[3],
+                        11, ok3 ? C_MUTED : C_RED);
+                r.setPadding(0, dp(4), 0, dp(4));
+                r.setLineSpacing(dp(2), 1f);
+                r.setClickable(true);
+                final String rowTxt = (ok3 ? "成功 " : "失败 ") + timeFull(ts3) + "\t" + f3[2]
+                        + "\t/sdcard/Download/码仓/私钥/" + f3[3];
+                r.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { copyText(rowTxt); }
+                });
+                sc.addView(r);
+                si++;
+            }
+            sc.addView(linkBtn("查看全部日志 ›", new View.OnClickListener() {
+                @Override public void onClick(View v) { logFilter = fAlias; render(PAGE_LOG); }
+            }));
+            p.addView(sc, cardLp());
         }
 
         // ---------- 口令 ----------
@@ -2470,6 +2517,14 @@ public class MainActivity extends Activity {
             TextView sz = tv(sizeText(signSrcBytes == null ? 0 : signSrcBytes.length), 12, C_MUTED);
             sz.setPadding(0, dp(6), 0, dp(10));
             step1.addView(sz);
+            // v3.8.21：同名产物已存在就明说，别让重签覆盖得不明不白
+            if (signOutExistHint != null) {
+                TextView ex = tv("⚠ 私钥目录里已有同名产物 " + outNameFor(signSrcName)
+                        + "\n   " + signOutExistHint + " · 本次签名会同名覆盖", 11, C_AMBER);
+                ex.setPadding(0, dp(6), 0, dp(10));
+                ex.setLineSpacing(dp(2), 1f);
+                step1.addView(ex);
+            }
             // v3.8.13①：选包即体检
             if (srcPrecheck != null) {
                 TextView pc = tv(srcPrecheck, 11, C_MUTED);
@@ -2691,6 +2746,38 @@ public class MainActivity extends Activity {
         return n;
     }
 
+    /** v3.8.21：同名产物在私钥目录里是否已存在——存在就返回「体积 · 时间」 */
+    String existingOutInfo(String fn) {
+        if (fn == null || savedTree() == null) return null;
+        try {
+            Uri tree = Uri.parse(savedTree());
+            String did = prefs().getString("saveDirId", null);
+            Uri d2;
+            if (did != null) {
+                d2 = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, did);
+            } else {
+                String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
+                Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+                Uri d1 = SUB1.equals(docName(root)) ? root : childDir(root, SUB1);
+                d2 = childDir(d1, SUB2);
+            }
+            Uri f = childFile(d2, fn);
+            if (f == null) return null;
+            android.database.Cursor c = null;
+            try {
+                c = getContentResolver().query(f, new String[]{
+                        android.provider.DocumentsContract.Document.COLUMN_SIZE,
+                        android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
+                if (c != null && c.moveToNext()) {
+                    long sz = c.isNull(0) ? 0 : c.getLong(0);
+                    long mt = c.isNull(1) ? 0 : c.getLong(1);
+                    return sizeText(sz) + (mt > 0 ? " · " + timeFull(mt) : "");
+                }
+            } finally { if (c != null) c.close(); }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
     void onSignSrcPicked(Uri uri) {
         try {
             byte[] all = readAll(uri);
@@ -2701,6 +2788,7 @@ public class MainActivity extends Activity {
             }
             signSrcBytes = all;
             signSrcName = safeName(name);
+            signOutExistHint = existingOutInfo(outNameFor(signSrcName));
             signOutBytes = null;
             signOutFp = null;
             signOutInfo = null;
@@ -3157,29 +3245,37 @@ public class MainActivity extends Activity {
         box.addView(hint);
 
         // v3.8.18：实时显示「已选 N / 总数」，勾多勾少心里有数
-        final TextView cntLine = tv("已选 0 / " + items.size(), 11, C_GREEN_LT);
+        int selInit = 0;
+        for (int i = 0; i < items.size(); i++) if (batchPickMemo.contains(items.get(i).name)) selInit++;
+        final TextView cntLine = tv("已选 " + selInit + " / " + items.size() + (selInit > 0 ? "（沿用上次勾选）" : ""),
+                11, selInit > 0 ? C_GREEN_LT : C_MUTED);
         cntLine.setPadding(0, dp(6), 0, 0);
         box.addView(cntLine);
 
+        // v3.8.21：本进程内记住上次勾了哪些（按文件名），重开不必从头再勾
         final boolean[] sel = new boolean[items.size()];
+        for (int i = 0; i < items.size(); i++) sel[i] = batchPickMemo.contains(items.get(i).name);
         final TextView[] rows = new TextView[items.size()];
         LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
         listBox.setPadding(0, dp(10), 0, 0);
         for (int i = 0; i < items.size(); i++) {
             final int idx = i;
-            final TextView row = tv(batchRowText(items.get(i), false), 13, C_TEXT);
+            final TextView row = tv(batchRowText(items.get(i), sel[i]), 13, sel[i] ? C_GREEN_LT : C_TEXT);
             row.setPadding(dp(12), dp(10), dp(12), dp(10));
             row.setLineSpacing(dp(5), 1f);
             row.setBackground(bg(C_CARD, dp(10), C_BORDER, dp(1)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
             lp.bottomMargin = dp(8);
+            if (sel[i]) row.setBackground(bg(0x1F3FBF6F, dp(10), C_GREEN, dp(1)));
             listBox.addView(row, lp);
             rows[i] = row;
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     sel[idx] = !sel[idx];
+                    if (sel[idx]) batchPickMemo.add(items.get(idx).name);
+                    else batchPickMemo.remove(items.get(idx).name);
                     row.setText(batchRowText(items.get(idx), sel[idx]));
                     row.setTextColor(sel[idx] ? C_GREEN_LT : C_TEXT);
                     row.setBackground(sel[idx]
@@ -3493,6 +3589,12 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { return ""; }
     }
 
+    /** v3.8.21：导出文件名时间戳 yyyyMMdd_HHmm */
+    String stamp() {
+        try { return new java.text.SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new java.util.Date()); }
+        catch (Throwable t) { return String.valueOf(System.currentTimeMillis()); }
+    }
+
     String timeText(long ts) {
         if (ts <= 0) return "";
         try {
@@ -3533,13 +3635,37 @@ public class MainActivity extends Activity {
         });
 
         // v3.8.19：按包名/文件名筛选——只影响本页展示与 CSV 导出的范围
+        // v3.8.21：叠加时间维度（全部 / 最近 24 小时 / 最近 7 天）
         final java.util.List<String> lines = new java.util.ArrayList<String>();
         final String qf = histFilter == null ? "" : histFilter.trim().toLowerCase(Locale.US);
+        final long nowMs = System.currentTimeMillis();
+        final long rangeMs = histRange == 1 ? 24L * 3600 * 1000 : (histRange == 2 ? 7L * 24 * 3600 * 1000 : 0L);
         for (String l : allLines) {
             String[] c0 = l.split("\\|", 6);
             String nm0 = c0.length > 1 ? c0[1].toLowerCase(Locale.US) : "";
-            if (qf.length() == 0 || nm0.contains(qf)) lines.add(l);
+            if (qf.length() > 0 && !nm0.contains(qf)) continue;
+            if (rangeMs > 0) {
+                long t0 = tsOf(l);
+                if (t0 > 0 && nowMs - t0 > rangeMs) continue;
+            }
+            lines.add(l);
         }
+
+        // v3.8.21：时间维度快捷段
+        LinearLayout rbar = new LinearLayout(this);
+        rbar.setOrientation(LinearLayout.HORIZONTAL);
+        rbar.setPadding(0, dp(8), 0, 0);
+        final String[] rNames = {"全部时间", "最近 24 小时", "最近 7 天"};
+        for (int ri = 0; ri < 3; ri++) {
+            final int rIdx = ri;
+            TextView rb = pill(rNames[ri], histRange == ri, new View.OnClickListener() {
+                @Override public void onClick(View v) { histRange = rIdx; render(PAGE_HISTORY); }
+            });
+            rb.setTextSize(11);
+            rbar.addView(rb, new LinearLayout.LayoutParams(0, dp(38), 1f));
+            if (ri < 2) rbar.addView(new View(this), new LinearLayout.LayoutParams(dp(6), dp(38)));
+        }
+        p.addView(rbar);
 
         LinearLayout filterBar = card();
         final EditText fFilter = input("按包名筛选（如 macang、mc）；留空=全部", histFilter == null ? "" : histFilter);
@@ -3583,10 +3709,12 @@ public class MainActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, dp(8), 0, dp(6));
-        TextView cnt = tv((qf.length() == 0
-                        ? "共 " + lines.size() + " 条（只留最近 200）"
-                        : "筛选命中 " + lines.size() + " / " + allLines.size() + " 条"),
-                11, qf.length() == 0 ? C_MUTED : C_GREEN_LT);
+        boolean filtered = qf.length() > 0 || rangeMs > 0;
+        TextView cnt = tv((filtered
+                        ? "筛选命中 " + lines.size() + " / " + allLines.size() + " 条"
+                            + (rangeMs > 0 ? " · " + rNames[histRange] : "")
+                        : "共 " + lines.size() + " 条（只留最近 200）"),
+                11, filtered ? C_GREEN_LT : C_MUTED);
         bar.addView(cnt, new LinearLayout.LayoutParams(0, WRAP, 1f));
         TextView exp = linkBtn("导出清单 CSV", new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -3605,7 +3733,7 @@ public class MainActivity extends Activity {
                       .append(where).append("\n");
                 }
                 try {
-                    String path = saveTextToFixed("签名记录.csv", "text/csv", sb.toString());
+                    String path = saveTextToFixed("签名记录_" + stamp() + ".csv", "text/csv", sb.toString());
                     toast("已导出：" + path);
                 } catch (Throwable t) {
                     errDialog("导出失败", String.valueOf(t.getMessage()));
@@ -3812,6 +3940,23 @@ public class MainActivity extends Activity {
             if (qf.length() == 0 || hay.toLowerCase(Locale.US).contains(qf)) rows.add(l);
         }
 
+        // v3.8.21：明细 / 按密钥汇总 两种视图
+        LinearLayout vbar = new LinearLayout(this);
+        vbar.setOrientation(LinearLayout.HORIZONTAL);
+        vbar.setPadding(0, dp(8), 0, 0);
+        TextView v1 = pill("明细", logSummary ? false : true, new View.OnClickListener() {
+            @Override public void onClick(View v) { logSummary = false; render(PAGE_LOG); }
+        });
+        v1.setTextSize(12);
+        vbar.addView(v1, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        vbar.addView(new View(this), new LinearLayout.LayoutParams(dp(8), dp(40)));
+        TextView v2 = pill("按密钥汇总", logSummary ? true : false, new View.OnClickListener() {
+            @Override public void onClick(View v) { logSummary = true; render(PAGE_LOG); }
+        });
+        v2.setTextSize(12);
+        vbar.addView(v2, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        p.addView(vbar);
+
         LinearLayout fb = card();
         final EditText fIn = input("按密钥别名 / 包名 / 产物名筛选", logFilter == null ? "" : logFilter);
         fIn.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
@@ -3849,7 +3994,7 @@ public class MainActivity extends Activity {
         p.addView(stat);
 
         int shown = 0;
-        for (final String l : rows) {
+        if (!logSummary) for (final String l : rows) {
             final String[] f = l.split("\\|", 6);
             if (f.length < 4) continue;
             long tsx = 0;
@@ -3879,6 +4024,51 @@ public class MainActivity extends Activity {
             if (++shown >= 120) break;
         }
 
+        if (logSummary) {
+            // 汇总：谁用过、几次、最近一次、成功/失败各几
+            java.util.LinkedHashMap<String, int[]> agg = new java.util.LinkedHashMap<String, int[]>();
+            java.util.LinkedHashMap<String, Long> lastTs = new java.util.LinkedHashMap<String, Long>();
+            java.util.LinkedHashMap<String, String> lastWhat = new java.util.LinkedHashMap<String, String>();
+            for (String l : rows) {
+                String[] f4 = l.split("\\|", 6);
+                if (f4.length < 4) continue;
+                int[] c4 = agg.get(f4[1]);
+                if (c4 == null) { c4 = new int[]{0, 0}; agg.put(f4[1], c4); }
+                long t4 = 0;
+                try { t4 = Long.parseLong(f4[0]); } catch (Throwable ignoredT4) { }
+                boolean ok4 = !(f4.length > 4 && "0".equals(f4[4]));
+                if (ok4) c4[0]++; else c4[1]++;
+                Long prev = lastTs.get(f4[1]);
+                if (prev == null || t4 > prev) {
+                    lastTs.put(f4[1], t4);
+                    lastWhat.put(f4[1], f4[2] + " → " + f4[3]);
+                }
+            }
+            for (java.util.Map.Entry<String, int[]> e : agg.entrySet()) {
+                LinearLayout c5 = card();
+                TextView t5 = tv(e.getKey(), 13, C_TEXT);
+                t5.setTypeface(Typeface.DEFAULT_BOLD);
+                c5.addView(t5);
+                TextView s5 = tv("签名 " + e.getValue()[0] + " 次 · 失败 " + e.getValue()[1] + " 次", 11,
+                        e.getValue()[1] > 0 ? C_AMBER : C_GREEN_LT);
+                s5.setPadding(0, dp(4), 0, 0);
+                c5.addView(s5);
+                Long lt = lastTs.get(e.getKey());
+                if (lt != null) {
+                    TextView l5 = tv("最近一次  " + timeFull(lt) + "\n" + lastWhat.get(e.getKey()), 11, C_MUTED);
+                    l5.setPadding(0, dp(4), 0, 0);
+                    l5.setLineSpacing(dp(2), 1f);
+                    c5.addView(l5);
+                }
+                final String k5 = e.getKey();
+                c5.setClickable(true);
+                c5.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { logFilter = k5; logSummary = false; render(PAGE_LOG); }
+                });
+                p.addView(c5, cardLp());
+            }
+        }
+
         LinearLayout act = new LinearLayout(this);
         act.setOrientation(LinearLayout.HORIZONTAL);
         act.setPadding(0, dp(10), 0, 0);
@@ -3898,7 +4088,7 @@ public class MainActivity extends Activity {
                       .append(f.length > 5 ? f[5].replace("\"", "'") : "").append("\"\n");
                 }
                 try {
-                    String path2 = saveTextToFixed("密钥使用日志.csv", "text/csv", sb.toString());
+                    String path2 = saveTextToFixed("密钥使用日志_" + stamp() + ".csv", "text/csv", sb.toString());
                     toast("已导出：" + path2);
                 } catch (Throwable t) { errDialog("导出失败", String.valueOf(t.getMessage())); }
             }
