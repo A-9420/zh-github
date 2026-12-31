@@ -36,6 +36,7 @@ public class IssuePage extends Page {
     private int cmtPage = 1;
     private boolean cmtMore = true, cmtLoading = false;
     private boolean busy = false;
+    private boolean mdBody = true;        // v6.12.31：正文排版开关（默认按 Markdown 排版）
     // v6.12.10：时间线（评论 + 事件按发生顺序合并），与「评论」档二选一
     private boolean tlMode = false;
     private List<Map<String, Object>> tl = new ArrayList<Map<String, Object>>();
@@ -144,9 +145,23 @@ public class IssuePage extends Page {
         head.add(t3);
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-        // 正文：纯文本原样显示（Markdown 语法不渲染，符号保留，不误导）
+        // v6.12.31：正文不再只给「纯文本 / 去网页版看」——本机 MarkdownView 自绘排版，
+        // 顶部一行可切回源码视图（贴代码、看原始语法时用）
         col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
-        col.addView(textCard(c, "正文", body.length() == 0 ? "（没有写正文）" : body),
+        RowItem mdTog = new RowItem(c);
+        mdTog.set("", mdBody ? "正文按排版显示" : "正文按源码显示", mdBody ? "点一下看原始 Markdown" : "点一下看排版结果");
+        mdTog.setIcon("file");
+        mdTog.right = mdBody ? "看源码" : "看排版";
+        mdTog.subLines(1);
+        mdTog.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { mdBody = !mdBody; host.rebuild(); }
+        };
+        GroupCard mdG = new GroupCard(c);
+        mdG.title("", -1, false, false);
+        mdG.head.setVisibility(android.view.View.GONE);
+        mdG.add(mdTog);
+        col.addView(mdG, new LinearLayout.LayoutParams(-1, -2));
+        col.addView(mdBody ? mdCard(c, "正文", body) : textCard(c, "正文", body.length() == 0 ? "（没有写正文）" : body),
                 new LinearLayout.LayoutParams(-1, -2));
 
         // v6.12.10：评论 / 时间线两档。评论接口只有评论，看不到「谁关了它、谁加了标签」——那些在 timeline 里
@@ -547,11 +562,11 @@ public class IssuePage extends Page {
         tail.title("", -1, false, false);
         tail.head.setVisibility(android.view.View.GONE);
         RowItem web = new RowItem(c);
-        web.set("", "在网页版打开", "Markdown 排版、图片与引用回复都在这边");
-        web.setIcon("globe");
-        web.right = "网页版";
+        web.set("", "回到问题列表", "筛选、搜索、按标签看全部问题");
+        web.setIcon("issue");
+        web.right = "列表";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/issue/" + num); }
+            public void onRow(RowItem it) { host.open(new IssuesPage(host, full), false); }
         };
         tail.add(web);
         col.addView(tail, new LinearLayout.LayoutParams(-1, -2));
@@ -788,6 +803,21 @@ public class IssuePage extends Page {
                 host.toast("发送失败：" + GhApi.errText(code, msg));
             }
         });
+    }
+
+    /** v6.12.31：Markdown 排版卡片（正文按标题/列表/引用/代码块渲染；排版由本机 MarkdownView 画） */
+    private LinearLayout mdCard(Context c, String label, String body) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.round(th.card(), 12, th.line(), 0.8f, c));
+        box.setPadding(Ui.dpi(c, 14), Ui.dpi(c, 12), Ui.dpi(c, 14), Ui.dpi(c, 14));
+        TextView h = new TextView(c);
+        h.setText(label);
+        h.setTextSize(th.fontSp() - 3);
+        h.setTextColor(th.faint());
+        box.addView(h, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(com.macang.app.ui.MarkdownView.of(c, th, body, 40000), new LinearLayout.LayoutParams(-1, -2));
+        return box;
     }
 
     /** 纯文本卡片：标题 + 多行正文（行距 1.25，长内容自动换行，不截断） */
