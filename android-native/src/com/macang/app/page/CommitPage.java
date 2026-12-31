@@ -185,6 +185,18 @@ public class CommitPage extends Page {
                         hr.divider = false;
                         fg.add(hr);
                     }
+                    // v6.12.12：展开块里给这个文件自己的提交历史（RowItem 自绘不判长按，所以做成正常行）
+                    final String fnm = name;
+                    RowItem hrow = new RowItem(c);
+                    hrow.set("", "　这个文件的提交历史", name);
+                    hrow.setIcon("commit");
+                    hrow.right = "历史";
+                    hrow.subLines(1);
+                    hrow.divider = false;
+                    hrow.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) { host.open(new CommitsPage(host, full, fnm), false); }
+                    };
+                    fg.add(hrow);
                 }
             }
             col.addView(fg, new LinearLayout.LayoutParams(-1, -2));
