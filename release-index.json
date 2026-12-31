@@ -1,7 +1,31 @@
 {
  "updated": "2027-01-01",
- "note": "v6.12.30：验机通道收口——脚本加设备级验机锁（/data/local/tmp/macang-verify.lock，30 分钟过期自愈，跨机器共用同一 AVD 也互斥）、装包后与每路由后各查一次 pm path 掉包即取证；黑图判据回填到 launch/back/login/crashpage 四处；新增调试深链 debug/unlock、debug/crash、debug/paste，造崩复验与剪贴板端到端自证都改成可脚本取证；新增 routes.json 27 条别名回归表并在矩阵里逐条跑",
+ "note": "v6.12.33：把「失败→重建→再失败」彻底掐死——GhApi 前置闸（没令牌 / 额度用尽）改成异步回调，任何页面 build() 里发请求都不会在同一条主线程栈里同步失败；其余 39 个页面 53 个自动加载点全部接 autoLoad 闸，宿主 rebuild 再加 2 秒 6 次的重建风暴熔断，漏接闸的页面也不会再刷屏",
  "items": [
+  {
+   "tag": "v6.12.33",
+   "name": "macang-v6.12.33-native.apk",
+   "size": 672889,
+   "sha256": "c25a68b784b1c16b0ff0faea76c16c473e517f340f740cb60f35c96944adb4f8",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.33/macang-v6.12.33-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/GOfJaUh9b3"
+  },
+  {
+   "tag": "v6.12.32",
+   "name": "macang-v6.12.32-native.apk",
+   "size": 668793,
+   "sha256": "ebba3bbf19888f42f3ed10d24218e667ac5b1d3f9e335d8ea90d1fc6880aaeaf",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.32/macang-v6.12.32-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/1eUOz67W4d"
+  },
+  {
+   "tag": "v6.12.31",
+   "name": "macang-v6.12.31-native.apk",
+   "size": 668793,
+   "sha256": "858c72b3ba565f3624b84dad523a2067e9403310565544ed473a0347d34076be",
+   "url": "https://github.com/A-9420/zh-github/releases/download/v6.12.31/macang-v6.12.31-native.apk",
+   "cdn": "https://aka.doubaocdn.com/s/h8rc7TO7tW"
+  },
   {
    "tag": "v6.12.30",
    "name": "macang-v6.12.30-native.apk",
