@@ -4,9 +4,9 @@
   "date": "2026-12-30",
   "minVersion": "5.40.0",
   "force": false,
-  "note": "v6.11.1：发布页显示指纹覆盖度 23/23、附件弹窗给完整 SHA-256 并可一键复制；release-index 全量回填 23 个版本；钥匙箱 3.7.0 列表指纹改短码、缺指纹行写「点开可补」。",
+  "note": "原生版。发布页「指纹覆盖度」补齐：头部显示「最新 vX（装 vY）· 指纹 N/M」，附件弹窗给出完整 64 位 SHA-256 并可一键复制，正在用的本机包也自算指纹不再留空；状态行过长截断改为一行短文案。release-index.json 全量回填到 23 条。",
   "page": "https://ncnw182or9ml.doubao.link/app/app_17m3b7tx2p8",
-  "apk": "https://aka.doubaocdn.com/s/BGnx21uNrE",
+  "apk": "https://aka.doubaocdn.com/s/dy6XJr3IiT",
   "apk_name": "macang-v6.11.1-native.apk",
   "size": 435321,
   "sha256": "0969e584d37e8dc336caac75ae60eda3bc9ebddd3052021b8970ec1338b2f498",
@@ -17,13 +17,13 @@
   "lanzou": "https://wwbmq.lanzouv.com/b01bjz0mni",
   "lanzou_password": "5r7k",
   "notes": [
-    "发布页头部显示「指纹 23/23」覆盖度",
-    "点 APK 附件行弹窗给完整 SHA-256 + 复制指纹",
-    "本机在用的 APK 自行现算指纹",
-    "钥匙箱已发布包列表指纹改短码，缺指纹标「点开可补」"
+    "头部指纹覆盖度：shaCoverage() 统计全部 Release 的 .apk 附件与已得指纹 →「最新 v6.10.1（装 v6.11.1） · 指纹 23/23」",
+    "附件弹窗给完整指纹：apkMenu() body 显示 64 位 SHA-256，并给「复制指纹」按钮",
+    "本机包自算指纹：fillOwnSha() 用 ApplicationInfo.sourceDir 走 shaFile() 现算，缺则补进缓存",
+    "状态行过长截断：6.11.0 的串被 ellipsize，改短为「最新 vX（装 vY）· 指纹 N/M」一行完整",
+    "数据侧：release-index.json 由 2 条全量回填到 23 条（有 .sha256 附件就直读，没有就流式下载现算）；不再收录 CI 误挂的旧包",
+    "链路修：apk.yml 上传由 dist/macang-v*.apk 通配改为只挂本次 dist/macang-v${TAG#v}.apk，清理 10 个 Release 上误挂的 v5.40.11 并在其自身 Release 上原样恢复"
   ],
   "release": "https://github.com/A-9420/zh-github/releases/tag/v6.11.1",
-  "url": "https://github.com/A-9420/zh-github/releases/tag/v6.7.0",
-  "apk_cdn": "https://aka.doubaocdn.com/s/BGnx21uNrE",
-  "release_asset": "https://github.com/A-9420/zh-github/releases/download/v6.11.1/macang-v6.11.1.apk"
+  "native": true
 }
