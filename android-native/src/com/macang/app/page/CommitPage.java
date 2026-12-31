@@ -181,6 +181,27 @@ public class CommitPage extends Page {
                         }
                     };
                     fg.add(openFile);
+                    // v6.12.17：复制该文件在这一提交下的下载直链（raw 带 ref）
+                    RowItem linkRow = new RowItem(c);
+                    linkRow.set("", "复制 " + name + " 在这个提交的下载直链",
+                            "raw.githubusercontent.com/<repo>/<ref>/<path>，粘到浏览器就是当时那版");
+                    linkRow.setIcon("link");
+                    linkRow.right = "复制";
+                    linkRow.subLines(2);
+                    linkRow.divider = false;
+                    linkRow.onRow = new RowItem.OnRow() {
+                        public void onRow(RowItem it) {
+                            String sha3 = Json.str(commit, "sha");
+                            String p3 = Json.str(f, "filename");
+                            String u = "https://raw.githubusercontent.com/" + full + "/"
+                                    + (sha3.length() > 0 ? sha3 : "HEAD") + "/" + p3;
+                            android.content.ClipboardManager cm =
+                                    (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-raw", u));
+                            host.toast("直链已复制");
+                        }
+                    };
+                    fg.add(linkRow);
                     java.util.List<String> lines = com.macang.app.core.Patch.hunks(patch, 8);
                     for (String ln : lines) {
                         RowItem hr = new RowItem(c);
