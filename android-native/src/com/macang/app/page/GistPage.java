@@ -121,6 +121,42 @@ public class GistPage extends Page {
         }
         col.addView(list, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.19：两个复制入口 —— gist 主页给人和工具，raw 给 curl/wget
+        GroupCard cp = new GroupCard(c);
+        cp.title("", -1, false, false);
+        cp.head.setVisibility(View.GONE);
+        RowItem g1 = new RowItem(c);
+        g1.set("", "复制 gist 链接", "https://gist.github.com/" + id);
+        g1.setIcon("link");
+        g1.right = "复制";
+        g1.subLines(2);
+        g1.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-gist", "https://gist.github.com/" + id));
+                host.toast("gist 链接已复制");
+            }
+        };
+        cp.add(g1);
+        RowItem g2 = new RowItem(c);
+        final String rawUrl = "https://gist.githubusercontent.com/" + id + "/raw/" + android.net.Uri.encode(sel);
+        g2.set("", "复制这个文件的 raw 链接", rawUrl);
+        g2.setIcon("download");
+        g2.right = "复制";
+        g2.subLines(2);
+        g2.divider = false;
+        g2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-raw", rawUrl));
+                host.toast("raw 链接已复制");
+            }
+        };
+        cp.add(g2);
+        col.addView(cp, new LinearLayout.LayoutParams(-1, -2));
+
         Map<String, Object> cur = Json.obj(files.get(sel));
         String content = Json.str(cur, "content");
         if (content.length() == 0) {
