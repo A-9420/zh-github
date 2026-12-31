@@ -83,11 +83,12 @@ public class OrgPeoplePage extends Page {
                     r.set("", name.length() > 0 ? name : slug,
                             (desc.length() > 0 ? desc : "（无说明）") + (perm.length() > 0 ? "　·　" + perm : ""));
                     r.setIcon("org");
-                    r.right = "网页版";
+                    r.right = "看";
                     r.subLines(2);
                     r.onRow = new RowItem.OnRow() {
+                        // v6.12.21：团队成员原生化（/orgs/{org}/teams/{slug}/members）
                         public void onRow(RowItem it) {
-                            host.openWeb("#/ghx/org/" + org + "/teams/" + slug);
+                            host.open(new TeamPage(host, org, slug), false);
                         }
                     };
                     g.add(r);
