@@ -43,6 +43,13 @@ public class NewIssuePage extends Page {
 
     public String path() { return "#/ghx/repo/" + full + "/newissue"; }
 
+    /** v6.12.16：标题+正文存本机草稿，任一为空时只在正文有内容才存，避免攒空记录 */
+    private void saveDraft() {
+        if (titleE == null || bodyE == null) return;
+        com.macang.app.core.Drafts.save(com.macang.app.core.Drafts.ISSUE, full,
+                titleE.getText().toString(), bodyE.getText().toString());
+    }
+
     public View build() {
         Context c = host;
         ScrollView sv = Ui.scroll(c);
@@ -58,6 +65,17 @@ public class NewIssuePage extends Page {
 
         col.addView(Ui.label(c, th, "正文（可选，纯文本 / Markdown 源码）"), new LinearLayout.LayoutParams(-1, -2));
         bodyE = Ui.editMulti(c, th, "复现步骤、期望结果、实际结果", 6);
+        // v6.12.16：断网 / 切页不丢稿
+        com.macang.app.core.Drafts.D d0 =
+                com.macang.app.core.Drafts.get(com.macang.app.core.Drafts.ISSUE, full);
+        if (d0 != null) { titleE.setText(d0.title); bodyE.setText(d0.body); }
+        android.text.TextWatcher dw = new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s2, int a, int b2, int d2) { }
+            public void onTextChanged(CharSequence s2, int a, int b2, int d2) { }
+            public void afterTextChanged(android.text.Editable e2) { saveDraft(); }
+        };
+        titleE.addTextChangedListener(dw);
+        bodyE.addTextChangedListener(dw);
         col.addView(bodyE, new LinearLayout.LayoutParams(-1, -2));
 
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
@@ -101,6 +119,7 @@ public class NewIssuePage extends Page {
                 busy = false;
                 int num = Json.i(item, "number", 0);
                 host.toast("已创建 #" + num);
+                com.macang.app.core.Drafts.remove(com.macang.app.core.Drafts.ISSUE, full);
                 host.goBack();
                 if (num > 0) host.open(new IssuePage(host, full, num), false);
             }
