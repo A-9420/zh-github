@@ -39,6 +39,8 @@ public class NotifyDetailPage extends Page {
     // v6.12.16：单条线程订阅（PUT/DELETE /notifications/threads/{id}/subscription）
     private boolean thBusy = false;
     private String thNote = "";
+    // v6.12.20：线程内直接回复（不必先跳实体页再滚到底下的评论框）
+    private boolean repBusy = false, replied = false;
 
     public NotifyDetailPage(NativeActivity h, String id) {
         super(h);
@@ -76,13 +78,13 @@ public class NotifyDetailPage extends Page {
 
         Map<String, Object> sub = Json.obj(data.get("subject"));
         Map<String, Object> rep = Json.obj(data.get("repository"));
-        String full = Json.str(rep, "full_name");
+        final String full = Json.str(rep, "full_name");
         String title = Json.str(sub, "title");
         String type = Json.str(sub, "type");
         String reason = reasonOf(Json.str(data, "reason"));
         String updated = Json.str(data, "updated_at");
         String lastRead = Json.str(data, "last_read_at");
-        int num = parseNum(Json.str(sub, "url"));
+        final int num = parseNum(Json.str(sub, "url"));
 
         GroupCard info = new GroupCard(c);
         info.title("", -1, false, false);
@@ -129,6 +131,23 @@ public class NotifyDetailPage extends Page {
             };
             // 内部已经是原生 hash，走的仍是同一个单点路由，不会被甩回网页版
             ops.add(open);
+        }
+
+        // v6.12.20：通知来自 issue / PR 时，允许就在这条线程里回一句
+        // （PR 的评论也走 /issues/{n}/comments —— GitHub 里 PR 就是 issue）
+        if (full.length() > 0 && num > 0 && ("Issue".equals(type) || "PullRequest".equals(type))) {
+            RowItem rep2 = new RowItem(c);
+            rep2.set("", repBusy ? "发送中…" : (replied ? "已在这条线程里回复" : "在这条线程里回复"),
+                    (replied ? "回复已发出 · 点这里可以再发一条"
+                            : "直接回这条 " + typeCn(type) + "，不用先跳进去再滚到底")
+                            + "　·　#" + num + "　·　" + full);
+            rep2.setIcon("issue");
+            rep2.right = replied ? "再回" : "回复";
+            rep2.subLines(2);
+            rep2.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) { replyHere(full, num); }
+            };
+            ops.add(rep2);
         }
 
         RowItem read = new RowItem(c);
@@ -368,6 +387,39 @@ public class NotifyDetailPage extends Page {
         return "bell";
     }
 
+    /** v6.12.20：线程内回复 —— 弹一个多行输入框，发完刷新本页（不跳走） */
+    private void replyHere(final String full, final int num) {
+        if (repBusy) { host.toast("上一条还在发"); return; }
+        final android.widget.EditText e = Ui.editMulti(host, th, "回这条线程（纯文本 / Markdown 源码）", 4);
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(host);
+        b.setTitle("回复 #" + num);
+        b.setView(e);
+        b.setNegativeButton("取消", null);
+        b.setPositiveButton("发送", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                String body = e.getText().toString().trim();
+                if (body.length() == 0) { host.toast("回复不能为空"); return; }
+                repBusy = true;
+                host.rebuild();
+                GhApi.addComment(full, num, body, new GhApi.ObjCb() {
+                    public void ok(Map<String, Object> item, boolean fromCache) {
+                        repBusy = false;
+                        replied = true;
+                        host.toast("回复已发出");
+                        host.rebuild();
+                    }
+
+                    public void fail(int code, String msg) {
+                        repBusy = false;
+                        host.toast("发送失败：" + GhApi.errText(code, msg));
+                        host.rebuild();
+                    }
+                });
+            }
+        });
+        b.show();
+    }
+
     private static String reasonOf(String k) {
         if ("mention".equals(k)) return "有人 @ 你";
         if ("review_requested".equals(k)) return "请你 review";
@@ -501,12 +553,12 @@ public class NotifyDetailPage extends Page {
 
     /** v6.12.10：读仓库级订阅（200 有对象；404 = 没订阅过这个仓库） */
     private void loadRepoSub(final String full) {
-        if (rpBusy || full.length() == 0) return;
-        rpBusy = true;
+        if (repBusy || full.length() == 0) return;
+        repBusy = true;
         host.rebuild();
         GhApi.subscription(full, new com.macang.app.core.Http.Cb() {
             public void done(com.macang.app.core.Http.Resp r) {
-                rpBusy = false;
+                repBusy = false;
                 if (r.ok()) {
                     Map<String, Object> o = Json.obj(Json.parse(r.body));
                     rpSub = Json.bool(o, "subscribed", false);
@@ -527,12 +579,12 @@ public class NotifyDetailPage extends Page {
 
     /** v6.12.10：静音 / 取消静音整个仓库（PUT /repos/{full}/subscription, ignored） */
     private void doRepoMute(final String full, final boolean want) {
-        if (rpBusy) return;
-        rpBusy = true;
+        if (repBusy) return;
+        repBusy = true;
         host.rebuild();
         GhApi.muteRepo(full, want, new com.macang.app.core.Http.Cb() {
             public void done(com.macang.app.core.Http.Resp r) {
-                rpBusy = false;
+                repBusy = false;
                 if (r.ok()) {
                     rpIgnored = want;
                     rpSub = true;                 // 能写 ignored 就说明订阅层存在
@@ -548,12 +600,12 @@ public class NotifyDetailPage extends Page {
 
     /** v6.12.10：退订整个仓库（204 成功 / 404 本来就没订阅，都算成功） */
     private void doRepoUnsub(final String full) {
-        if (rpBusy) return;
-        rpBusy = true;
+        if (repBusy) return;
+        repBusy = true;
         host.rebuild();
         GhApi.unsubscribeRepo(full, new com.macang.app.core.Http.Cb() {
             public void done(com.macang.app.core.Http.Resp r) {
-                rpBusy = false;
+                repBusy = false;
                 if (r.ok() || r.code == 404) {
                     rpSub = false;
                     rpIgnored = false;
@@ -577,7 +629,7 @@ public class NotifyDetailPage extends Page {
                 busy = false;
                 data = item;
                 String f2 = Json.str(Json.obj(item.get("repository")), "full_name");
-                if (!rpKnown && !rpBusy && f2.length() > 0) loadRepoSub(f2);
+                if (!rpKnown && !repBusy && f2.length() > 0) loadRepoSub(f2);
                 host.rebuild();
             }
 
