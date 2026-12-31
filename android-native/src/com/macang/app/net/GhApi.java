@@ -303,7 +303,18 @@ public final class GhApi {
 
     /** 仓库内代码搜索（搜索接口 items 包装；结果只给路径，正文看网页版） */
     public static void codeSearch(String kw, String full, final ListCb cb) {
-        String url = API + "/search/code?q=" + q(kw + " repo:" + full) + "&per_page=50";
+        codeSearch(kw, full, "", cb);
+    }
+
+    /**
+     * v6.12.10：代码搜索加路径过滤（`path:` 限定符，和网页版「In this path」同语义）。
+     * 注意 path 是**子串前缀匹配**，不是 glob；仓库里没有该路径时 GitHub 直接返回 0 条（不是报错）。
+     */
+    public static void codeSearch(String kw, String full, String path, final ListCb cb) {
+        String k = kw == null ? "" : kw.trim();
+        String p2 = path == null ? "" : path.trim().replaceAll("^/+", "").replaceAll("/+$", "");
+        String query = k + " repo:" + full + (p2.length() > 0 ? " path:" + p2 : "");
+        String url = API + "/search/code?q=" + q(query) + "&per_page=50";
         Http.get(url, tok(), 30000, new Http.Cb() {
             public void done(Http.Resp r) {
                 noteRate(r);
@@ -771,6 +782,45 @@ public final class GhApi {
     public static void deleteThreadSubscription(String id, final Http.Cb cb) {
         Http.req("DELETE", API + "/notifications/threads/" + q(id) + "/subscription", tok(), null,
                 null, 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /* ---------- v6.12.10：问题时间线 / 仓库级通知静音与退订 ---------- */
+
+    /**
+     * 问题 / 合并请求的时间线（GET /issues/{n}/timeline）：评论与事件按发生顺序混在一条流里。
+     * 评论接口只给评论，看不到「什么时候被关的、谁加了标签、谁被指派」—— 这些都在 timeline 里。
+     * 该接口曾需 preview 头，现在 GA，但加上不影响兼容。
+     */
+    public static void timeline(String full, int num, final int page, final ListCb cb) {
+        String url = API + "/repos/" + full + "/issues/" + num + "/timeline?per_page=50&page=" + page;
+        Http.req("GET", url, tok(), null, "application/vnd.github+json", 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(toList(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /**
+     * 仓库级通知静音（PUT /repos/{full}/subscription，ignored=true/false）。
+     * 注意与「订阅仓库动态」是同一接口的不同字段：subscribed 管订阅，ignored 管是否静音。
+     */
+    public static void muteRepo(String full, boolean ignored, final Http.Cb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("ignored", ignored);
+        Http.req("PUT", API + "/repos/" + full + "/subscription", tok(), Json.write(b),
+                "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) { noteRate(r); cb.done(r); }
+        });
+    }
+
+    /** 退订整个仓库（DELETE /repos/{full}/subscription）：204 成功 / 404 本来就没订阅 */
+    public static void unsubscribeRepo(String full, final Http.Cb cb) {
+        Http.req("DELETE", API + "/repos/" + full + "/subscription", tok(), null, null, 20000,
+                new Http.Cb() {
             public void done(Http.Resp r) { noteRate(r); cb.done(r); }
         });
     }
