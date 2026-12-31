@@ -56,6 +56,28 @@ if [ -z "$KS" ]; then
   [ -n "$KS" ] || KS="$TC/debug.keystore"
 fi
 
+# v6.12.29 前置闸：签名库必须在、口令必须给、指纹必须打出来。
+# 教训：v6.12.27 的库放在 /tmp，机器清理后私钥不可复得，v6.12.28 被迫轮换证书、老用户只能卸载重装。
+# 现在缺库/缺口令直接退出（rc=2），不再悄悄回落到调试证书去签发布包。
+if [ "$SIGN" = "1" ] && [ -n "$KS" ]; then
+  if [ ! -f "$KS" ]; then
+    echo "[preflight] 找不到签名库: $KS" >&2
+    echo "[preflight] 发布包不接受调试证书兜底；请把库放到项目私有位置（如 keys/macang-release.ks，600 权限、不入库）后用 --ks 指定" >&2
+    exit 2
+  fi
+  if [ -z "$KS_PASS" ]; then
+    echo "[preflight] 未设置 KS_PASS（签名库口令），拒绝继续" >&2
+    exit 2
+  fi
+  _fp=$(keytool -list -v -keystore "$KS" -storepass "$KS_PASS" 2>/dev/null | sed -n 's/.*SHA256: *//p' | head -1 | tr -d '\r')
+  if [ -z "$_fp" ]; then
+    echo "[preflight] 用 KS_PASS 打不开签名库（口令错或库损坏）: $KS" >&2
+    exit 2
+  fi
+  echo "[preflight] 签名库 OK: $KS"
+  echo "[preflight] 证书 SHA-256: $_fp"
+fi
+
 [ -d "$PROJ" ] || { echo "项目目录不存在: $PROJ" >&2; exit 2; }
 PROJ=$(cd "$PROJ" && pwd)
 OUT=${OUT:-$PROJ/build/app-release.apk}
