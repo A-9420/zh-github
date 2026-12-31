@@ -188,6 +188,25 @@ public class SettingsPage extends Page {
         other.add(m2);
         col.addView(other, new LinearLayout.LayoutParams(-1, -2));
 
+        // v6.12.16：离线草稿箱入口（写了一半的评论 / 议题不会因为切页或断网丢掉）
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "草稿"), new LinearLayout.LayoutParams(-1, -2));
+        GroupCard dg = new GroupCard(c);
+        dg.title("", -1, false, false);
+        dg.head.setVisibility(View.GONE);
+        RowItem dr = new RowItem(c);
+        int dcount = com.macang.app.core.Drafts.count();
+        dr.set("", "离线草稿箱", dcount == 0 ? "还没有草稿；写评论、建议题时自动存本机"
+                : dcount + " 条待续写，只在本机，不上传");
+        dr.setIcon("box");
+        dr.right = "打开";
+        dr.subLines(2);
+        dr.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new DraftsPage(host), false); }
+        };
+        dg.add(dr);
+        col.addView(dg, new LinearLayout.LayoutParams(-1, -2));
+
         RowItem note = new RowItem(c);
         note.set("", "说明", "以上开关同时写入与网页版相同的存储键，两端口径一致；展开态不做持久化，始终保持默认收起。");
         note.arrow = false;
