@@ -60,6 +60,102 @@ public class MainActivity extends Activity {
     private String curTheme = "light";
     private String pendingJs = null;     // 页面加载完后要执行的 JS（分享/深链）
     private volatile boolean pageReady = false;   // 页面是否已加载完（未完成时 JS 会静默丢弃）
+    private android.widget.FrameLayout shell;     // 只装 WebView 与兜底页
+    private android.widget.LinearLayout fallback; // v6.12.25：网页壳白屏时的原生出口
+
+    /**
+     * v6.12.25 白屏守卫。
+     * 实测现象：H5 壳在未登录 / 存储被清后停在纯白，里外没有任何提示，
+     * 用户唯一能做的是把整页划来划去看有没有东西。这里在页面加载完 3 秒后量一次
+     * body 文本长度，低于阈值就换成原生兜底页 —— 判断只看渲染结果，不猜原因。
+     */
+    private void armBlankGuard() {
+        if (web == null) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            public void run() {
+                if (web == null || fallback == null) return;
+                try {
+                    web.evaluateJavascript("(function(){try{var b=document.body;"
+                            + "if(!b)return 0;return (b.innerText||'').trim().length;}catch(e){return 0;}})()",
+                            new ValueCallback<String>() {
+                                public void onReceiveValue(String val) {
+                                    int n = 0;
+                                    try {
+                                        String t = val == null ? "" : val.replace("\"", "").trim();
+                                        n = Integer.parseInt(t);
+                                    } catch (Throwable ignored) {
+                                    }
+                                    if (n < 20) showFallback("网页壳渲染出来是空的（正文 " + n + " 字）");
+                                }
+                            });
+                } catch (Throwable ignored) {
+                }
+            }
+        }, 3000);
+    }
+
+    private void showFallback(final String why) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (fallback == null) return;
+                android.widget.TextView sub = (android.widget.TextView) fallback.getTag();
+                if (sub != null) sub.setText(why + "。原生界面不受影响，可以直接进。");
+                fallback.setVisibility(android.view.View.VISIBLE);
+                fallback.bringToFront();
+            }
+        });
+    }
+
+    private android.view.View buildFallback() {
+        fallback = new android.widget.LinearLayout(this);
+        fallback.setOrientation(android.widget.LinearLayout.VERTICAL);
+        fallback.setBackgroundColor(0xFFF6F8FA);
+        fallback.setGravity(android.view.Gravity.CENTER);
+        fallback.setPadding(dp(24), dp(24), dp(24), dp(24));
+        fallback.setVisibility(android.view.View.GONE);
+
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText("网页壳没渲染出来");
+        t.setTextSize(17);
+        t.setTextColor(0xFF1F2328);
+        t.setGravity(android.view.Gravity.CENTER);
+        fallback.addView(t);
+
+        android.widget.TextView sub = new android.widget.TextView(this);
+        sub.setText("原生界面不受影响，可以直接进。");
+        sub.setTextSize(13);
+        sub.setTextColor(0xFF656D76);
+        sub.setGravity(android.view.Gravity.CENTER);
+        sub.setPadding(0, dp(8), 0, dp(16));
+        fallback.addView(sub);
+        fallback.setTag(sub);
+
+        android.widget.Button go = new android.widget.Button(this);
+        go.setText("进入原生界面");
+        go.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) {
+                startActivity(new Intent(MainActivity.this, NativeActivity.class));
+                finish();
+            }
+        });
+        fallback.addView(go);
+
+        android.widget.Button retry = new android.widget.Button(this);
+        retry.setText("重试网页壳");
+        retry.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) {
+                if (fallback != null) fallback.setVisibility(android.view.View.GONE);
+                pageReady = false;
+                try { web.reload(); } catch (Throwable ignored) {}
+            }
+        });
+        fallback.addView(retry);
+        return fallback;
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
     static final String CRASH_FILE = "crash.log";
 
     @Override
@@ -164,11 +260,23 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {
                 }
                 flushPending();
+                // v6.12.25：白屏守卫（真机实测：H5 壳没登录态时停在纯白，用户只能看到一片白）
+                armBlankGuard();
+            }
+
+            @Override
+            public void onReceivedError(WebView v, int code, String desc, String failingUrl) {
+                // 连内置静态服务都没起来时，别再让用户对着白屏猜
+                if (failingUrl != null && failingUrl.indexOf("127.0.0.1") >= 0) showFallback("内置网页服务没回内容（" + desc + "）");
             }
         });
 
-        setContentView(web, new ViewGroup.LayoutParams(
+        shell = new android.widget.FrameLayout(this);
+        shell.addView(web, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        shell.addView(buildFallback(), new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(shell);
         web.loadUrl("http://127.0.0.1:" + server.port + "/index.html");
         handleIntent(getIntent());
     }
@@ -431,6 +539,18 @@ public class MainActivity extends Activity {
         private String shown = "";
         private File shareFile;
         private String shareMime = "application/octet-stream";
+
+        /* v6.12.25：把原生版本号给网页用。
+           以前网页自己写死 APP_VER='5.40.11'，于是原生已是 6.x，网页还自报 5.40.11
+           并据此弹「发现新版本」——同一个 App 里两个版本号，用户只会以为更新没生效。 */
+        @JavascriptInterface
+        public String versionName() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Throwable e) {
+                return "";
+            }
+        }
 
         /* v5.40：清 WebView 资源缓存（头像、附件图、字体、CSS）。
            网页侧 refreshNow 在清完 localStorage 后调这里，不下线登录态、不动 Cookie。
