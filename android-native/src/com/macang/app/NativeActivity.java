@@ -202,6 +202,7 @@ public class NativeActivity extends Activity {
         nav.setVisibility(p instanceof LoginPage ? View.GONE : View.VISIBLE);
         nav.setCurrent(curTab);
         syncNetBanner();
+        com.macang.app.core.Trace.set(p);   // v6.12.26：崩溃现场要知道停在哪一页
         recordPath(p);
         try { p.onShown(); } catch (Throwable ignored) { }
     }
@@ -221,6 +222,7 @@ public class NativeActivity extends Activity {
     public void rebuild() {
         Page p = stack.isEmpty() ? null : stack.get(stack.size() - 1);
         if (p == null) return;
+        com.macang.app.core.Trace.set(p);
         content.removeAllViews();
         View v = p.build();
         if (v == null) return;
