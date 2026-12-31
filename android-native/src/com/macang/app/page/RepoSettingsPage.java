@@ -50,7 +50,8 @@ public class RepoSettingsPage extends Page {
     public String path() { return "#/ghx/repo/" + full + "/settings"; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { repo = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); repo = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -63,7 +64,7 @@ public class RepoSettingsPage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (repo == null) {
-            if (err.length() == 0 && !busy) load();
+            if (err.length() == 0 && !busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取仓库设置…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -144,12 +145,13 @@ public class RepoSettingsPage extends Page {
         col.addView(danger, new LinearLayout.LayoutParams(-1, -2));
 
         RowItem del = new RowItem(c);
-        del.set("", "删除仓库", "不可恢复，只提供网页版入口，避免误触");
+        del.set("", "删除仓库（危险区）", "不可恢复 · 原生实现，需手输完整仓库名二次确认");
         del.setIcon("close");
+        del.danger = true;
         del.arrow = true;
         del.subLines(1);
         del.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/settings"); }
+            public void onRow(RowItem it) { host.open(new RepoDangerPage(host, full), false); }
         };
         GroupCard delCard = new GroupCard(c);
         delCard.title("", -1, false, false);
