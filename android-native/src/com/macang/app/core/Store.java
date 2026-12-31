@@ -25,6 +25,8 @@ public final class Store {
 
     public String s(String k, String def) { return sp.getString(k, def); }
     public void set(String k, String v) { sp.edit().putString(k, v).apply(); }
+    /** v6.12.30：布尔开关（调试区解锁、一次性标记）统一走这里，别再借 set(String) 塞 "1" */
+    public void setBool(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
     public boolean b(String k, boolean def) { return sp.getBoolean(k, def); }
     public void setB(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
     public int i(String k, int def) { return sp.getInt(k, def); }
