@@ -108,6 +108,15 @@ public class UserPage extends Page {
             public void onRow(RowItem it) { host.openWeb("#/ghx/user/" + login); }
         };
         acts.add(web);
+
+        RowItem ev = new RowItem(c);            // v6.12.2：最近动态原生（推送/点星/建仓/发版/提问题）
+        ev.set("", "最近动态", "推送、点星、建仓、发版、提问题");
+        ev.setIcon("bolt");
+        ev.right = "查看";
+        ev.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) { host.open(new EventsPage(host, login), false); }
+        };
+        acts.add(ev);
         col.addView(acts, new LinearLayout.LayoutParams(-1, -2));
 
         TextView rt = Ui.label(c, th, reposBusy && repos.isEmpty() ? "正在取他的仓库…"
