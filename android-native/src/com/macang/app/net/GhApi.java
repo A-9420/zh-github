@@ -567,6 +567,96 @@ public final class GhApi {
                 "cmtsa:" + full + ":" + a + ":" + page, 60000, cb);
     }
 
+    /**
+     * v6.12.15：改议题/PR 的标签（PUT /repos/{full}/issues/{n}/labels）。
+     * 这条接口是「全量替换」语义——送什么就是最终标签集合，不是追加，所以调用方必须把勾选后的完整列表送来。
+     */
+    public static void setLabels(String full, int num, java.util.List<String> labels, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("labels", labels);
+        Http.req("PUT", API + "/repos/" + full + "/issues/" + num + "/labels", tok(), Json.write(b),
+                "application/vnd.github+json", 25000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /** v6.12.15：加一个指派（POST /issues/{n}/assignees，只送一个人，避免一次错加一串） */
+    public static void addAssignee(String full, int num, String login, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        java.util.List<String> one = new java.util.ArrayList<String>();
+        one.add(login);
+        b.put("assignees", one);
+        Http.req("POST", API + "/repos/" + full + "/issues/" + num + "/assignees", tok(), Json.write(b),
+                "application/vnd.github+json", 25000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /**
+     * v6.12.15：去掉一个指派（DELETE /issues/{n}/assignees，body 里带被移除的人）。
+     * DELETE 带 body 在部分代理下会被吃掉，所以失败时由页面明确提示「移除没生效」，不谎报成功。
+     */
+    public static void removeAssignee(String full, int num, String login, final ObjCb cb) {
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        java.util.List<String> one = new java.util.ArrayList<String>();
+        one.add(login);
+        b.put("assignees", one);
+        Http.req("DELETE", API + "/repos/" + full + "/issues/" + num + "/assignees", tok(), Json.write(b),
+                "application/vnd.github+json", 25000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(Json.obj(Json.parse(r.body)), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /**
+     * v6.12.15：通知真按「参与」筛（`participating=true` 由接口下发）。
+     * 注意 `/notifications` 只有 all / participating / since / before，**没有 assigned**——「指派给我的」
+     * 属于 issue 搜索的语义（`/issues?filter=assigned`），所以那档在通知页只给入口，不假称能筛。
+     */
+    public static void notifications(final boolean all, final boolean onlyParticipating, final ListCb cb) {
+        String url = API + "/notifications?all=" + all + "&per_page=50"
+                + (onlyParticipating ? "&participating=true" : "");
+        Http.get(url, tok(), 30000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (r.ok()) cb.ok(toList(r.body), false);
+                else cb.fail(r.code, errText(r.code, r.msg()));
+            }
+        });
+    }
+
+    /**
+     * v6.12.15：令牌自检。GET /user 拿 login，同时从响应头 `x-oauth-scopes` 读授权范围。
+     * 令牌是 classic PAT 才有这个头；细粒度 token 不返回 scopes，此时如实说「读不到范围」而不是猜。
+     */
+    public static void tokenCheck(final ObjCb cb) {
+        Http.req("GET", API + "/user", tok(), null, "application/vnd.github+json", 20000, new Http.Cb() {
+            public void done(Http.Resp r) {
+                noteRate(r);
+                if (!r.ok()) { cb.fail(r.code, errText(r.code, r.msg())); return; }
+                Map<String, Object> m = Json.obj(Json.parse(r.body));
+                String scopes = r.head.get("x-oauth-scopes");
+                m.put("_scopes", scopes == null ? "" : scopes);
+                String type = r.head.get("x-oauth-client-id");
+                m.put("_clientId", type == null ? "" : type);
+                String limit = r.head.get("x-ratelimit-limit");
+                m.put("_limit", limit == null ? "" : limit);
+                cb.ok(m, false);
+            }
+        });
+    }
+
     /** 删除 Release 附件（DELETE /repos/{full}/releases/assets/{id}） */
     public static void deleteAsset(String full, long assetId, final Http.Cb cb) {
         Http.req("DELETE", API + "/repos/" + full + "/releases/assets/" + assetId, tok(), null,
