@@ -31,6 +31,8 @@ public class CommitPage extends Page {
     private Map<String, Object> commit;
     private boolean busy = false;
     private String err = "";
+    // v6.12.10：文件行可展开「改动行号区间」（解析 patch 的 @@ 头，不渲染 diff）
+    private final java.util.HashSet<String> openFiles = new java.util.HashSet<String>();
 
     public CommitPage(NativeActivity h, String full, String sha) {
         super(h);
@@ -41,6 +43,8 @@ public class CommitPage extends Page {
     public String title() { return sha.length() >= 7 ? "提交 " + sha.substring(0, 7) : "提交"; }
 
     public String subtitle() { return full; }
+
+    public String path() { return "#/ghx/repo/" + full + "/commit/" + sha; }
 
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
@@ -137,17 +141,51 @@ public class CommitPage extends Page {
             fg.title("改了哪些文件", fl.size(), false, true);
             fg.head.setVisibility(View.GONE);
             for (Object o : fl) {
-                Map<String, Object> f = Json.obj(o);
+                final Map<String, Object> f = Json.obj(o);
                 String name = Json.str(f, "filename");
                 String st2 = Json.str(f, "status");
                 String stText = "added".equals(st2) ? "新增" : ("removed".equals(st2) ? "删除"
                         : ("renamed".equals(st2) ? "改名" : "修改"));
+                String patch = Json.str(f, "patch");
+                int hunks = com.macang.app.core.Patch.count(patch);
+                boolean open = openFiles.contains(name);
                 RowItem r = new RowItem(c);
-                r.set("", name, stText + "　+" + Json.i(f, "additions", 0) + "  -" + Json.i(f, "deletions", 0));
+                r.set("", name, stText + "　+" + Json.i(f, "additions", 0) + "  -" + Json.i(f, "deletions", 0)
+                        + (patch.length() == 0 ? "　·　二进制或过大，内容看网页版" : "　·　" + hunks + " 处改动"));
                 r.setIcon("code");
-                r.arrow = false;
+                r.right = patch.length() == 0 ? "网页版" : (open ? "收起" : "行号");
                 r.subLines(1);
+                r.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) {
+                        String p2 = Json.str(f, "patch");
+                        String nm = Json.str(f, "filename");
+                        if (p2.length() == 0) { host.toast("这个文件没有 patch（二进制或太大），去网页版看"); return; }
+                        if (openFiles.contains(nm)) openFiles.remove(nm); else openFiles.add(nm);
+                        host.rebuild();
+                    }
+                };
                 fg.add(r);
+                if (open) {
+                    java.util.List<String> lines = com.macang.app.core.Patch.hunks(patch, 8);
+                    for (String ln : lines) {
+                        RowItem hr = new RowItem(c);
+                        hr.set("", "　" + ln, "");
+                        hr.setIcon("code");
+                        hr.arrow = false;
+                        hr.subLines(1);
+                        hr.divider = false;
+                        fg.add(hr);
+                    }
+                    if (hunks > 8) {
+                        RowItem hr = new RowItem(c);
+                        hr.set("", "　还有 " + (hunks - 8) + " 处没列出", "完整 diff 在网页版");
+                        hr.setIcon("globe");
+                        hr.arrow = false;
+                        hr.subLines(1);
+                        hr.divider = false;
+                        fg.add(hr);
+                    }
+                }
             }
             col.addView(fg, new LinearLayout.LayoutParams(-1, -2));
         }
