@@ -545,36 +545,64 @@ public class SettingsPage extends Page {
             };
             dev.add(dm1);
 
-            java.io.File cf = new java.io.File(host.getFilesDir(), com.macang.app.MainActivity.CRASH_FILE);
-            long csz = cf.exists() ? cf.length() : 0;
+            long csz = com.macang.app.core.CrashLog.size(host);
             RowItem dm2 = new RowItem(c);
             dm2.set("", "崩溃日志", csz == 0 ? "还没有崩溃记录"
-                    : "crash.log " + csz + " 字节，点行复制全文（版本 / 路由 / 页面 / 最近请求 / 堆栈）");
+                    : "crash.log " + csz + " 字节，点行看全文（时间 / 版本+code / 机型 / 系统 / 线程 / 路由·页面·最近请求 / 堆栈）");
             dm2.setIcon("info");
-            dm2.right = csz == 0 ? "" : "复制";
+            dm2.right = csz == 0 ? "" : "查看";
             dm2.subLines(2);
             dm2.onRow = new RowItem.OnRow() {
                 public void onRow(RowItem it) {
-                    java.io.File f2 = new java.io.File(host.getFilesDir(), com.macang.app.MainActivity.CRASH_FILE);
-                    if (!f2.exists()) { host.toast("还没有崩溃记录"); return; }
-                    try {
-                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                        java.io.FileInputStream fi = new java.io.FileInputStream(f2);
-                        byte[] buf = new byte[4096];
-                        int n;
-                        while ((n = fi.read(buf)) > 0) bo.write(buf, 0, n);
-                        fi.close();
-                        String txt = new String(bo.toByteArray(), "UTF-8");
-                        android.content.ClipboardManager cm =
-                                (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-crash", txt));
-                        host.toast("崩溃日志已复制（" + txt.length() + " 字）");
-                    } catch (Throwable e) {
-                        host.toast("读取失败：" + e.getMessage());
-                    }
+                    // v6.12.27（D9/T25）：点行进详情页看全文（以前只能复制，手机上读不到内容）
+                    host.open(new com.macang.app.page.CrashLogPage(host), false);
                 }
             };
             dev.add(dm2);
+
+            // v6.12.27（T22）：造一次可控崩溃，让崩溃头六要素真的被写出来（以前只验到入口）
+            RowItem dm4 = new RowItem(c);
+            dm4.set("", "故意崩一次", "在后台线程抛一个异常，写完崩溃日志后 App 会退出。重进「外观与主题」即可读崩溃日志；只用于核对崩溃头字段");
+            dm4.setIcon("bolt");
+            dm4.right = "执行";
+            dm4.subLines(2);
+            dm4.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    host.toast("3 秒后崩，重进「外观与主题」看崩溃日志");
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                        public void run() {
+                            Thread t = new Thread(new Runnable() {
+                                public void run() {
+                                    throw new IllegalStateException("[v6.12.27 调试] 故意崩一次：用于核对崩溃头六要素");
+                                }
+                            }, "macang-dev-crash");
+                            t.start();
+                        }
+                    }, 3000);
+                }
+            };
+            dev.add(dm4);
+
+            // v6.12.27（T21）：网页壳白屏守卫的「真触发」开关
+            boolean brk = dst.b(com.macang.app.MainActivity.BREAK_KEY, false);
+            RowItem dm5 = new RowItem(c);
+            dm5.set("", "打断网页壳服务", brk ? "已打断：进网页壳应看到原生兜底页，点「重试网页壳」会恢复"
+                    : "打开后重进网页壳拿不到页面，用来验白屏守卫真的会兜底（只影响内置静态服务）");
+            dm5.setIcon("info");
+            dm5.setRole("toggle");
+            dm5.setToggle(brk);
+            dm5.right = brk ? "已开" : "已关";
+            dm5.subLines(2);
+            dm5.onRow = new RowItem.OnRow() {
+                public void onRow(RowItem it) {
+                    com.macang.app.core.Store s5 = com.macang.app.core.Store.get(host);
+                    boolean next = !com.macang.app.core.Store.get(host).b(com.macang.app.MainActivity.BREAK_KEY, false);
+                    s5.setB(com.macang.app.MainActivity.BREAK_KEY, next);
+                    host.toast(next ? "已开：重进网页壳会白屏，守卫应兜住" : "已关：网页壳恢复正常");
+                    host.rebuild();
+                }
+            };
+            dev.add(dm5);
 
             RowItem dm3 = new RowItem(c);
             dm3.set("", "关闭调试开关", "隐藏这一组，需要时再连点「关于」5 次");
@@ -586,6 +614,7 @@ public class SettingsPage extends Page {
                     com.macang.app.core.Store s3 = com.macang.app.core.Store.get(host);
                     s3.setB("macang-dev-unlocked", false);
                     s3.setB("macang-mock-rate", false);
+                    s3.setB(com.macang.app.MainActivity.BREAK_KEY, false);   // 别把「打断网页壳」留给人
                     host.toast("调试开关已关");
                     host.rebuild();
                 }
