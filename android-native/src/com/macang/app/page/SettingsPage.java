@@ -28,6 +28,11 @@ public class SettingsPage extends Page {
     private Map<String, Object> tokenInfo = null;
     private boolean tokenBusy = false;
     private String tokenErr = "";
+    // v6.12.20：本机包信息 —— 装机排障第一步是确认「装的是哪个包、多大、摘要对不对」
+    private String pkgPath = "";
+    private String pkgSha = "";
+    private long pkgSize = -1;
+    private boolean pkgBusy = false;
 
     public String title() { return "外观与主题"; }
 
@@ -317,6 +322,58 @@ public class SettingsPage extends Page {
         runLp.topMargin = Ui.dpi(c, 14);
         col.addView(run, runLp);
 
+        // v6.12.20：本机包信息
+        if (pkgSha.length() == 0 && !pkgBusy) loadPkg();
+        col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
+        col.addView(GroupCard.section(c, "本机包信息（装的是哪个包、对不对得上）"),
+                new LinearLayout.LayoutParams(-1, -2));
+        GroupCard pkg = new GroupCard(c);
+        pkg.title("", -1, false, false);
+        pkg.head.setVisibility(View.GONE);
+
+        RowItem k1 = new RowItem(c);
+        k1.set("", "版本 / 包名", "v" + ver() + "（code " + com.macang.app.core.Updater.verCode(host)
+                + "）· " + host.getPackageName());
+        k1.setIcon("info");
+        k1.arrow = false;
+        k1.subLines(2);
+        pkg.add(k1);
+
+        RowItem k2 = new RowItem(c);
+        k2.set("", "安装包路径", pkgPath.length() > 0 ? pkgPath : "读取中…");
+        k2.setIcon("folder");
+        k2.right = "复制";
+        k2.subLines(2);
+        k2.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (pkgPath.length() == 0) { host.toast("路径还没读到"); return; }
+                copyText(pkgPath);
+                host.toast("安装包路径已复制");
+            }
+        };
+        pkg.add(k2);
+
+        RowItem k3 = new RowItem(c);
+        String szTx = pkgSize < 0 ? "计算中…" : kbText(pkgSize);
+        k3.set("", "大小 / SHA-256 摘要",
+                szTx + "　·　" + (pkgSha.length() > 0 ? pkgSha.substring(0, 16) + "…（点右复制完整）"
+                        : (pkgBusy ? "正在算摘要…" : "未算出")));
+        k3.setIcon("key");
+        k3.right = "复制";
+        k3.divider = false;
+        k3.subLines(2);
+        k3.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                if (pkgSha.length() == 0) { host.toast("摘要还没算出来"); return; }
+                copyText(pkgSha + "  " + (pkgPath.length() > 0 ? pkgPath : ""));
+                host.toast("SHA-256 已复制");
+            }
+        };
+        pkg.add(k3);
+        LinearLayout.LayoutParams pkgLp = new LinearLayout.LayoutParams(-1, -2);
+        pkgLp.topMargin = Ui.dpi(c, 10);
+        col.addView(pkg, pkgLp);
+
         // v6.12.12：三桶额度独立卡（core 与 search 分开计费，混着看会误判限流来源）
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         col.addView(GroupCard.section(c, "接口额度与重置"), new LinearLayout.LayoutParams(-1, -2));
@@ -548,6 +605,63 @@ public class SettingsPage extends Page {
                 host.rebuild();
             }
         });
+    }
+
+    /** v6.12.20：读安装包真实路径并在统一线程池里算 SHA-256（不裸起线程） */
+    private void loadPkg() {
+        pkgBusy = true;
+        try {
+            pkgPath = host.getApplicationInfo().sourceDir;
+        } catch (Throwable e) {
+            pkgPath = "";
+        }
+        final String path = pkgPath;
+        com.macang.app.core.Http.pool().execute(new Runnable() {
+            public void run() {
+                String sha = "";
+                long size = -1;
+                try {
+                    java.io.File f = new java.io.File(path);
+                    size = f.length();
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    java.io.FileInputStream in = new java.io.FileInputStream(f);
+                    try {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+                    } finally {
+                        in.close();
+                    }
+                    byte[] d = md.digest();
+                    StringBuilder b = new StringBuilder();
+                    for (byte x : d) b.append(String.format("%02x", x));
+                    sha = b.toString();
+                } catch (Throwable ignored) { }
+                final String fsha = sha;
+                final long fsz = size;
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    public void run() {
+                        pkgSha = fsha;
+                        pkgSize = fsz;
+                        pkgBusy = false;
+                        host.rebuild();
+                    }
+                });
+            }
+        });
+    }
+
+    private static String kbText(long b) {
+        if (b < 0) return "未知";
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return String.format(java.util.Locale.US, "%.1f KB", b / 1024.0);
+        return String.format(java.util.Locale.US, "%.2f MB", b / 1048576.0);
+    }
+
+    private void copyText(String s) {
+        android.content.ClipboardManager cm =
+                (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("macang-pkg", s));
     }
 
     private String ver() {
