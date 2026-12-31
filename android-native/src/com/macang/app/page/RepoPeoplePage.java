@@ -49,7 +49,8 @@ public class RepoPeoplePage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items.clear(); err = ""; load(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items.clear(); err = ""; load(); }
     }
 
     public View build() {
@@ -97,16 +98,16 @@ public class RepoPeoplePage extends Page {
         g2.title("", -1, false, false);
         g2.head.setVisibility(View.GONE);
         RowItem web = new RowItem(c);
-        web.set("", "网页版" + title(), "超过 100 人的完整名单与分页在网页版");
-        web.setIcon("globe");
-        web.right = "网页版";
+        web.set("", title() + "（全部，分页）", "每页 100 人，原生自己翻页，超过 100 人也能看全");
+        web.setIcon("user");
+        web.right = "全部";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/" + full); }
+            public void onRow(RowItem it) { host.open(new PeopleAllPage(host, "repo", full), false); }
         };
         g2.add(web);
         col.addView(g2, new LinearLayout.LayoutParams(-1, -2));
 
-        if (items.isEmpty() && !busy) load();
+        if (items.isEmpty() && !busy && autoLoad("b1")) load();
         return sv;
     }
 
