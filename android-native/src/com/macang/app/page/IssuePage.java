@@ -36,6 +36,12 @@ public class IssuePage extends Page {
     private int cmtPage = 1;
     private boolean cmtMore = true, cmtLoading = false;
     private boolean busy = false;
+    // v6.12.10：时间线（评论 + 事件按发生顺序合并），与「评论」档二选一
+    private boolean tlMode = false;
+    private List<Map<String, Object>> tl = new ArrayList<Map<String, Object>>();
+    private boolean tlBusy = false, tlMore = true;
+    private int tlPage = 1;
+    private String tlErr = "";
     private boolean cmtBusy = false;      // v6.12.5：发送评论在途
     private boolean stRowBusy = false;    // v6.12.6：关闭/重开在途
     private String draft = "";            // v6.12.7：回复草稿（rebuild 不丢字）
@@ -57,7 +63,10 @@ public class IssuePage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { issue = null; comments.clear(); err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            issue = null; comments.clear(); tl.clear(); tlPage = 1; tlMore = true; tlErr = ""; err = "";
+            host.rebuild();
+        }
     }
 
     public android.view.View build() {
@@ -126,7 +135,84 @@ public class IssuePage extends Page {
         col.addView(textCard(c, "正文", body.length() == 0 ? "（没有写正文）" : body),
                 new LinearLayout.LayoutParams(-1, -2));
 
-        if (comments.size() > 0) {
+        // v6.12.10：评论 / 时间线两档。评论接口只有评论，看不到「谁关了它、谁加了标签」——那些在 timeline 里
+        col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+        GroupCard modeG = new GroupCard(c);
+        modeG.title("", -1, false, false);
+        modeG.head.setVisibility(android.view.View.GONE);
+        RowItem modeRow = new RowItem(c);
+        modeRow.set("", tlMode ? "评论与事件混排（时间线）" : "只看评论",
+                tlMode ? "评论、关闭/重开、加标签、指派都按时间顺序列在一起" : "当前是评论档，点一下切到时间线看完整经过");
+        modeRow.setIcon("trend");
+        modeRow.right = tlMode ? "切回评论" : "看时间线";
+        modeRow.divider = false;
+        modeRow.onRow = new RowItem.OnRow() {
+            public void onRow(RowItem it) {
+                tlMode = !tlMode;
+                if (tlMode && tl.isEmpty() && !tlBusy) loadTimeline();
+                host.rebuild();
+            }
+        };
+        modeG.add(modeRow);
+        col.addView(modeG, new LinearLayout.LayoutParams(-1, -2));
+
+        if (tlMode) {
+            col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
+            GroupCard tg = new GroupCard(c);
+            tg.title("时间线", tl.size(), false, true);
+            tg.head.setVisibility(android.view.View.GONE);
+            if (tlErr.length() > 0) {
+                RowItem er = new RowItem(c);
+                er.set("", tlErr, "点一下重试");
+                er.setIcon("info");
+                er.right = "重试";
+                er.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { tl.clear(); tlPage = 1; tlMore = true; loadTimeline(); }
+                };
+                tg.add(er);
+            } else if (tl.isEmpty()) {
+                RowItem ld = new RowItem(c);
+                ld.set("", tlBusy ? "正在取时间线…" : "没有时间线条目", tlBusy ? "" : "可能是号太老或权限不足");
+                ld.setIcon("refresh");
+                ld.arrow = false;
+                tg.add(ld);
+            }
+            for (Map<String, Object> m : tl) {
+                String ev = Json.str(m, "event");
+                String at = Json.str(m, "created_at");
+                String who = Json.str(Json.obj(m.get("actor") == null ? m.get("user") : m.get("actor")), "login");
+                RowItem r = new RowItem(c);
+                if (ev.length() == 0) {
+                    String txt = Json.str(m, "body");
+                    r.set("", "@" + who + (at.length() >= 10 ? "　" + at.substring(0, 10) : "") + "　评论",
+                            txt.length() == 0 ? "（空评论）" : txt);
+                    r.setIcon("user");
+                } else {
+                    r.set("", eventText(m, ev) ,
+                            "@" + (who.length() > 0 ? who : "某人")
+                                    + (at.length() >= 10 ? "　" + at.substring(0, 10) : ""));
+                    r.setIcon(eventIcon(ev));
+                    r.subLines(1);
+                }
+                r.arrow = false;
+                r.subLines(ev.length() == 0 ? 3 : 1);
+                tg.add(r);
+            }
+            if (tlMore && tl.size() > 0) {
+                RowItem more = new RowItem(c);
+                more.set("", tlBusy ? "正在取更多…" : "继续往前翻",
+                        "第 " + (tlPage + 1) + " 页 · 已在 " + tl.size() + " 条");
+                more.setIcon("refresh");
+                more.right = tlBusy ? "取中" : "更多";
+                if (!tlBusy) more.onRow = new RowItem.OnRow() {
+                    public void onRow(RowItem it) { loadTimeline(); }
+                };
+                tg.add(more);
+            }
+            col.addView(tg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        if (!tlMode && comments.size() > 0) {
             col.addView(GroupCard.spacer(c, 10), new LinearLayout.LayoutParams(1, Ui.dpi(c, 10)));
             GroupCard cg = new GroupCard(c);
             cg.title("评论", comments.size(), false, true);
@@ -298,6 +384,68 @@ public class IssuePage extends Page {
         lp.topMargin = Ui.dpi(c, 6);
         box.addView(t, lp);
         return box;
+    }
+
+    /** 事件的一句话说明（GitHub timeline 的 event 字段） */
+    private static String eventText(Map<String, Object> m, String ev) {
+        if ("closed".equals(ev)) return "关闭了这条";
+        if ("reopened".equals(ev)) return "重新打开了这条";
+        if ("labeled".equals(ev)) return "加了标签「" + Json.str(Json.obj(m.get("label")), "name") + "」";
+        if ("unlabeled".equals(ev)) return "去掉了标签「" + Json.str(Json.obj(m.get("label")), "name") + "」";
+        if ("assigned".equals(ev)) return "指派给 @" + Json.str(Json.obj(m.get("assignee")), "login");
+        if ("unassigned".equals(ev)) return "取消了 @" + Json.str(Json.obj(m.get("assignee")), "login") + " 的指派";
+        if ("review_requested".equals(ev)) return "请求 @" + Json.str(Json.obj(m.get("requested_reviewer")), "login") + " 评审";
+        if ("review_request_removed".equals(ev)) return "撤回了评审请求";
+        if ("merged".equals(ev)) return "合并了这个合并请求";
+        if ("referenced".equals(ev)) return "引用了 " + Json.str(m, "commit_id");
+        if ("cross-referenced".equals(ev)) return "被其它条目引用了";
+        if ("committed".equals(ev)) return "提交了 " + Json.str(m, "sha");
+        if ("milestoned".equals(ev)) return "放进了里程碑「" + Json.str(Json.obj(m.get("milestone")), "title") + "」";
+        if ("demilestoned".equals(ev)) return "移出了里程碑";
+        if ("renamed".equals(ev)) return "改了标题";
+        if ("locked".equals(ev)) return "锁定了对话";
+        if ("unlocked".equals(ev)) return "解锁了对话";
+        if ("head_ref_force_pushed".equals(ev)) return "强推了分支";
+        return ev;
+    }
+
+    private static String eventIcon(String ev) {
+        if ("closed".equals(ev)) return "close";
+        if ("reopened".equals(ev)) return "refresh";
+        if ("labeled".equals(ev) || "unlabeled".equals(ev)) return "tag";
+        if ("assigned".equals(ev) || "unassigned".equals(ev) || "review_requested".equals(ev)) return "user";
+        if ("merged".equals(ev)) return "pull";
+        if ("committed".equals(ev) || "referenced".equals(ev)) return "commit";
+        return "info";
+    }
+
+    /** 取一页时间线（50 条/页），按「有没有 id/created_at 组合」去重 */
+    private void loadTimeline() {
+        if (tlBusy) { host.toast("上一请求还在跑"); return; }
+        tlBusy = true;
+        tlErr = "";
+        host.rebuild();
+        GhApi.timeline(full, num, tlPage, new GhApi.ListCb() {
+            public void ok(List<Map<String, Object>> list, boolean fromCache) {
+                tlBusy = false;
+                java.util.HashSet<String> has = new java.util.HashSet<String>();
+                for (Map<String, Object> m : tl) has.add(Json.l(m, "id", 0) + "|" + Json.str(m, "created_at"));
+                int added = 0;
+                for (Map<String, Object> m : list) {
+                    String k = Json.l(m, "id", 0) + "|" + Json.str(m, "created_at");
+                    if (!has.contains(k)) { tl.add(m); has.add(k); added++; }
+                }
+                if (list.size() < 50 || added == 0) tlMore = false;
+                else tlPage++;
+                host.rebuild();
+            }
+
+            public void fail(int code, String msg) {
+                tlBusy = false;
+                tlErr = "取时间线失败：" + GhApi.errText(code, msg);
+                host.rebuild();
+            }
+        });
     }
 
     private android.view.View retryRow(Context c) {
