@@ -75,7 +75,10 @@ public class CachePage extends Page {
             final String name = e.getKey();
             long[] v = e.getValue();
             RowItem r = new RowItem(c);
-            r.set("", name, v[0] + " 条 · " + kb(v[1]));
+            // v6.12.14：条数 / 体积 / 占总缓存的比例 / 最后写入时刻（看得出是不是死快照）
+            int pct = totalB <= 0 ? 0 : (int) Math.round(v[1] * 100.0 / totalB);
+            r.set("", name, v[0] + " 条 · " + kb(v[1]) + " · 占 " + pct + "%"
+                    + (v.length > 2 && v[2] > 0 ? " · 最后 " + time(v[2]) : " · 无写入时刻"));
             r.setIcon("broom");
             r.right = "清";
             r.subLines(1);
@@ -105,6 +108,27 @@ public class CachePage extends Page {
         TextView hint = Ui.label(c, th, "快照只是列表 JSON（用于秒开），清掉后下次进页面重新拉，不影响登录状态。");
         col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
         return sv;
+    }
+
+    /** 体积大的排前面（清理时先看占地方的） */
+    private static Map<String, long[]> sortByBytes(Map<String, long[]> in) {
+        java.util.List<Map.Entry<String, long[]>> es = new java.util.ArrayList<Map.Entry<String, long[]>>(in.entrySet());
+        java.util.Collections.sort(es, new java.util.Comparator<Map.Entry<String, long[]>>() {
+            public int compare(Map.Entry<String, long[]> a, Map.Entry<String, long[]> b) {
+                return Long.compare(b.getValue()[1], a.getValue()[1]);
+            }
+        });
+        Map<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        for (Map.Entry<String, long[]> e : es) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+
+    private static String time(long ms) {
+        try {
+            return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(ms));
+        } catch (Throwable e) {
+            return "—";
+        }
     }
 
     private String kb(long bytes) {
