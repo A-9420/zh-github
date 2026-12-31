@@ -60,4 +60,29 @@ public abstract class Page {
      * 宿主在每次切页后记下栈顶这条，下次启动直接回到原位（杀进程、被系统回收后一样有效）。
      */
     public String path() { return ""; }
+
+    /* ================= v6.12.32：自动加载闸 =================
+     * 背景（真机抓到的 P0）：各页 build() 里都写着「第一次进来顺手发一次请求」，
+     * 而请求可能在**同一线程里同步失败**（没填令牌、离线、缓存未命中）。
+     * fail 回调里再调 host.rebuild()，就变成
+     *   build → load → fail → rebuild → build → load → fail → …
+     * 主线程原地递归，栈越堆越深，开屏永远画不出第一帧。
+     * v6.12.31 的 macang://ghx/user/{login}[/events|/activity] 深链就是这样：
+     * 自建设备上 20 秒还停在开屏，dumpsys 里只有 Splash Screen 窗口，
+     * 主线程栈是 UserPage.build ↔ GhApi.user ↔ UserPage$7.fail 无限循环。
+     *
+     * 口径：自动加载每个「槽位」只允许发生一次；要再取，只能用户点刷新（autoLoadReset）。
+     * 槽位按取数语义命名（main / repos / user / left3 …），一页多份数据各用一个槽。
+     */
+    private final java.util.HashSet<String> autoSlots = new java.util.HashSet<String>();
+
+    /** 返回 true 表示「这一趟允许自动发请求」；同一槽位只放行一次 */
+    protected boolean autoLoad(String slot) {
+        return autoSlots.add(slot);
+    }
+
+    /** 用户显式刷新时调用，把闸重新打开（只在 onAction("refresh") 里调） */
+    protected void autoLoadReset() {
+        autoSlots.clear();
+    }
 }
