@@ -104,10 +104,11 @@ public class TrendPage extends Page {
         col.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
         RowItem web = new RowItem(c);
-        web.set("", "搜索仓库 / 用户 / 代码", "全网搜仍在网页版（代码索引与多类型结果）");
+        web.set("", "搜索仓库 / 用户 / 代码", "三档合一，全部原生取数");
         web.setIcon("search");
+        web.right = "搜索";
         web.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/search"); }
+            public void onRow(RowItem it) { host.open(new SearchAllPage(host, ""), false); }
         };
         GroupCard webCard = new GroupCard(c);
         webCard.title("", -1, false, false);
@@ -116,7 +117,7 @@ public class TrendPage extends Page {
         col.addView(GroupCard.spacer(c, 12), new LinearLayout.LayoutParams(1, Ui.dpi(c, 12)));
         col.addView(webCard, new LinearLayout.LayoutParams(-1, -2));
 
-        if (!loaded) load(false);
+        if (!loaded && autoLoad("main")) load(false);
         return sv;
     }
 
