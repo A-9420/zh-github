@@ -62,7 +62,7 @@ public class CloudPage extends Page {
         col.setPadding(Ui.dpi(c, 12), Ui.dpi(c, 6), Ui.dpi(c, 12), Ui.dpi(c, 24));
         scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
         render();
-        if (!loaded) load(false);
+        if (!loaded && autoLoad("main")) load(false);
         return sv;
     }
 
@@ -123,16 +123,20 @@ public class CloudPage extends Page {
         gCollab.collapsed(!openCollab);
         col.addView(gCollab, new LinearLayout.LayoutParams(-1, -2));
 
-        // 云端网页版入口（组织管理 / 团队面板 / 权限设置仍在 H5）
+        // v6.12.31：组织成员 / 团队 / 权限改成原生组织面板（不再是网页版入口）
         col.addView(GroupCard.spacer(c, 14), new LinearLayout.LayoutParams(1, Ui.dpi(c, 14)));
         GroupCard web = new GroupCard(c);
         web.title("", -1, false, false);
         web.head.setVisibility(View.GONE);
         RowItem w = new RowItem(c);
-        w.set("", "云端网页版", "组织成员 / 权限 / 团队面板");
-        w.setIcon("globe");
+        w.set("", "组织面板", "成员 / 团队 / 权限一目了然（原生只读）");
+        w.setIcon("org");
+        final String org0 = orgs.isEmpty() ? "" : Json.str(orgs.get(0), "login");
         w.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/cloud"); }
+            public void onRow(RowItem it) {
+                if (org0.length() == 0) { host.toast("你还没有加入任何组织"); return; }
+                host.open(new OrgPanelPage(host, org0), false);
+            }
         };
         web.add(w);
         col.addView(web, new LinearLayout.LayoutParams(-1, -2));
