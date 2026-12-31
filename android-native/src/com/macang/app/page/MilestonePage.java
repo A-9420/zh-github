@@ -49,7 +49,8 @@ public class MilestonePage extends Page {
     public String[] actions() { return new String[]{"refresh", "theme"}; }
 
     public void onAction(String key) {
-        if ("refresh".equals(key)) { items = null; err = ""; host.rebuild(); }
+        if ("refresh".equals(key)) {
+            autoLoadReset(); items = null; err = ""; host.rebuild(); }
     }
 
     public View build() {
@@ -62,7 +63,7 @@ public class MilestonePage extends Page {
         sv.addView(col, new ScrollView.LayoutParams(-1, -2));
 
         if (items == null) {
-            if (!busy) load();
+            if (!busy && autoLoad("b1")) load();
             TextView tip = Ui.label(c, th, err.length() > 0 ? err : "正在取里程碑…");
             tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
             col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
@@ -111,12 +112,12 @@ public class MilestonePage extends Page {
         note.title("", -1, false, false);
         note.head.setVisibility(View.GONE);
         RowItem n = new RowItem(c);
-        n.set("", "新建 / 修改里程碑", "写操作只做一半更糟，仍然留网页版");
-        n.setIcon("info");
-        n.right = "网页";
+        n.set("", "新建 / 修改里程碑", "原生写操作：新建（POST）/ 改标题与到期日（PATCH）/ 关闭");
+        n.setIcon("plus");
+        n.right = "管理";
         n.subLines(2);
         n.onRow = new RowItem.OnRow() {
-            public void onRow(RowItem it) { host.openWeb("#/ghx/repo/" + full + "/milestones"); }
+            public void onRow(RowItem it) { host.open(new MilestoneEditPage(host, full, null), false); }
         };
         note.add(n);
         col.addView(note, new LinearLayout.LayoutParams(-1, -2));
