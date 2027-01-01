@@ -106,6 +106,9 @@ public class StarredPage extends Page {
                 + (pickMode ? " · 多选中：点一行是选中/取消选中" : " · 点一行进仓库页"))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        // v6.12.34：首次取数、一条数据都没有时先出骨架，别让整页空着
+        if (busy && items.isEmpty()) col.addView(com.macang.app.ui.Skeleton.list(c, th, 5),
+                new LinearLayout.LayoutParams(-1, -2));
 
         // v6.12.9：语言筛选（选项来自已加载的星标，不另打接口）
         List<String> langs = langOptions();
