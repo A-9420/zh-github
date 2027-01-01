@@ -102,6 +102,9 @@ public class PullsPage extends Page {
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         tip.setPadding(0, Ui.dpi(c, 10), 0, 0);
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        // v6.12.34：首次取数、一条数据都没有时先出骨架，别让整页空着
+        if (busy && items.isEmpty()) col.addView(com.macang.app.ui.Skeleton.list(c, th, 5),
+                new LinearLayout.LayoutParams(-1, -2));
 
         if (items.size() > 0) {
             GroupCard pinG = new GroupCard(c);
