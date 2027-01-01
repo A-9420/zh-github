@@ -80,6 +80,14 @@ public class StatusPage extends Page {
         q2.arrow = false;
         q2.divider = false;
         quota.add(q2);
+        // v6.12.34：退避中的接口（连续失败进入 2s/5s/15s 退避，状态一目了然）
+        String bo = GhApi.backoffSummary();
+        RowItem q3 = new RowItem(c);
+        q3.set("", "退避中", bo.length() == 0 ? "没有（所有接口正常）" : ("\n" + bo));
+        q3.setIcon("server");
+        q3.arrow = false;
+        q3.divider = false;
+        quota.add(q3);
         col.addView(quota, new LinearLayout.LayoutParams(-1, -2));
 
         // 缓存
