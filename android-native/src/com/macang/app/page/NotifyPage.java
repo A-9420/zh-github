@@ -71,6 +71,9 @@ public class NotifyPage extends Page {
                 : (items.size() == 0 ? "没有未读通知" : "点一行看详情，在详情里决定标已读" + (done > 0 ? "（本次已处理 " + done + " 条）" : ""))));
         tip.setTextColor(err.length() > 0 ? th.danger() : th.sub());
         col.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        // v6.12.34：首次取数时先出骨架
+        if (busy && items.isEmpty()) col.addView(com.macang.app.ui.Skeleton.list(c, th, 5),
+                new LinearLayout.LayoutParams(-1, -2));
 
         // v6.12.7：两档 —— 未读 / 全部（含已读历史）。原来只有「未读」，已读掉的线索想再翻一次没门。
         LinearLayout seg = new LinearLayout(c);
